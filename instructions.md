@@ -1,7 +1,11 @@
 # Context
 
 We are building a self-sustaining web page that is dedicated to creating reports
-of a building « assemblées générales de copropriétaires ».
+of a building « assemblées générales de copropriétaires », on the smaller size,
+it's not meant to be sold, typical size is 20-40 appartments. Target is self
+managed buildings with "artisanal" organisation. The current approach is to edit
+a word document but that proves very time consuming and recording the votes is
+error-prone.
 
 The user will open the web site, load voting rights and the current state of the
 assemblée générale. They then can edit the résolutions, register the votes, go
@@ -43,7 +47,7 @@ An upload (through the usual browser API) restore the state.
 The state is meant to be reused from one year to another, so that we don't have
 to type all the time the same resolutions and the building name and so on. This
 means that we need to be able to edit the variables like the date of the AG and
-the year that we 
+the year that is considered for this assemblée générale.
 
 A button should be present to wipe everything that is not marked as recurrent
 (we expect only the voting rights to change and the resolutions past the
@@ -64,6 +68,12 @@ Nom du copropriétaire;Numéro des lots;Tantièmes Généraux;Tantièmes Ascense
 
 More tantièmes types can be introduced, make it generic (a resolution will have
 to precise the type of tantièmes used, by default it's the first one).
+
+Numéros des lots are comma separated. If there is a complex ownership structure
+the secretary will split the lots.
+
+The system can attribute internal ids to the copropriétaires as there is the
+global assumption that a new voting rights list resets the voting.
 
 There is an interface to load voting rights into the state, and also extract the
 voting rights from the state (though the internal state should also contain it).
@@ -101,7 +111,7 @@ Some details are below.
 
 #### Text
 
-The text should be editable in a text area with unix-style wrapping, of course
+The text should be editable in a text area with simple wrapping, of course
 the wrapping will not be present in the final text.
 
 It also allows for very simple tables in the style of markdown to be entered.
@@ -143,6 +153,41 @@ dynamically updated as the user selects ppl voting against.
 
 The voting total of ppl present are updated as the co-owners arrive or leave.
 
+If a proposal is in draft mode mail-in ballot should automatically be discarded
+and marked as abstain. A tickbox will work to that effect, i.e. nudge, do not
+force as this tool is only for help.
+
+Manual override can be added if there is a bug in the reckoning, ie force
+outcome of a vote (yes,no) with record of voting as usual. Add a flag that
+displays in the interface, not in the final document.
+
+#### Attendance type
+
+An owner can be
+- present
+- absent
+- represented (somebody present has their voting rights)
+- mail-in-ballot
+
+
+##### Mail-in-ballots
+
+These owners can submit votes in advance according to the agenda. The system
+should allow to prepare those votes (again, as a helping/nudging tool, not to
+enforce rules) with a dedicated interface.
+
+They can vote "yes" or "no" only on resolutions that were present in the agenda
+(hence the workflow). If a significant change (to the appreciation of the
+secretary) then the vote goes back to abstain.
+
+On the recurrent resolutions, the syndic marks some as abstain automatically in
+the mail-in-ballot form so we don't need any special rule.
+
+We require though a formatting rule for the four first resolutions pertaining to
+the assemblé générale itself: president / secretary / scrutateurs. Mention: les
+copropriétaires ayant voté par correspondance sont réputés ne pas avoir
+participé au vote. Add a tick-box for this, its effect is only cosmetic.
+
 #### Workflow
 
 The tool is also used during the preparation of the Assemblée Générale
@@ -154,6 +199,25 @@ new resolutions during the assemblée générale.
 Each resolution has a button record votes, and we can move the workflow. Only
 voted (for or against) are included in the final result.
 
+The workflow is as is: 
+ - draft(init) <-> agenda
+ - draft|agenda -> accepted
+ - draft|agenda -> rejected (very very rare, as we'd rewrite the resolution
+                             to say the opposite)
+ 
+The agenda mode acts in effect as a flag : published as is in the agenda
+
+if there is an edit while in the agenda mode it reverts to draft, as
+mail-in-ballot can only be taken into account if the edit was no more than
+"light" edit.
+
+To that effect the resolutions that have been at one point in the agenda state
+should contain the text as it was published in the agenda to allow to view the
+difference with the current redaction (we rewrite all the time the resolutions)
+and let the operator take a decision.
+
+No vote resolutions can move without a vote from draft|agenda to accepted.
+
 #### Numbering
 
 The resolutions have a temporary numbering, and a final one. In some cases some
@@ -163,6 +227,9 @@ then numbered XX-A to XX-Z with XX being the integer. In France we count from 1.
 In the final output the numbering should start with 1 and leave no gaps.
 
 Find a way in the UI to join resolutions. Note it's a rare event.
+
+I think this can be handled as a separate structure that is adjoined to the
+routine that emits the final numbering and the pdf report.
 
 #### Vanilla resolution and special resolutions
 
@@ -187,17 +254,23 @@ The special / automatic resolutions, in this order are:
  - examen et approbabtion budget prévisionnel n+1
  - montant des marchés
  - désignation du syndic
- - désignation du conseil syndical, with a special template for the output
-   as each people need to be voted for.
+ - désignation du conseil syndical, with a special template for the output as
+   each people need to be voted for.
 
 These resolutions have a tickbox to resist "wiping".
+
+#### Formatting
+
+Of particular importance to the formatting in the template, please note the
+following concerning the record of the votes: it is customary to note only the
+abstain (but present, represented, or mail-in) and negative votes (same rules).
 
 ### People events.
 
 People can be present at the start until the end or can arrive/leave at the
 middle. The user can record those events, there must be a ui to do this (however
-the CTA for this should be discreet as it's a somewhat rare event). In that
-case it affects the voting rights for the subsequent resolutions.
+the CTA for this should be discreet as it's a somewhat rare event). In that case
+it affects the voting quorum for the subsequent resolutions.
 
 These events will appear in the final report.
 
@@ -230,6 +303,17 @@ it looks like
 An export that looks like the final report can be created as well, it incudes
 draft resolutions.
 
+The agenda doesn't expose the votes obviously.
+
+There should be a button to mark all the resolutions in the correct state once
+we're happuy with the agenda.
+
 ## Samples
 
-You will find samples of final reports and the ordre du jour
+You will find samples of final reports and the ordre du jour.
+
+- [agenda 2024](samples/0b-odj_ago_2024.pdf)
+- [final report 2024](samples/AGO_2024.pdf) (unfortunately this is scanned)
+- [agenda 2025](samples/0-odj_ago_2026_de_finitif.pdf)
+- [final report 2025](samples/CR_AGO_2025_15_4_2026_19h_30.pdf)
+- [loi 65-557](loi_65-557_regime_copropriete.pdf)
