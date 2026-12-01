@@ -7,6 +7,9 @@
 - Read `spec-readiness-review.txt` for the latest review and handoff suggestions.
   Read `technical-review.txt` for earlier technical context. Both are advisory
   reviews, not approved specifications, and may lag behind the brief.
+- Before writing the implementation specification or changing vote calculations,
+  correspondence handling, or minutes, read `docs/research/voting-rules.md` for
+  the applicable French provisions, worked examples, and open policy questions.
 - The repository is at the requirements stage. There is no application, selected
   framework, build command or test suite yet. The next planned deliverable is an
   implementation specification; follow the user's requested scope.
