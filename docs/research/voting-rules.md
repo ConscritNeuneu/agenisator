@@ -38,6 +38,8 @@ Pour chaque tour, `P` est le poids du pour, `C` celui du contre, `T` le poids de
 
 Les égalités donnent des résultats différents selon le seuil. Calculer avec des entiers exacts et réserver les pourcentages arrondis à l’affichage. Si `T = 0` ou `N = 0`, signaler l’absence de collège valide. Si `P + C = 0` à l’art. 24, le projet n’est pas adopté et le rapport peut préciser « aucune voix exprimée ». Le régime commun de ces articles ne fixe aucun quorum générique. Les deux passerelles dépendent du soutien obtenu, et l’art. 26-1 compare aussi le nombre de favorables au nombre de participants. [Loi, art. 24 à 26-1][loi]
 
+**Origine de l’équivalence entre abstention et vote contre à l’art. 24.** Avant le 14 décembre 2000, la majorité se calculait sur toutes les voix des copropriétaires présents ou représentés. Une abstention avait donc le même effet arithmétique qu’un vote contre. L’art. 81 de la loi SRU a introduit les « voix exprimées », ce qui exclut les abstentions du calcul de la majorité. Dans l’exemple débattu au Sénat, avec 380 voix pour, 370 contre et 50 abstentions, la résolution échouait sous l’ancienne règle (380 sur 800) et serait adoptée aujourd’hui (380 sur 750). [Ancien art. 24][24ancien] · [Débat du Sénat du 18 octobre 2000][senat2000] · [Loi SRU, art. 81][sru81] · [Art. 24 actuel][24]
+
 Pour les travaux visés à l’art. 25 f (économies d’énergie ou réduction des émissions de gaz à effet de serre) dont le projet a obtenu **moins d’un tiers** de toutes les voix, l’alinéa 2 de l’art. 25-1 permet à une nouvelle AG, **convoquée dans les trois mois** sur un projet identique, de statuer à l’art. 24. Conserver le lien avec le premier projet dans un nouveau dossier de séance avec sa convocation, ses participations et ses propres bulletins. La règle générale actuelle ne prévoit pas cette voie pour les autres résolutions sous le tiers. [Loi, art. 25 f et 25-1][251]
 
 En cas de concurrence pour l’approbation d’un **contrat, devis ou marché**, le décret exige un premier tour sur chaque candidature avant d’engager les seconds votes des art. 25-1 ou 26-1. Prévoir un groupe de candidatures et un décompte par candidature. L’art. 19 ne détermine ni un classement automatique, ni le choix du candidat à proposer en second tour, ni l’organisation de l’élection de membres à plusieurs sièges du conseil syndical. Un conflit entre prétendants pour un seul mandat appelle une décision de séance consignée. [Décret, art. 19][decret19] · [Loi, art. 21 et 25 c][loi]
@@ -118,6 +120,9 @@ Pour respecter la souplesse demandée dans le brief, la spécification peut rete
 [17a]: https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000039313644
 [22]: https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000039313531
 [24]: https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000051749514
+[24ancien]: https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000880200/2000-12-13/
+[senat2000]: https://www.senat.fr/seances/s200010/s20001018/sc20001018122.html
+[sru81]: https://www.legifrance.gouv.fr/jorf/article_jo/JORFARTI000002116562
 [25]: https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000051749507
 [251]: https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000049398359
 [26]: https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000050623612/2026-09-22
