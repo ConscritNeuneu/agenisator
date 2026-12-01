@@ -63,6 +63,13 @@
 - Once implementation exists, document actual setup and verification commands
   in `README.md`; do not invent commands before choosing the tooling.
 
+## Delegation
+
+- When orchestrating ticket work, delegate each ticket's implementation to the
+  `ticket-implementer` subagent, which runs on a cheaper model. The orchestrator
+  picks the next unblocked ticket, reviews the result against its acceptance
+  criteria, and handles commits and issue updates.
+
 ## Project references
 
 ### Issue tracker
