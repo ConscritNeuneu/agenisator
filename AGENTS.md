@@ -3,16 +3,15 @@
 ## Read first
 
 - Read `instructions.md` before planning or changing behavior. It is the current
-  product brief; newer user decisions take precedence.
-- Read `spec-readiness-review.txt` for the latest review and handoff suggestions.
-  Read `technical-review.txt` for earlier technical context. Both are advisory
-  reviews, not approved specifications, and may lag behind the brief.
-- Before writing the implementation specification or changing vote calculations,
-  correspondence handling, or minutes, read `docs/research/voting-rules.md` for
-  the applicable French provisions, worked examples, and open policy questions.
-- The repository is at the requirements stage. There is no application, selected
-  framework, build command or test suite yet. The next planned deliverable is an
-  implementation specification; follow the user's requested scope.
+  product brief. Newer user decisions take precedence.
+- Before planning implementation, read the body and comments of the
+  [implementation specification in GitHub issue #1](https://github.com/ConscritNeuneu/agenisator/issues/1).
+  Use its delivery sequence and acceptance criteria for the requested scope.
+- Read `spec-readiness-review.txt` for the handoff review and `technical-review.txt`
+  for earlier technical context. Treat both reviews as advisory.
+- Before changing vote calculations, correspondence handling, or minutes, read
+  `docs/research/voting-rules.md` for the applicable French provisions, worked
+  examples, and open policy questions.
 
 ## Product constraints
 
@@ -33,16 +32,9 @@
 
 - Resolve routine technical choices with documented assumptions. Surface genuine
   product or voting-policy conflicts rather than silently choosing a meaning.
-- Check the current brief before repeating review findings: Firefox is now the
-  target browser, and the light-edit sentence has already been corrected.
-- Remaining topics include publication snapshots versus ballot status,
-  correspondence abstention versus non-participation, second ballots,
-  corrections after voting, proxy attendance changes, annual reset contents,
-  vote-summary formatting and signature roles.
-- Translate the applicable voting provisions into an explicit rule table with
-  worked examples. Identify the versions used; the supplied law PDF also
-  contains repealed provisions. Do not equate example report wording with a
-  verified voting rule.
+- Use the rule table and worked examples in issue #1 when implementing voting.
+  Record the applied rule version with each ballot and verify any rule changes
+  against the applicable provisions.
 - `samples/` is deliberately Git-ignored because the documents contain personal
   information, addresses and signatures; they are not included in a fresh
   checkout. Consult the paths in `instructions.md`; report missing references
@@ -71,15 +63,16 @@
 - Once implementation exists, document actual setup and verification commands
   in `README.md`; do not invent commands before choosing the tooling.
 
-## Agent skills
+## Project references
 
 ### Issue tracker
 
-Issues and specs live in GitHub Issues. See `docs/agents/issue-tracker.md`.
+Use GitHub Issues for specs and tickets. See `docs/agents/issue-tracker.md`.
+Read issues through a browser, the GitHub CLI, or any available GitHub integration.
 
 ### Triage labels
 
-Use the default Matt Pocock triage labels. See `docs/agents/triage-labels.md`.
+Use the repository's [triage labels](docs/agents/triage-labels.md).
 
 ### Domain docs
 
