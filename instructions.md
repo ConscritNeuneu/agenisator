@@ -1,3 +1,11 @@
+# Foreword
+
+This document is intended to be kept as the original intention. It should not
+be edited by an agent. As such it may contain errors typical of the ones made by
+humans. Amends into an actionable spec must go elsewhere. Ask questions if
+unclear, inconsistent rules or technical difficulties that require a deviation
+from this brief.
+
 # Context
 
 We are building a self-sustaining web page that is dedicated to creating reports
