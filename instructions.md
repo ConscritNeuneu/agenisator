@@ -30,9 +30,13 @@ english.
 ## Physical Architecture
 
 The state is wholly contained in the local storage of the browser. No server
-side is needed. The web server if any (as this can also be saved on the local
-filesystem is only responsible for serving the pages
-the css and such. Everything must be static.
+side is needed. The web server if any (as this should ideally be servable 
+on the local filesystem) is only responsible for serving the pages
+the css and such. There should not be any use of server-side computing or
+rendering (this also simplifies the security requirements).
+
+The implementation should aim to run on Firefox. The test suite can use
+Marionette to examine and reproduce the flows if needed.
 
 ## Internal State
 
@@ -64,7 +68,7 @@ document).
 The user can load voting rights as a CSV (semicolon separated) containing the
 following fields:
 
-Nom du copropriétaire;Numéro des lots;Tantièmes Généraux;Tantièmes Ascenseur
+`Nom du copropriétaire;Numéro des lots;Tantièmes Généraux;Tantièmes Ascenseur`
 
 More tantièmes types can be introduced, make it generic (a resolution will have
 to precise the type of tantièmes used, by default it's the first one).
@@ -298,7 +302,7 @@ it looks like
 - legalese
 - Closing with the special remark
 
-### Temporary report / ordre du jour
+### Agenda / ordre du jour
 
 An export that looks like the final report can be created as well, it incudes
 draft resolutions.
@@ -306,7 +310,7 @@ draft resolutions.
 The agenda doesn't expose the votes obviously.
 
 There should be a button to mark all the resolutions in the correct state once
-we're happuy with the agenda.
+we're happy with the agenda.
 
 ## Samples
 
