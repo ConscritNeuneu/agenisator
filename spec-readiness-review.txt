@@ -1,0 +1,210 @@
+Readiness review of amended instructions.md
+30 November 2026
+
+Verdict
+
+Yes. The amended brief is substantially clearer and is ready to give to a
+specification-writing skill. It supplies enough context, workflows and reference
+material for that skill to produce a useful specification. A few decisions still
+need to be made explicit before implementation, especially around agenda
+publication and mail-in votes. Those are appropriate outputs of a specification
+pass; they do not justify another wholesale rewrite of your brief.
+
+I could not find a to-spec skill in the skills available in this session or by
+searching local skill filenames. This assessment concerns readiness for that
+kind of workflow; I have not run or checked the contract of a particular skill.
+
+This is a follow-up to technical-review.txt. Its earlier statements that samples
+and legal references are missing, or that participation modes and information
+points are unspecified, no longer describe the amended brief.
+
+What is now clear enough
+
+- The intended scale and audience: a secretary helping a small, self-managed
+  building with roughly 20-40 apartments. This supports a simple static app and
+  avoids inventing commercial product infrastructure.
+- The annual meeting date and accounting year are separate editable variables.
+- Lot numbers are comma-separated; the secretary resolves complex ownership
+  structures; internal IDs are allowed; replacing voting rights resets voting.
+- Present, absent, represented and correspondence participation are explicit.
+- The agenda is a published reference, and the secretary needs to compare its
+  original text with amended text when deciding how to handle correspondence.
+- Information points can be completed without a vote and included in the report.
+- Manual outcome overrides are an intentional feature, with an interface flag
+  and no override flag in the printed report.
+- Agenda output excludes recorded votes, and resolutions can be marked as
+  published in a batch.
+- The examples now show the desired report structure and special templates,
+  including individual council-candidate ballots and grouped resolutions.
+
+The operator's judgment is part of the design. A specification should preserve
+the requested nudges, editing freedom and overrides rather than turn the app
+into a rigid enforcement system.
+
+Reference files: usable, with some qualifications
+
+I extracted text from both eight-page agendas and the twelve-page final report,
+and inspected representative rendered pages for layout. I also inspected the
+first page of the ten-page scanned report. The legal PDF has 95 pages and
+extractable text, including the relevant voting provisions.
+
+The scanned report has no extractable text, but the inspected page is legible
+and useful as a visual reference. Handwritten signatures do not make a scan
+unusable for understanding layout. Use the text-based final report as the main
+source for wording and structure, and the scan as an optional secondary visual
+reference. There is no need to reconstruct or copy existing signatures; the
+generated document needs empty spaces for new handwritten signatures.
+
+The text-based final report makes the desired layout concrete: attendance lists,
+grey resolution headers, grouped numbering, vote summaries, boxed outcomes,
+tables, individual council elections, closing text and signature spaces.
+
+Treat the samples as presentation and wording references, not unquestioned
+calculation fixtures. On page 1 of the text-based final report, the attendance
+summary switches from a denominator of 27 owners to 26, and the same opening
+attendance is described as both 7,491 and 7,591 tantiemes. These discrepancies
+are visible in the rendered page, not merely text-extraction artifacts. The app
+should derive all repeated totals from one underlying attendance record.
+
+Also, the brief's example list labels an agenda as 2025 even though its title is
+13 April 2026 and it concerns the 2025 accounts. Specify meeting date, accounting
+year and budget year separately; do not infer them from filenames.
+
+Decisions to resolve in the specification
+
+1. Make agenda publication independent of ballot status.
+
+The brief calls agenda a flag but also puts it in a mutually exclusive workflow
+with draft, accepted and rejected. It also says an edit returns an agenda item to
+draft, while correspondence can be retained for light edits. One sentence says
+correspondence can only be counted if the edit was MORE than light, which seems
+to reverse the surrounding intention.
+
+Recommended model: keep the current completion status separately from the
+published agenda text and a secretary-controlled decision on whether each
+correspondence vote remains applicable. A minor edit should not destroy the
+published baseline or automatically lose the recorded correspondence votes.
+Store the original votes even when excluded from a particular ballot.
+
+Define what the batch publication button does on its first and subsequent uses.
+It should not silently overwrite the agenda version to which already-entered
+correspondence votes refer. Exporting an agenda preview should be distinct from
+confirming publication.
+
+2. Distinguish abstention from non-participation in the data model.
+
+The brief currently uses “abstain,” “discarded” and “not participated” for related
+but different cases. A cosmetic checkbox is fine for printing an agreed sentence,
+but it cannot by itself determine who counts in a calculation.
+
+There is a concrete discrepancy with the supplied reference: article 17-1 A
+describes a favorable correspondence voter as being treated as a defaulting
+owner for an amended resolution. It does not describe a blanket conversion of
+all correspondence votes to abstention. The official text confirms this. [1]
+
+This review is not settling all legal edge cases. The engineering requirement is
+to preserve distinct concepts: original vote, effective vote or non-participation,
+and the secretary's decision. Then explicitly document the intended treatment
+of favorable, negative, abstaining and missing correspondence responses for
+unchanged, amended and newly introduced resolutions. Retain the requested
+operator control. “Correspondence voters can vote yes or no only” also needs to
+be reconciled with the later statement that some are marked as abstaining.
+
+3. Give the legal reference a bounded implementation scope.
+
+Adding the law is a major improvement; the reference is now present. However,
+it is the full law, not a short rule extract, and includes provisions marked as
+repealed alongside current provisions, including more than one article 26-1
+entry. A skill should not indiscriminately implement everything it extracts.
+
+Ask the specification to identify the applicable versions of articles 17-1 A,
+22, 24, 25, 25-1, 26 and 26-1, then produce a decision table for the requested
+vote types and second ballots. State which exceptional situations remain the
+secretary's responsibility. The treatment of a dominant owner's voting weight,
+category-specific owner counts and correspondence votes on a second ballot
+must be considered rather than silently guessed.
+
+The outcome should include worked examples and boundary cases for validation.
+It should also distinguish a second ballot during the same meeting from a new
+meeting: annual reuse/reset is not a substitute for that distinction.
+
+4. Define the consequences of corrections and representation changes.
+
+“Editable at any time” still leaves behavior after acceptance/rejection open.
+Specify how a resolution is reopened and whether a correction replaces or
+preserves a previous ballot. Preserve both rounds of an actual second vote.
+Later arrivals must not change earlier results.
+
+A represented owner should retain an individual vote record. Specify whether
+a representative's departure also removes the owners they represent, and how
+the operator confirms or corrects that. Decide whether a representative can be
+a person who is not themselves a co-owner. These are small model decisions with
+visible effects on attendance totals.
+
+5. Make the annual reset checklist explicit.
+
+“Recurrent” should preserve the reusable resolution text and settings. State
+explicitly whether reset clears votes on recurrent resolutions, elected people,
+attendance, correspondence responses, agenda snapshots and dates, and whether
+it keeps voting rights until replacement. Otherwise last year's meeting state
+can survive inside a retained resolution.
+
+6. Resolve a few output details from the samples.
+
+The new formatting sentence could mean “only print negative and abstaining
+votes,” whereas the samples also print favorable totals. Recommended reading:
+print totals for all applicable vote categories, but enumerate individual names
+only for negative and abstaining votes, with a separate defined treatment for
+non-participation. State this directly.
+
+The instructions request signatures for president, scrutateurs and syndic; the
+text-based sample uses president, scrutateurs and secretary. Specify which roles
+are printed when the secretary and syndic are different people.
+
+For council elections, specify one independent outcome per candidate, including
+rejected candidates, rather than a single shared accepted/rejected result.
+
+When an outcome is manually forced, retain the calculated outcome internally
+and specify how the printed outcome and displayed threshold should coexist.
+Honor the instruction that the override flag itself stays out of the report.
+
+Technology points the specification can settle with stated defaults
+
+The earlier concerns about file:// persistence, backups, import validation and
+print testing still apply. They do not prevent starting a specification pass.
+Ask it to choose a supported deployment/browser target, preserve the static-only
+constraint, define versioned JSON and save-error handling, and specify a
+supported CSV/table syntax. These are routine engineering choices that need not
+be turned into a long questionnaire.
+
+Suggested handoff to the specification-writing skill
+
+“Turn instructions.md and its linked PDFs into an implementation specification
+for a small, single-operator static browser application. Treat instructions.md
+as the product authority and the PDFs as layout, wording and legal references;
+do not copy inconsistent sample totals. Preserve operator discretion, editable
+text, nudges and manual outcome overrides. Read spec-readiness-review.txt for
+known ambiguities. Produce the data model, independent agenda/publication and
+ballot states, attendance/proxy behavior, vote-rule decision table, import/export
+and annual-reset behavior, report rules, and acceptance examples. Resolve
+routine technical choices with explicit defaults. Clearly flag the few remaining
+product or legal-policy decisions rather than silently choosing contradictory
+behavior. Do not start implementation yet.”
+
+The amended material is ready for that handoff. The most useful next deliverable
+is a specification with a short decision list, rather than more general advice
+about whether the application can be built.
+
+Sources inspected
+
+- instructions.md, amended version in the workspace.
+- samples/0b-odj_ago_2024.pdf: agenda text.
+- samples/0-odj_ago_2026_de_finitif.pdf: agenda text and first-page layout.
+- samples/AGO_2024.pdf: scanned first-page layout; not transcribed in full.
+- samples/CR_AGO_2025_15_4_2026_19h_30.pdf: complete extracted text and selected
+  rendered pages, including opening attendance, tables, elections and closing.
+- loi_65-557_regime_copropriete.pdf: targeted voting/participation provisions;
+  not a comprehensive legal audit of all 95 pages.
+
+[1] Légifrance, article 17-1 A, version in force since 1 June 2020:
+https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000039313644/2026-07-10

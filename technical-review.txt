@@ -1,0 +1,250 @@
+Technical assessment of instructions.md
+Reviewed: 30 November 2026
+
+Overall assessment
+
+Yes: this is a reasonable set of requirements for a focused application used by
+one secretary on one computer. Editing resolutions, importing weighted voting
+rights, tracking attendance, calculating results, exporting JSON and CSV, and
+printing a report can all be implemented entirely in the browser. A backend is
+not intrinsically necessary.
+
+The main engineering effort is ensuring that results remain correct when people
+arrive, resolutions change, and a second ballot takes place. This is a modest
+application in infrastructure terms, but a substantial domain-modeling and
+verification task. A simple interface does not make those correctness problems
+simple.
+
+I would accept this as a product brief. I would clarify the points below before
+treating it as a complete implementation specification. Nothing here requires a
+fundamentally different technology stack.
+
+Scope of this review
+
+Only instructions.md is present among the project files inspected. The promised
+legal extract, final-report samples and agenda samples are absent. Consequently,
+exact report fidelity and voting-rule completeness cannot yet be assessed. This
+review evaluates the engineering requirements; it does not certify the legal
+meaning of the proposed voting rules or report wording.
+
+1. Static architecture: suitable, with one important qualification
+
+A static HTML/CSS/JavaScript application is appropriate. A frontend framework is
+optional; TypeScript would help make the different workflow and ballot states
+explicit. A build process is compatible with the requirement that the delivered
+application contain only static files.
+
+However, serving static files and opening them directly through file:// should
+not be treated as equally reliable deployment options. Browser localStorage
+behavior for file URLs is undefined and can vary. Storage is also associated
+with an origin, so changing the hosting address can make existing state appear
+to disappear. [1]
+
+Recommendation: make a stable static website address the supported deployment.
+If double-clicking a local HTML file is essential, make it a separate, explicitly
+tested delivery target with JSON import/export as its recovery mechanism. Do not
+promise reliable file:// persistence across browsers.
+
+Clarify whether “self-sustaining” means no backend, no internet during a meeting,
+or the ability to reopen the app without internet. Those are different promises.
+For a hosted app that must reopen offline, a service worker can cache the app's
+assets; this remains a static deployment, but requires a secure context, normally
+HTTPS or localhost. [2] Bundle dependencies and fonts with the application.
+
+2. localStorage: reasonable capacity, insufficient as the only backup
+
+For text, voting rights and a bounded number of meetings, localStorage is a
+reasonable starting point. The requirement does not call for large attachments.
+Nevertheless, localStorage has a limited capacity, commonly documented as 5 MiB
+per origin, and writes can fail when the quota is exceeded. [3] Private browsing
+state is cleared when the private session ends. [1]
+
+Use the requested JSON export as an explicit backup, with a visible indication
+of whether the latest edit was successfully saved. Catch storage errors and keep
+export available. Warn before destructive resets and imports. Prevent two tabs
+from silently overwriting each other's edits, for example by allowing only one
+active editing tab.
+
+Include a schema version in JSON files and migrate older supported versions.
+Validate an entire import before replacing current state. Reject malformed or
+unsupported files without damaging the existing meeting. “Reusable next year”
+requires compatibility across app versions, not just a JSON download button.
+
+IndexedDB could be introduced if the scope grows, but is not necessary merely
+because this is a browser application. If adopted, it would change the literal
+localStorage requirement and should be an explicit specification revision.
+
+3. Voting calculations: feasible, but currently underspecified
+
+The brief gives names of majority rules, but not enough information to implement
+them reliably. The legal extract is explicitly deferred. Before implementation,
+turn the applicable rules into a decision table covering:
+
+- The electorate and denominator for each rule and voting-rights category.
+- The treatment of absent, represented, abstaining and zero-weight owners.
+- Whether owner counts as well as weighted totals affect the outcome.
+- Strict versus inclusive thresholds, ties and zero-denominator cases.
+- The conditions for a second ballot, its rule and any exceptions.
+- The information that must be recorded and printed for each ballot.
+
+The references to “quorum” also need a precise definition. Do not infer a generic
+minimum attendance requirement from that word. Likewise, “everybody votes for”
+must specify the eligible participants; it must not automatically include absent
+owners or owners outside the selected voting category.
+
+The mathematics is straightforward once these decisions are supplied. Use exact
+integer comparisons for thresholds rather than rounded displayed percentages.
+Keep the calculator independent of the interface, and return an explanation of
+the denominator, threshold and outcome for the live voting display.
+
+This is the most important dependency to resolve before trusting live results.
+Record which rule version was used so future rule changes do not silently change
+an archived meeting's reported decisions.
+
+4. Identity and attendance need a more explicit model
+
+Names and lot numbers are useful display fields, but should not be the internal
+identifiers for votes. Give each voting entity a stable ID and attach its weights
+by category. Define whether a CSV row means one owner, one ownership group, or
+one lot. Otherwise repeated names or owners with several lots can be counted
+incorrectly, especially for a rule that also counts owners.
+
+The brief only describes personal attendance. Decide whether representation,
+proxies or other participation modes are in scope. They may affect who can enter
+a vote and how it is attributed. This is a missing scope decision, not a reason
+to introduce accounts or a server.
+
+Arrival and departure events must have a stable position relative to ballots.
+Timestamps alone are insufficient when several actions share the same time or
+an event is entered retrospectively. Record an ordering and specify the point at
+which an event takes effect.
+
+Each recorded ballot should preserve its electorate, voting weights, selected
+rule, votes and resolution text at that time. A subsequent departure must not
+recalculate earlier results. Correcting an earlier attendance event should offer
+an explicit correction of affected ballots rather than silently rewriting them.
+
+5. Free editing and a trustworthy record can coexist
+
+Allowing the secretary to edit at any time is technically reasonable. What is
+missing is the meaning of an edit after voting.
+
+Recommendation: preserve the voted version and let the secretary explicitly
+correct the record or reopen the resolution for a new ballot. A lightweight
+revision history is enough; a cryptographic audit system is not requested.
+Changing a resolution's voting category or rule deserves the same treatment as
+changing its text because it may invalidate the result.
+
+Represent successive ballots as separate records. Store first- and second-round
+results rather than overwriting the first with the second.
+
+There is also a direct workflow contradiction: only voted resolutions are said
+to appear in the final report, but the special resolutions include an information
+point with no vote. Add a “recorded information” or equivalent completed state
+that can appear in the final report without a ballot. Distinguish draft,
+information recorded, voted, withdrawn and reopened items as needed. Clarify
+whether deferred or withdrawn items should be mentioned in the minutes.
+
+6. Annual reuse and replacement imports need explicit reset rules
+
+“Recurrent” should preserve a resolution template, not last year's votes,
+attendance or elected people. The reset wording currently mixes retention of
+recurrent items with an expectation that voting rights will change.
+
+Specify a reset checklist: retain building details and recurrent text; clear
+ballots, meeting events, role assignments and meeting-specific dates; explicitly
+choose whether to retain voting rights pending replacement. Keep the previous
+meeting available through a backup before resetting. Use named fields for the
+meeting date and accounting years so annual text updates are predictable. The
+unfinished sentence about “the year that we” also needs completion.
+
+Replacing voting rights should invalidate dependent ballots and attendance or
+role references as appropriate, with a clear preview of what will be cleared.
+Keeping prepared resolution text is reasonable. No state should change until
+the user has reviewed and confirmed the parsed CSV.
+
+7. CSV, text and generated resolutions are ordinary implementation work
+
+Semicolon CSV import/export and dynamic voting categories are straightforward.
+Specify header validation, quoted delimiters, embedded newlines, French accents,
+blank cells, duplicate rows and invalid numbers. Preserve lot identifiers as text
+and require nonnegative integer weights. If spreadsheet compatibility matters,
+test exported files with the intended spreadsheet application, including names
+that might otherwise be interpreted as formulas.
+
+“Unix-style wrapping” is ambiguous. A practical interpretation is visual wrapping
+in the editor without inserting newlines, while preserving intentional paragraph
+breaks. Define the supported table syntax and how it prints. Escape imported and
+entered content when rendering HTML; a small table feature does not require
+accepting arbitrary HTML.
+
+Give special resolution templates stable identifiers. Regeneration should add
+missing templates without duplicating existing ones or overwriting amendments.
+The missing default voting rules and the council-election output template need
+to be supplied.
+
+Grouping should be an output relationship, separate from ballots and stable
+IDs. Calculate final numbers after filtering drafts, so there are no gaps.
+Specify how groups behave when only one member remains and, if relevant, when a
+group exceeds 26 members. These are small design decisions, not major obstacles.
+
+8. Browser PDF output is sensible, within an agreed print target
+
+Print-specific CSS supports a report view, page dimensions and margins. [4]
+The browser print API opens a print dialog; the application should not promise
+an automatic PDF download or a controlled save destination through that API. [5]
+
+Choose a supported browser and A4 print settings as the initial acceptance
+target. Test long resolutions, tables that span pages, grouped numbering,
+attendance events and signature spaces. Do not promise identical pagination
+across browsers without checking it. Exact visual acceptance must wait for the
+missing samples, including the closing remark and legal text.
+
+An empty area for handwritten signatures meets the described signing workflow.
+Electronic signatures would be a separate feature. Likewise, a PDF is a report
+artifact; JSON remains necessary to restore and edit the meeting.
+
+Recommended acceptance checks
+
+Before relying on this during an actual meeting, demonstrate that:
+
+- Every approved majority rule and second-ballot transition passes examples at,
+  just below and just above its threshold.
+- Zero-weight voters and attendance changes affect only the intended ballots.
+- Editing a voted item preserves or explicitly replaces the recorded version.
+- Export and re-import preserve the entire meeting, including all ballot rounds,
+  role assignments, dates, category choices and event ordering.
+- Invalid imports, cancelled replacements and failed saves do not silently lose
+  the current meeting.
+- Resetting for a new year retains templates and clears meeting-specific results.
+- Information points print, drafts do not, and final numbering has no gaps.
+- A representative long report prints acceptably in the supported browser.
+
+Suggested delivery sequence
+
+First settle the rule table, participation model, reset behavior and missing
+samples. Then implement versioned state, validated file exchange and recovery.
+Next implement attendance, resolution editing and a separately tested voting
+calculator. Finally add annual reuse, special templates, grouping and print
+polish. Test the data model before investing heavily in the interface.
+
+The requested scope is technically sound for a single-operator static app.
+The conditions for a dependable result are a supported deployment mode, explicit
+historical ballot records, recoverable storage, and precise voting rules.
+
+Browser references
+
+[1] MDN, Window.localStorage (file URLs, origin scope, private browsing):
+https://developer.mozilla.org/en-US/docs/Web/API/Window/localStorage
+
+[2] MDN, Service Worker API (offline support and secure contexts):
+https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API
+
+[3] MDN, Storage quotas and eviction criteria (Web Storage limits):
+https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria
+
+[4] MDN, Printing (print styles and page settings):
+https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Media_queries/Printing
+
+[5] MDN, Window.print() (browser print dialog):
+https://developer.mozilla.org/en-US/docs/Web/API/Window/print
