@@ -103,3 +103,48 @@ test('passerelle: a failed art 25 round stays pending, second round recorded in 
   await ff.reload();
   assert.match(await ff.text('.ballot-row[data-resolution="r1"] .passerelle-state'), /Second vote enregistré/);
 });
+
+test('an in-progress ballot survives a reload with the choices entered so far', async () => {
+  await prepare();
+  await ff.click('.ballot-row[data-resolution="r1"] .ballot-open');
+  await choose('tr[data-holder="h1"] .ballot-choice', 'pour');
+  assert.equal((await stored()).ballotDraft.draft.entries[0].choice, 'pour');
+  await ff.reload();
+  assert.equal(await ff.isVisible('#ballot-panel'), true);
+  assert.equal(await ff.value('tr[data-holder="h1"] .ballot-choice'), 'pour');
+  await ff.click('#ballot-cancel');
+  assert.equal((await stored()).ballotDraft, null);
+  await ff.reload();
+  assert.equal(await ff.isVisible('#ballot-panel'), false);
+});
+
+test('opening the vote again is a revote: prefilled, needs a reason and an explicit operative choice, no duplicate', async () => {
+  await prepare();
+  await ff.click('.ballot-row[data-resolution="r1"] .ballot-open');
+  await choose('tr[data-holder="h1"] .ballot-choice', 'pour');
+  await choose('tr[data-holder="h2"] .ballot-choice', 'contre');
+  await ff.click('#ballot-record');
+  await ff.click('.ballot-row[data-resolution="r1"] .ballot-open');
+  assert.equal(await ff.value('tr[data-holder="h1"] .ballot-choice'), 'pour');
+  assert.equal(await ff.value('tr[data-holder="h2"] .ballot-choice'), 'contre');
+  await choose('tr[data-holder="h2"] .ballot-choice', 'pour');
+  await ff.click('#ballot-record');
+  assert.match(await ff.text('#ballot-error'), /motif|résultat retenu/i);
+  await ff.type('#ballot-link-reason', 'Erreur de décompte');
+  await ff.click('input[name="ballot-operative"][value="new"]');
+  await ff.click('#ballot-record');
+  const items = (await stored()).ballots.items;
+  assert.equal(items.length, 2);
+  assert.equal(items[0].operative, false);
+  assert.equal(items[1].operative, true);
+  assert.equal(items[1].linkedTo, items[0].id);
+});
+
+test('the competition marker is typed in the resolution settings and kept after reload', async () => {
+  await prepare();
+  await ff.type('.resolution[data-id="r1"] .res-competition', 'Devis toiture');
+  await ff.run('document.querySelector(".resolution[data-id=r1] .res-competition").dispatchEvent(new Event("change", {bubbles:true}))');
+  assert.equal((await stored()).resolutions.items[0].competitionId, 'Devis toiture');
+  await ff.reload();
+  assert.equal(await ff.value('.resolution[data-id="r1"] .res-competition'), 'Devis toiture');
+});
