@@ -15,6 +15,8 @@ export const COMPLETIONS = [
   { id: 'draft', label: 'Brouillon' },
   { id: 'ready', label: 'Prête' },
   { id: 'done', label: 'Terminée' },
+  // Withdrawn from the agenda after discussion or a vote: ballots stay recorded but are not operative.
+  { id: 'dismissed', label: 'Écartée' },
 ];
 
 const COMPLETION_IDS = COMPLETIONS.map((c) => c.id);
@@ -29,6 +31,11 @@ export function normalizeCompetition(value) {
   if (typeof value !== 'string') return null;
   const v = value.trim().replace(/\s+/g, ' ');
   return v === '' ? null : v;
+}
+
+// Optional reason shown in the minutes for a dismissed resolution; blank means none.
+export function normalizeReason(value) {
+  return typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
 }
 
 function make(id, fields, defaultKeyId) {
@@ -48,6 +55,7 @@ function make(id, fields, defaultKeyId) {
     passerelle: typeof fields.passerelle === 'boolean' ? fields.passerelle : null,
     // Secretary's competition marker: resolutions sharing it compete for the passerelle (passerelle.js).
     competitionId: normalizeCompetition(fields.competitionId),
+    ...(normalizeReason(fields.dismissReason) ? { dismissReason: normalizeReason(fields.dismissReason) } : {}),
   };
 }
 
@@ -199,6 +207,7 @@ export function moveResolution(list, id, newIndex) {
 export function updateResolution(list, id, patch) {
   const { id: _ignored, groupId: _g, templateId: _t, ...rest } = patch;
   if ('competitionId' in rest) rest.competitionId = normalizeCompetition(rest.competitionId);
+  if ('dismissReason' in rest) rest.dismissReason = normalizeReason(rest.dismissReason) ?? undefined;
   return { ...list, items: list.items.map((r) => (r.id === id ? { ...r, ...rest } : r)) };
 }
 
@@ -248,7 +257,10 @@ export function validateResolutionList(input) {
     if (competitionId !== null && !(typeof competitionId === 'string' && normalizeCompetition(competitionId) === competitionId && competitionId.length <= MAX_COMPETITION_LENGTH)) {
       errors.push(`${where} : le repère de mise en concurrence doit être un texte court (${MAX_COMPETITION_LENGTH} caractères au plus) ou absent.`);
     }
+    const dismissReason = r.dismissReason ?? null;
+    if (dismissReason !== null && typeof dismissReason !== 'string') errors.push(`${where} : le motif d'écart doit être du texte ou absent.`);
     items.push({
+      ...(typeof dismissReason === 'string' && dismissReason !== '' ? { dismissReason } : {}),
       templateId, passerelle, competitionId,
       id: r.id, title: r.title, text: r.text, rule: r.rule, keyId: r.keyId,
       recurrent: r.recurrent, completion: r.completion, groupId,

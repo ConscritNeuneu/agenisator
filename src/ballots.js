@@ -233,6 +233,9 @@ export function completeResolution(dossier, resolutionId) {
   return { ...dossier, resolutions: { ...dossier.resolutions, items: dossier.resolutions.items.map((x) => (x.id === resolutionId ? { ...x, completion: 'done' } : x)) } };
 }
 
+// A resolution with any recorded ballot (even a non-operative one) cannot be deleted.
+export const hasRecordedBallots = (dossier, resolutionId) => dossier.ballots.items.some((b) => b.resolutionId === resolutionId);
+
 // One-click fix for older dossiers: every draft resolution that has a recorded result becomes done.
 export function completeVotedDrafts(dossier) {
   const recorded = new Set(dossier.ballots.items.map((b) => b.resolutionId));

@@ -89,4 +89,8 @@ test('a notified resolution moved back to draft is shown as removed, not unchang
   await ff.run("const c = document.querySelector('.res-completion'); c.value = 'draft'; c.dispatchEvent(new Event('change', {bubbles: true}));");
   await wait();
   assert.equal(await ff.run('return !!document.querySelector(".ct-edition .ct-removed")'), true);
+  await ff.run("const c = document.querySelector('.res-completion'); c.value = 'dismissed'; c.dispatchEvent(new Event('change', {bubbles: true}));");
+  await wait();
+  assert.equal(await ff.run('return !!document.querySelector(".ct-edition .ct-dismissed")'), true);
+  assert.equal(await ff.run('return !!document.querySelector(".ct-edition .ct-removed")'), false);
 });
