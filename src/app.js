@@ -5,6 +5,7 @@ import { initRegisterUi } from './register-ui.js';
 import { exportDossier, parseBackup } from './backup.js';
 import { initAttendanceUi } from './attendance-ui.js';
 import { mountResolutions } from './resolutions-ui.js';
+import { mountAgendaPreview } from './agenda-ui.js';
 import { mountResolutionModels } from './resolution-models-ui.js';
 import { commitDossier } from './save.js';
 import { showSaveProblem, hideSaveProblem, wireSaveProblem } from './save-ui.js';
@@ -197,6 +198,10 @@ function init() {
       return result;
     },
     notify,
+  });
+  mountAgendaPreview({
+    container: $('agenda-preview'), openButton: $('agenda-open'), closeButton: $('agenda-close'),
+    printButton: $('agenda-print'), getDossier: () => dossier,
   });
   $('dossier-form').addEventListener('input', onEdit);
   wireSaveProblem({ onRetry: retrySave, onExport: exportUnsaved, onReload: reloadStored });
