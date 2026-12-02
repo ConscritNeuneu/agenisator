@@ -43,3 +43,7 @@ label[hidden] { display: none; }
 .ballot-recorded { display: block; }
 .ballot-dismissed { color: #777; }
 .tool-error, .ballot-card-error { color: #a00; }
+.res-insert-row { list-style: none; text-align: center; border-top: 1px dashed #bbb; margin: .4rem 0; padding-top: .2rem; }
+.res-insert-row button { font-size: .8rem; }
+.ev-item { list-style: none; font-size: .9rem; margin: .2rem 0; padding-left: 1rem; }
+.ev-voted-warning { border: 1px solid #b60; background: #ffe; padding: .3rem .6rem; }

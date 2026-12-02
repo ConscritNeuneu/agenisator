@@ -30,7 +30,7 @@ test('amended text turns a favourable form into a défaillant named in the PV; t
   await wait();
   await ff.click('#register-confirm');
   await setInput('#meeting-date', '2026-09-08');
-  await ff.click('#add-resolution');
+  await ff.click('.res-insert-end .res-insert-resolution');
   await setInput('.res-title', 'Budget');
   await setInput('.res-text', 'Texte notifié');
   await ff.run("const c = document.querySelector('.res-completion'); c.value = 'ready'; c.dispatchEvent(new Event('change', {bubbles: true}));");
@@ -77,7 +77,7 @@ test('a notified resolution moved back to draft is shown as removed, not unchang
   await wait();
   await ff.click('#register-confirm');
   await setInput('#meeting-date', '2026-09-08');
-  await ff.click('#add-resolution');
+  await ff.click('.res-insert-end .res-insert-resolution');
   await setInput('.res-title', 'Budget');
   await ff.run("const c = document.querySelector('.res-completion'); c.value = 'ready'; c.dispatchEvent(new Event('change', {bubbles: true}));");
   await setInput('.pub-date', '2026-08-01');

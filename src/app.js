@@ -9,6 +9,8 @@ import { initBallotUi } from './ballot-ui.js';
 import { initCouncilUi } from './council-ui.js';
 import { initMinutesUi } from './pv-ui.js';
 import { mountResolutions } from './resolutions-ui.js';
+import { initEventUi } from './attendance-events-ui.js';
+import { reanchorEvents } from './attendance.js';
 import { hasRecordedBallots } from './ballots.js';
 import { mountAgendaPreview } from './agenda-ui.js';
 import { initPublicationUi } from './publication-ui.js';
@@ -72,6 +74,10 @@ function readForm() {
 }
 
 function persist(next) {
+  // Deleted resolutions: their events move before the next remaining resolution.
+  if (next.resolutions !== dossier.resolutions && next.attendance === dossier.attendance && next.resolutions?.items) {
+    next = { ...next, attendance: reanchorEvents(next.attendance, dossier.resolutions.items, next.resolutions.items) };
+  }
   const candidate = { ...next, revision: dossier.revision + 1 };
   const check = validateDossier(candidate);
   if (!check.ok) {
@@ -208,6 +214,7 @@ function init() {
     }
   }
   render();
+  const eventUi = initEventUi({ getDossier: () => dossier, commit: (next) => { const ok = persist(next); if (ok) attendanceUi?.refresh(); return ok; }, refresh: () => resolutionsView?.render() });
   resolutionsView = mountResolutions({
     container: $('resolutions'),
     getList: () => dossier.resolutions,
@@ -215,6 +222,8 @@ function init() {
     getKeys: () => (dossier.register?.keys ?? []).map((k) => ({ id: k, label: k })),
     hasBallots: (id) => hasRecordedBallots(dossier, id),
     renderVote: (r, slot) => ballotUi?.renderSlot(r, slot),
+    eventRows: (id) => eventUi.rowsBefore(id),
+    openEvent: (id) => eventUi.open(id),
   });
   const getKeys = () => (dossier.register?.keys ?? []).map((k) => ({ id: k, label: k }));
   mountResolutionModels({

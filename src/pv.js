@@ -2,7 +2,7 @@
 // edits to the working resolutions or later attendance changes never rewrite a recorded ballot.
 // Deliberately carries no override data: that stays in the interface and the JSON.
 import { numberResolutions, RULES } from './resolutions.js';
-import { openingTotals, openingEntries, describeEvent } from './attendance.js';
+import { openingTotals, openingEntries, describeEvent, eventAnchorIndex } from './attendance.js';
 import { parseText } from './richtext.js';
 import { passerelleStatus } from './passerelle.js';
 import { withRequiredFigures } from './voting.js';
@@ -124,21 +124,16 @@ export function buildMinutes(dossier) {
   const printed = (r) => (recorded.has(r.id) || r.completion === 'dismissed') && r.completion !== 'draft';
   const labels = new Map(numberResolutions(dossier.resolutions, printed).map((n) => [n.id, n.label]));
 
-  // Attendance events go where they happened: after the afterBallots-th recorded item (omitted drafts keep their slot).
+  // Attendance events are placed after the items are built (see below), by the resolution they are placed before.
   const eventItem = (e) => ({ kind: 'event', time: e.time, ...describeEvent(e, register) });
-  const pending = [...dossier.attendance.events];
   const items = [];
   const councilItems = new Map();
-  const flushEvents = (before) => {
-    while (pending.length && pending[0].afterBallots < before) items.push(eventItem(pending.shift()));
-  };
   const skips = new Map((dossier.ballots.skips ?? []).map((k) => [k.resolutionId, k.reason]));
   const hasSecond = new Set(snapshots.filter((s) => s.round === 2).map((s) => s.firstRoundId));
   const bureauMismatches = [];
   const dismissedDone = new Set();
   const dismissedItem = (r, title, time) => ({ label: labels.get(r.id), title: title ?? r.title, resolutionId: r.id, kind: 'dismissed', blocks: [], round: 1, time, dismissReason: r.dismissReason ?? null, withdrawal: withdrawalLine(r.dismissReason) });
   for (const s of snapshots) {
-    flushEvents(s.position);
     if (!labels.has(s.resolutionId)) continue;
     // Dismissed: one withdrawal entry at the slot of its first ballot; no counts, no further rounds.
     if (byId.get(s.resolutionId)?.completion === 'dismissed') {
@@ -186,22 +181,40 @@ export function buildMinutes(dossier) {
         : null,
     });
   }
-  flushEvents(Infinity);
-  // Dismissed resolutions without any ballot go after the item of the nearest earlier printed resolution
-  // (past its rounds and the events that follow it), or first when there is none.
+  // Dismissed resolutions without any ballot go after the item of the nearest earlier printed resolution.
   resolutions.forEach((r, index) => {
     if (r.completion !== 'dismissed' || dismissedDone.has(r.id)) return;
     let at = 0;
     for (let k = index - 1; k >= 0; k--) {
       const last = items.map((it) => it.resolutionId).lastIndexOf(resolutions[k].id);
-      if (last >= 0) {
-        at = last + 1;
-        while (items[at]?.kind === 'event') at++;
-        break;
-      }
+      if (last >= 0) { at = last + 1; break; }
     }
     items.splice(at, 0, dismissedItem(r, r.title, null));
   });
+  // Each event is printed just before the first item of its anchor resolution; when that resolution has no
+  // printed item (draft), before the first item of the next resolution that has one, else at the end.
+  // Events at the same spot keep their recorded order.
+  const withEvents = [];
+  const eventsBefore = new Map();
+  const itemResolutions = new Set(items.map((it) => it.resolutionId));
+  for (const e of dossier.attendance.events) {
+    let target = null;
+    for (let k = eventAnchorIndex(e, resolutions); k < resolutions.length; k++) {
+      if (itemResolutions.has(resolutions[k].id)) { target = resolutions[k].id; break; }
+    }
+    if (!eventsBefore.has(target)) eventsBefore.set(target, []);
+    eventsBefore.get(target).push(e);
+  }
+  const placed = new Set();
+  for (const item of items) {
+    if (!placed.has(item.resolutionId)) {
+      placed.add(item.resolutionId);
+      for (const e of eventsBefore.get(item.resolutionId) ?? []) withEvents.push(eventItem(e));
+    }
+    withEvents.push(item);
+  }
+  for (const e of eventsBefore.get(null) ?? []) withEvents.push(eventItem(e));
+  items.splice(0, items.length, ...withEvents);
   for (const item of items) if (item.kind === 'council') {
     const { ballots, review } = item;
     delete item.ballots; delete item.review;

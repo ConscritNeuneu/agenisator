@@ -55,7 +55,7 @@ function select(cls, options, value, label) {
 
 // getList(): current list. commit(list): validates and saves, returns true on success.
 // getKeys(): [{id, label}] from the voting register (may be empty before it exists).
-export function mountResolutions({ container, getList, commit, getKeys = () => [], hasBallots = () => false, renderVote = null }) {
+export function mountResolutions({ container, getList, commit, getKeys = () => [], hasBallots = () => false, renderVote = null, eventRows = () => [], openEvent = null }) {
   let pendingDelete = null;
   let pendingDismiss = null;
   let message = '';
@@ -117,7 +117,6 @@ export function mountResolutions({ container, getList, commit, getKeys = () => [
     const controls = el('div', { class: 'res-controls' },
       button('res-up', 'Monter', () => attempt(tryMoveResolution(getList(), r.id, index - 1)), index === 0),
       button('res-down', 'Descendre', () => attempt(tryMoveResolution(getList(), r.id, index + 1)), index === list.items.length - 1),
-      button('res-insert-before', 'Insérer avant', () => insertAt(index)),
     );
     if (r.groupId) controls.append(button('res-ungroup', 'Dégrouper', () => attempt({ ok: true, list: ungroup(getList(), r.id) })));
     if (index < list.items.length - 1) {
@@ -190,11 +189,22 @@ export function mountResolutions({ container, getList, commit, getKeys = () => [
     if (message) container.append(el('p', { class: 'res-message', role: 'alert', textContent: message }));
     const labels = new Map(numberResolutions(list).map((n) => [n.id, n.label]));
     const ol = el('ol', { class: 'res-list' });
-    list.items.forEach((r, i) => ol.append(itemView(r, i, labels.get(r.id))));
+    // One light insertion row before each card and one at the end; recorded events sit just above their row.
+    const insertionRow = (index, anchorId, last) => {
+      const row = el('li', { class: last ? 'res-insert-row res-insert-end' : 'res-insert-row' });
+      row.dataset.before = anchorId ?? 'end';
+      const add = el('button', { class: 'res-insert-resolution', type: 'button', textContent: '+ Résolution' });
+      add.addEventListener('click', () => insertAt(index));
+      const ev = el('button', { class: 'res-insert-event', type: 'button', textContent: '+ Événement de séance' });
+      ev.addEventListener('click', () => openEvent?.(anchorId));
+      row.append(add, ev);
+      return row;
+    };
+    list.items.forEach((r, i) => {
+      ol.append(...eventRows(r.id), insertionRow(i, r.id, false), itemView(r, i, labels.get(r.id)));
+    });
+    ol.append(...eventRows(null), insertionRow(list.items.length, null, true));
     container.append(ol);
-    const add = el('button', { id: 'add-resolution', type: 'button', textContent: 'Ajouter une résolution à la fin' });
-    add.addEventListener('click', () => insertAt(getList().items.length));
-    container.append(add);
   }
 
   render();

@@ -45,3 +45,4 @@
 .pv-event-headline { font-weight: bold; margin: 0 0 .2em; }
 .pv-event-lines { margin: 0 0 .8em; }
 @media print { dialog { display: none !important; } }
+@media print { .res-insert-row, .ev-item { display: none !important; } }

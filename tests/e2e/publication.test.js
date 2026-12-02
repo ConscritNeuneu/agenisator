@@ -23,7 +23,7 @@ const text = (sel) => ff.run(`return document.querySelector(${JSON.stringify(sel
 const setReady = (i) => ff.run(`const e = document.querySelectorAll('.res-completion')[${i}]; e.value = 'ready'; e.dispatchEvent(new Event('change', {bubbles: true}));`);
 
 async function seedAndPublish() {
-  await ff.click('#add-resolution');
+  await ff.click('.res-insert-end .res-insert-resolution');
   await setInput('.res-title', 'Budget');
   await setInput('.res-text', 'ligne 1\nligne 2');
   await setReady(0);
@@ -76,7 +76,7 @@ test('edited item shows modified comparison; frozen edition prints after edit an
 
 test('publishing with a draft shows a non-blocking nudge; cancel creates nothing; agenda note is on screen only', async () => {
   await seedAndPublish();
-  await ff.click('#add-resolution');
+  await ff.click('.res-insert-end .res-insert-resolution');
   await setInput('.res-title', 'Brouillon en cours', 1);
   await setInput('.pub-date', '2026-02-02');
   // unchanged content (the draft is not on the agenda): the nudge still appears

@@ -1,6 +1,6 @@
 // Pure dossier model: shape, defaults and validation. No DOM, no storage.
 import { emptyResolutionList, validateResolutionList } from './resolutions.js';
-import { createEmptyAttendance, validateAttendance } from './attendance.js';
+import { createEmptyAttendance, validateAttendance, migrateEventAnchors } from './attendance.js';
 import { createEmptyPublications, validatePublications } from './publications.js';
 import { createEmptyBallots, validateBallots, validateBallotDraft } from './ballots.js';
 import { createEmptyMinutes, validateMinutes } from './minutes.js';
@@ -177,6 +177,13 @@ export function validateDossier(input) {
   }
   if (input.registerReviewPending !== undefined && typeof input.registerReviewPending !== 'boolean') {
     errors.push('L\'indicateur de relecture du registre est invalide.');
+  }
+  if (!errors.length) {
+    attendance = migrateEventAnchors(attendance, ballots.items);
+    const ids = new Set(resolutions.items.map((r) => r.id));
+    for (const e of attendance.events) {
+      if (e.beforeResolutionId != null && !ids.has(e.beforeResolutionId)) errors.push(`Présences : l'événement ${e.id} est placé avant une résolution inconnue.`);
+    }
   }
   if (errors.length) return { ok: false, errors };
 

@@ -16,7 +16,7 @@
 import { calculateBallot } from './voting.js';
 import { votingRuleOf, VOTING_RULES } from './rules.js';
 import { passerelleAllowedFor, findPasserelle, firstRoundOf, secondRoundOf } from './passerelle.js';
-import { hasEffectiveProxy } from './attendance.js';
+import { hasEffectiveProxy, entriesAtResolution } from './attendance.js';
 import { correspondenceProvider, amendmentKey } from './correspondence-treatment.js';
 import { isObj, CHOICES, clock } from './util.js';
 
@@ -30,8 +30,12 @@ export function createEmptyBallots() {
 // Providers get (dossier, resolution, { round }) and are listed by precedence: the first proposal with participating = true wins;
 // otherwise the first proposal's reason is shown. Correspondence will be added to the list later.
 
-export function attendanceProvider(dossier) {
-  const entries = dossier.attendance.entries;
+// Attendance at a vote = opening attendance + events placed before the resolution (see entriesAtResolution).
+// A second round also takes the events placed just before the next resolution (entered between the two rounds).
+export function attendanceProvider(dossier, resolution, ctx = {}) {
+  const entries = resolution
+    ? entriesAtResolution(dossier.attendance, dossier.resolutions.items, resolution.id, { extraSlots: ctx.round === 2 ? 1 : 0 })
+    : dossier.attendance.entries;
   const name = (id) => dossier.register.holders.find((h) => h.id === id)?.name ?? id;
   return dossier.register.holders.map((h) => {
     const e = entries[h.id];

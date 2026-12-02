@@ -27,15 +27,15 @@ const setText = (n, v) => ff.run(
 const clickNth = (cls, n) => ff.run(`document.querySelectorAll(arguments[0])[arguments[1]].click()`, [cls, n]);
 
 async function addTwo() {
-  await ff.click('#add-resolution');
+  await ff.click('.res-insert-end .res-insert-resolution');
   await setTitle(0, 'A');
-  await ff.click('#add-resolution');
+  await ff.click('.res-insert-end .res-insert-resolution');
   await setTitle(1, 'B');
 }
 
 test('add, insert before, move and persist with stable ids', async () => {
   await addTwo();
-  await clickNth('.res-insert-before', 1);
+  await clickNth('.res-insert-resolution', 1);
   await setTitle(1, 'Milieu');
   assert.deepEqual(await titles(), ['A', 'Milieu', 'B']);
   const idsBefore = (await stored()).resolutions.items.map((r) => r.id);
@@ -60,7 +60,7 @@ test('delete can be cancelled and then confirmed', async () => {
 });
 
 test('pipe tables render as tables; malformed tables and HTML stay text', async () => {
-  await ff.click('#add-resolution');
+  await ff.click('.res-insert-end .res-insert-resolution');
   await setText(0, '| a | b |\n|---|---|\n| 1 | 2 |');
   assert.equal(await ff.run('return document.querySelectorAll(".res-display table td").length'), 2);
   await setText(0, '| a | b |\n| 1 | 2 |\n<b>gras</b><img src=x onerror="window.__x=1">');
@@ -71,12 +71,12 @@ test('pipe tables render as tables; malformed tables and HTML stay text', async 
 });
 
 test('textarea wraps visually', async () => {
-  await ff.click('#add-resolution');
+  await ff.click('.res-insert-end .res-insert-resolution');
   assert.equal(await ff.run('return getComputedStyle(document.querySelector(".res-text")).whiteSpace'), 'pre-wrap');
 });
 
 test('rule, key and recurrent flag are editable and saved; new items are not recurrent', async () => {
-  await ff.click('#add-resolution');
+  await ff.click('.res-insert-end .res-insert-resolution');
   assert.equal((await stored()).resolutions.items[0].recurrent, false);
   await ff.run(`const s = document.querySelector(".res-rule"); s.value = "art26"; s.dispatchEvent(new Event("change", {bubbles: true}));`);
   await ff.run(`document.querySelector(".res-recurrent").click()`);
@@ -113,7 +113,7 @@ const numbers = () => ff.run('return [...document.querySelectorAll(".resolution 
 
 test('group, refuse moving out of the group, ungroup, and keep groups after reload', async () => {
   await addTwo();
-  await ff.click('#add-resolution');
+  await ff.click('.res-insert-end .res-insert-resolution');
   await setTitle(2, 'C');
   await clickNth('.res-group-next', 0);
   assert.deepEqual(await numbers(), [

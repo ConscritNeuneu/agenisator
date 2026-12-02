@@ -70,7 +70,8 @@ test('record an arrival event in the interface, with proposal, confirmation and 
   await choose('tr[data-holder="h2"] .att-proxy', 'external');
   await ff.type('.att-external', 'Tiers');
   await ff.click('#attendance-allocator');
-  await ff.run('document.querySelector(".att-events").open = true');
+  await ff.click('.res-insert-end .res-insert-event');
+  assert.match(await ff.text('#event-dialog .app-dialog-title'), /à la fin/);
   await choose('.ev-kind', 'arrival');
   await choose('.ev-subject', 'holder:h2');
   await ff.run('const t = document.querySelector(".ev-time"); t.value = "09:30";');
@@ -81,9 +82,33 @@ test('record an arrival event in the interface, with proposal, confirmation and 
   assert.equal(d.attendance.entries.h2.status, 'present');
   assert.equal(d.attendance.events.length, 1);
   assert.equal(d.attendance.events[0].time, '09:30');
-  assert.match(await ff.text('.ev-list'), /Arrivée de Beta à 09 h 30/);
+  assert.equal(d.attendance.events[0].beforeResolutionId, null);
+  assert.equal(await ff.run('return document.querySelector("#event-dialog").open'), false);
+  assert.match(await ff.text('.ev-item'), /Arrivée de Beta à 09 h 30/);
   await ff.reload();
-  assert.match(await ff.text('.ev-list'), /Arrivée de Beta/);
+  assert.match(await ff.text('.ev-item'), /Arrivée de Beta/);
+
+  // Edit: cancel keeps, save changes time and note only.
+  await ff.click('.ev-item .ev-edit');
+  await ff.run('document.querySelector("#event-dialog .ev-time").value = "09:45"');
+  await ff.click('#event-dialog .ev-cancel');
+  assert.equal((await stored()).attendance.events[0].time, '09:30');
+  await ff.click('.ev-item .ev-edit');
+  await ff.run('document.querySelector("#event-dialog .ev-time").value = "09:45"');
+  await ff.type('#event-dialog .ev-note', 'Arrivé en retard');
+  await ff.click('#event-dialog .ev-save');
+  const edited = (await stored()).attendance.events[0];
+  assert.deepEqual([edited.time, edited.note, edited.beforeResolutionId], ['09:45', 'Arrivé en retard', null]);
+
+  // Delete: cancel keeps, confirm restores the previous attendance.
+  await ff.click('.ev-item .ev-delete');
+  await ff.click('.ev-item .ev-delete-cancel');
+  assert.equal((await stored()).attendance.events.length, 1);
+  await ff.click('.ev-item .ev-delete');
+  await ff.click('.ev-item .ev-delete-confirm');
+  const after = await stored();
+  assert.equal(after.attendance.events.length, 0);
+  assert.equal(after.attendance.entries.h2.status, 'represented');
 });
 
 test('event subject list follows the event type and the current attendance', async () => {
@@ -93,7 +118,7 @@ test('event subject list follows the event type and the current attendance', asy
   await choose('tr[data-holder="h2"] .att-proxy', 'external');
   await ff.type('.att-external', 'Tiers');
   await ff.click('#attendance-allocator');
-  await ff.run('document.querySelector(".att-events").open = true');
+  await ff.click('.res-insert-end .res-insert-event');
   const subjects = () => ff.run('return [...document.querySelectorAll(".ev-subject option")].map((o) => o.value)');
   await choose('.ev-kind', 'arrival');
   assert.deepEqual(await subjects(), ['holder:h2', 'holder:h3']);
@@ -106,6 +131,7 @@ test('event subject list follows the event type and the current attendance', asy
   await ff.run('document.querySelector(".ev-time").value = "09:30"');
   await ff.click('.ev-propose');
   await ff.click('.ev-confirm');
+  await ff.click('.res-insert-end .res-insert-event');
   assert.deepEqual(await subjects(), ['holder:h3']);
   await choose('.ev-kind', 'proxy-change');
   assert.deepEqual(await subjects(), []);

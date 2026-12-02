@@ -166,7 +166,7 @@ test('dossier workflow: register, resolutions, publication, correspondence, atte
   await ff.click(dlg('.manage-close'));
 
   // Arrival of Copro 8
-  await ff.run('document.querySelector(".att-events").open = true');
+  await ff.click('.res-insert-row[data-before="r10"] .res-insert-event');
   await choose('.ev-kind', 'arrival');
   await choose('.ev-subject', 'holder:h8');
   await ff.run('document.querySelector(".ev-time").value = "19:40"');
