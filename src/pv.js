@@ -135,7 +135,7 @@ export function buildMinutes(dossier) {
   const hasSecond = new Set(snapshots.filter((s) => s.round === 2).map((s) => s.firstRoundId));
   const bureauMismatches = [];
   const dismissedDone = new Set();
-  const dismissedItem = (r, title, time) => ({ label: labels.get(r.id), title: title ?? r.title, kind: 'dismissed', blocks: [], round: 1, time, dismissReason: r.dismissReason ?? null, withdrawal: withdrawalLine(r.dismissReason) });
+  const dismissedItem = (r, title, time) => ({ label: labels.get(r.id), title: title ?? r.title, resolutionId: r.id, kind: 'dismissed', blocks: [], round: 1, time, dismissReason: r.dismissReason ?? null, withdrawal: withdrawalLine(r.dismissReason) });
   for (const s of snapshots) {
     flushEvents(s.position);
     if (!labels.has(s.resolutionId)) continue;
@@ -148,7 +148,7 @@ export function buildMinutes(dossier) {
     if (s.kind === 'council-review' || (s.kind === 'ballot' && s.candidateId)) {
       let item = councilItems.get(s.resolutionId);
       if (!item) {
-        item = { label: labels.get(s.resolutionId), title: s.title, kind: 'council', blocks: parseText(s.text), rule: s.rule, time: s.time, round: 1, roundLabel: null, passerelleNote: null, ballot: null, noDecision: null, ballots: [], review: null };
+        item = { resolutionId: s.resolutionId, label: labels.get(s.resolutionId), title: s.title, kind: 'council', blocks: parseText(s.text), rule: s.rule, time: s.time, round: 1, roundLabel: null, passerelleNote: null, ballot: null, noDecision: null, ballots: [], review: null };
         councilItems.set(s.resolutionId, item);
         items.push(item);
       }
@@ -164,6 +164,7 @@ export function buildMinutes(dossier) {
     const mismatch = Boolean(sentence && summary.correspondence.voters.count > 0);
     if (mismatch) bureauMismatches.push(s.title);
     items.push({
+      resolutionId: s.resolutionId,
       bureauSentence: sentence ? BUREAU_SENTENCE : null,
       bureauMismatch: mismatch,
       label: labels.get(s.resolutionId),
@@ -184,9 +185,22 @@ export function buildMinutes(dossier) {
         : null,
     });
   }
-  // Dismissed resolutions without any ballot go last, in list order.
-  for (const r of resolutions) if (r.completion === 'dismissed' && !dismissedDone.has(r.id)) items.push(dismissedItem(r, r.title, null));
   flushEvents(Infinity);
+  // Dismissed resolutions without any ballot go after the item of the nearest earlier printed resolution
+  // (past its rounds and the events that follow it), or first when there is none.
+  resolutions.forEach((r, index) => {
+    if (r.completion !== 'dismissed' || dismissedDone.has(r.id)) return;
+    let at = 0;
+    for (let k = index - 1; k >= 0; k--) {
+      const last = items.map((it) => it.resolutionId).lastIndexOf(resolutions[k].id);
+      if (last >= 0) {
+        at = last + 1;
+        while (items[at]?.kind === 'event') at++;
+        break;
+      }
+    }
+    items.splice(at, 0, dismissedItem(r, r.title, null));
+  });
   for (const item of items) if (item.kind === 'council') {
     const { ballots, review } = item;
     delete item.ballots; delete item.review;

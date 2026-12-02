@@ -136,3 +136,14 @@ test('annual reset drops a dismissed resolution like other non-recurrent items; 
   assert.equal(n.resolutions.items[0].completion, 'draft');
   assert.equal('dismissReason' in n.resolutions.items[0], false);
 });
+
+test('an unvoted dismissed resolution prints at its list position with its number', () => {
+  let d = setup([res('r1', 'art24'), res('r2', 'art24', { completion: 'dismissed' }), res('r3', 'art24', { completion: 'dismissed' }), res('r4', 'art24'), res('r0', 'art24', { completion: 'dismissed' })]);
+  d.resolutions.items.unshift(d.resolutions.items.pop());
+  d = vote(d, 'r1', { h1: 'pour' });
+  d = vote(d, 'r4', { h1: 'pour' });
+  const m = buildMinutes(d);
+  assert.deepEqual(m.items.map((i) => [i.label, i.title, i.kind === 'dismissed']), [
+    ['1', 'Titre r0', true], ['2', 'Titre r1', false], ['3', 'Titre r2', true], ['4', 'Titre r3', true], ['5', 'Titre r4', false],
+  ]);
+});
