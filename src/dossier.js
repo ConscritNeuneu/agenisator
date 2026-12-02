@@ -1,4 +1,6 @@
 // Pure dossier model: shape, defaults and validation. No DOM, no storage.
+import { emptyResolutionList, validateResolutionList } from './resolutions.js';
+
 export const SCHEMA_VERSION = 1;
 
 export function createEmptyDossier() {
@@ -17,6 +19,8 @@ export function createEmptyDossier() {
       accountingYear: null,
       budgetYear: null,
     },
+    // Working list of resolutions (ticket 6).
+    resolutions: emptyResolutionList(),
   };
 }
 
@@ -66,6 +70,14 @@ export function validateDossier(input) {
   }
   if (errors.length) return { ok: false, errors };
 
+  // Backups made before the resolution list existed have no such field.
+  let resolutions = emptyResolutionList();
+  if (input.resolutions !== undefined) {
+    const rv = validateResolutionList(input.resolutions);
+    if (!rv.ok) return { ok: false, errors: rv.errors };
+    resolutions = rv.list;
+  }
+
   const { building, meeting } = input;
   for (const f of ['name', 'address']) {
     if (typeof building[f] !== 'string') errors.push(`Immeuble : le champ « ${f} » doit être du texte.`);
@@ -104,6 +116,7 @@ export function validateDossier(input) {
         accountingYear: meeting.accountingYear,
         budgetYear: meeting.budgetYear,
       },
+      resolutions,
     },
   };
 }

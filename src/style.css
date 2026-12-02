@@ -5,3 +5,12 @@ fieldset { margin-bottom: 1rem; }
 #notice { padding: .5rem; margin: .5rem 0; border: 2px solid #b00; background: #fee; }
 #notice.info { border-color: #070; background: #efe; }
 #import-preview { border: 2px solid #555; padding: .5rem 1rem; margin-top: 1rem; }
+
+.res-list { list-style: none; padding: 0; }
+.resolution { border: 1px solid #999; padding: .5em; margin-bottom: 1em; }
+.resolution label { display: block; margin: .3em 0; }
+.res-title { width: 100%; box-sizing: border-box; }
+.res-text { width: 100%; box-sizing: border-box; white-space: pre-wrap; overflow-wrap: anywhere; }
+.res-settings label { display: inline-block; margin-right: 1em; }
+.res-table { border-collapse: collapse; }
+.res-table th, .res-table td { border: 1px solid #666; padding: .2em .5em; }

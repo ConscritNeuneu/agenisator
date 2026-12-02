@@ -2,12 +2,14 @@
 import { createEmptyDossier, validateDossier } from './dossier.js';
 import { loadDossier, saveDossier } from './storage.js';
 import { exportDossier, parseBackup } from './backup.js';
+import { mountResolutions } from './resolutions-ui.js';
 
 const $ = (id) => document.getElementById(id);
 const storage = window.localStorage;
 
 let dossier;
 let pendingImport = null;
+let resolutionsView;
 
 const FIELDS = [
   ['building-name', 'building', 'name', 'text'],
@@ -117,6 +119,7 @@ function confirmImport() {
   dossier = replacement;
   closePreview();
   render();
+  resolutionsView.render();
   notify('Dossier restauré.', 'info');
 }
 
@@ -132,6 +135,11 @@ function init() {
     }
   }
   render();
+  resolutionsView = mountResolutions({
+    container: $('resolutions'),
+    getList: () => dossier.resolutions,
+    commit: (list) => persist({ ...dossier, resolutions: list }),
+  });
   $('dossier-form').addEventListener('input', onEdit);
   $('export-button').addEventListener('click', exportCurrent);
   $('import-file').addEventListener('change', onImportFile);
