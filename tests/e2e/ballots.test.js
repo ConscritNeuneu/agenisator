@@ -19,6 +19,14 @@ beforeEach(async () => {
   await ff.goto(URL_APP);
 });
 
+async function waitFor(fn, what, ms = 5000) {
+  const end = Date.now() + ms;
+  for (;;) {
+    if (await fn()) return;
+    if (Date.now() > end) throw new Error(`Timed out waiting for ${what}`);
+    await new Promise((r) => setTimeout(r, 50));
+  }
+}
 const wait = () => ff.run('return new Promise(r => setTimeout(r, 300))');
 const stored = async () => JSON.parse(await ff.run('return localStorage.getItem("agenisator.dossier")'));
 const CSV = 'Nom du copropriétaire;Numéro des lots;Tantièmes Généraux\nAlpha;1;100\nBeta;2;200\nGamma;3;300\n';
@@ -54,6 +62,7 @@ test('vote dialog: tout pour, live calculation, cancel discards, record persists
   await choose('tr[data-holder="h2"] .ballot-choice', 'contre');
   assert.match(await ff.text('#ballot-calc'), /C = 200/);
   await ff.click('#ballot-cancel');
+  await ff.click('#ballot-cancel-yes');
   assert.equal((await stored()).ballots.items.length, 0);
   await ff.click('.ballot-row[data-resolution="r1"] .ballot-open');
   await ff.click('#ballot-tout-pour');
@@ -63,12 +72,13 @@ test('vote dialog: tout pour, live calculation, cancel discards, record persists
   assert.equal(d.ballots.items[0].calculation.P, 300);
   assert.equal(d.ballots.items[0].outcome, 'adopted');
   assert.match(await ff.text('.ballot-row[data-resolution="r1"]'), /Adoptée/);
-  assert.equal(await ff.isVisible('#ballot-panel'), false);
+  assert.equal(await ff.isVisible('#vote-dialog[open]'), false);
 });
 
 test('information point marked discussed; register replacement clears ballots', async () => {
   await prepare();
   await ff.click('.ballot-row[data-resolution="r2"] .info-discuss');
+  await ff.click('#info-confirm');
   assert.equal((await stored()).ballots.items[0].kind, 'information');
   const p = path.join(tmp, 'r2.csv'); fs.writeFileSync(p, CSV);
   await ff.sendKeys('#register-file', p);
@@ -91,7 +101,7 @@ test('passerelle: a failed art 25 round stays pending, second round recorded in 
   assert.match(await ff.text('.ballot-row[data-resolution="r1"] .passerelle-state'), /Second vote en attente/);
   // skipping needs a reason
   await ff.click('.ballot-row[data-resolution="r1"] .passerelle-skip');
-  assert.match(await ff.text('#ballots-error'), /pourquoi/);
+  assert.match(await ff.text('.ballot-row[data-resolution="r1"] .ballot-card-error'), /pourquoi/);
   await ff.click('.ballot-row[data-resolution="r1"] .passerelle-open');
   await ff.click('#ballot-tout-pour');
   await ff.click('#ballot-record');
@@ -110,12 +120,13 @@ test('an in-progress ballot survives a reload with the choices entered so far', 
   await choose('tr[data-holder="h1"] .ballot-choice', 'pour');
   assert.equal((await stored()).ballotDraft.draft.entries[0].choice, 'pour');
   await ff.reload();
-  assert.equal(await ff.isVisible('#ballot-panel'), true);
+  assert.equal(await ff.isVisible('#vote-dialog[open]'), true);
   assert.equal(await ff.value('tr[data-holder="h1"] .ballot-choice'), 'pour');
   await ff.click('#ballot-cancel');
+  await ff.click('#ballot-cancel-yes');
   assert.equal((await stored()).ballotDraft, null);
   await ff.reload();
-  assert.equal(await ff.isVisible('#ballot-panel'), false);
+  assert.equal(await ff.isVisible('#vote-dialog[open]'), false);
 });
 
 test('opening the vote again is a revote: prefilled, needs a reason and an explicit operative choice, no duplicate', async () => {
@@ -147,4 +158,40 @@ test('the competition marker is typed in the resolution settings and kept after 
   assert.equal((await stored()).resolutions.items[0].competitionId, 'Devis toiture');
   await ff.reload();
   assert.equal(await ff.value('.resolution[data-id="r1"] .res-competition'), 'Devis toiture');
+});
+
+test('Escape closes the dialog but keeps the draft; Voter reopens it; a reload reopens it; backdrop dialog is modal', async () => {
+  await prepare();
+  await ff.click('.ballot-row[data-resolution="r1"] .ballot-open');
+  assert.match(await ff.text('#vote-dialog .app-dialog-title'), /Résolution 1.*Comptes/);
+  assert.equal(await ff.run('return document.querySelector("#vote-dialog").matches(":modal")'), true);
+  await choose('tr[data-holder="h1"] .ballot-choice', 'pour');
+  await ff.sendKeys('#vote-dialog', '');
+  await waitFor(async () => !(await ff.isVisible('#vote-dialog[open]')), 'dialog closed by Escape');
+  assert.equal((await stored()).ballotDraft.draft.entries[0].choice, 'pour');
+  await ff.click('.ballot-row[data-resolution="r1"] .ballot-open');
+  assert.equal(await ff.value('tr[data-holder="h1"] .ballot-choice'), 'pour');
+  await ff.sendKeys('#vote-dialog', '');
+  await waitFor(async () => !(await ff.isVisible('#vote-dialog[open]')), 'dialog closed again');
+  await ff.reload();
+  assert.equal(await ff.isVisible('#vote-dialog[open]'), true);
+  assert.equal(await ff.value('tr[data-holder="h1"] .ballot-choice'), 'pour');
+});
+
+test('Annuler with choices asks first; keeping going leaves the draft; recording closes the dialog and shows the result on the card', async () => {
+  await prepare();
+  await ff.click('.ballot-row[data-resolution="r1"] .ballot-open');
+  await choose('tr[data-holder="h1"] .ballot-choice', 'pour');
+  await ff.click('#ballot-cancel');
+  assert.equal(await ff.isVisible('#ballot-cancel-confirm'), true);
+  await ff.click('#ballot-cancel-no');
+  assert.equal(await ff.isVisible('#vote-dialog[open]'), true);
+  assert.equal((await stored()).ballotDraft.draft.entries[0].choice, 'pour');
+  await ff.click('#ballot-tout-pour');
+  await ff.click('#ballot-record');
+  assert.equal(await ff.isVisible('#vote-dialog[open]'), false);
+  assert.equal((await stored()).ballotDraft, null);
+  assert.match(await ff.text('.ballot-row[data-resolution="r1"] .ballot-recorded'), /Adoptée/);
+  assert.equal(await ff.run('return document.querySelector(".ballot-row[data-resolution=r1] .ballot-open").textContent'), 'Revoter');
+  await waitFor(async () => ff.run('return document.activeElement.classList.contains("ballot-open")'), 'focus back on the card button');
 });

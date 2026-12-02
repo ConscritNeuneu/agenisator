@@ -211,9 +211,10 @@ function init() {
   resolutionsView = mountResolutions({
     container: $('resolutions'),
     getList: () => dossier.resolutions,
-    commit: (list) => { const ok = persist({ ...dossier, resolutions: list }); ballotUi.refreshList(); return ok; },
+    commit: (list) => persist({ ...dossier, resolutions: list }),
     getKeys: () => (dossier.register?.keys ?? []).map((k) => ({ id: k, label: k })),
     hasBallots: (id) => hasRecordedBallots(dossier, id),
+    renderVote: (r, slot) => ballotUi?.renderSlot(r, slot),
   });
   const getKeys = () => (dossier.register?.keys ?? []).map((k) => ({ id: k, label: k }));
   mountResolutionModels({
@@ -226,9 +227,10 @@ function init() {
   attendanceUi = initAttendanceUi({ getDossier: () => dossier, commit: (next) => persist(next) });
   correspondenceUi = initCorrespondenceUi({ container: $('correspondence-section'), getDossier: () => dossier, commit: (next) => persist(next) });
   ballotUi = initBallotUi({ getDossier: () => dossier, commit: (next) => { const ok = persist(next); if (ok) resolutionsView?.render(); return ok; } });
+  resolutionsView.render();
   councilUi = initCouncilUi({
     container: $('council-section'), getDossier: () => dossier,
-    commit: (next) => { const ok = persist(next); ballotUi.refreshList(); if (ok) resolutionsView?.render(); return ok; },
+    commit: (next) => { const ok = persist(next); if (ok) resolutionsView?.render(); return ok; },
     openBallot: (rid, cid) => ballotUi.openCandidate(rid, cid),
   });
   registerUi = initRegisterUi({

@@ -48,6 +48,8 @@ async function prepare() {
 
 const fill = (sel, v) => ff.run('const e = document.querySelector(arguments[0]); e.value = arguments[1]; e.dispatchEvent(new Event("input", {bubbles:true}));', [sel, v]);
 const openTools = (sel) => ff.run('document.querySelector(arguments[0]).open = true', [sel]);
+const manage = (rid = 'r1') => ff.click(`.ballot-row[data-resolution="${rid}"] .ballot-manage-open`);
+const closeManage = () => ff.click('#vote-dialog .manage-close');
 
 async function recordRejected() {
   await prepare();
@@ -60,6 +62,7 @@ async function recordRejected() {
 test('override shows the flag in the interface and JSON, never in the PV; correction keeps history', async () => {
   await recordRejected();
   assert.match(await ff.text('.ballot-row[data-resolution="r1"]'), /Rejetée/);
+  await manage();
   await openTools('.ballot-tools');
   await fill('.ballot-tools .tool-reason', 'Décision de séance');
   await ff.click('.ballot-tools .tool-override-go');
@@ -68,12 +71,14 @@ test('override shows the flag in the interface and JSON, never in the PV; correc
   assert.equal(d.ballots.items[0].adopted, true);
   assert.equal(d.ballots.items[0].calculation.C, 200);
   assert.match(await ff.text('.ballot-row[data-resolution="r1"]'), /Résultat forcé/);
+  await closeManage();
   await ff.click('#pv-open');
   const pv = await ff.run('return document.querySelector("#pv-preview .pv-page").textContent');
   assert.match(pv, /Résolution adoptée/);
   assert.match(pv, /CONTRE : 1 copropriétaire/);
   assert.doesNotMatch(pv, /forcé|Décision de séance/);
   await ff.click('#pv-close');
+  await manage();
   await openTools('.ballot-tools');
   await fill('.ballot-tools .tool-reason', 'Erreur de saisie');
   await choose('.ballot-tools .tool-choice[data-holder="h2"]', 'pour');
@@ -88,6 +93,7 @@ test('override shows the flag in the interface and JSON, never in the PV; correc
 
 test('linked new ballot needs an explicit operative choice; no-decision entry is recorded', async () => {
   await recordRejected();
+  await manage();
   await openTools('.ballot-tools');
   await fill('.ballot-tools .tool-reason', 'Vote renouvelé');
   await ff.click('.ballot-tools .tool-relink');
@@ -101,6 +107,7 @@ test('linked new ballot needs an explicit operative choice; no-decision entry is
   assert.equal(items[1].linkedTo, 'b1');
   assert.equal(items[1].operative, true);
   assert.equal(items[0].operative, false);
+  await manage();
   await openTools('.nodecision-tools');
   await fill('.nodecision-reason', 'Reportée');
   await choose('.nodecision-first', 'b2');
