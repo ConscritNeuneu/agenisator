@@ -85,3 +85,29 @@ test('record an arrival event in the interface, with proposal, confirmation and 
   await ff.reload();
   assert.match(await ff.text('.ev-list'), /Arrivée de Beta/);
 });
+
+test('event subject list follows the event type and the current attendance', async () => {
+  await importRegister();
+  await choose('tr[data-holder="h1"] .att-status', 'present');
+  await choose('tr[data-holder="h2"] .att-status', 'represented');
+  await choose('tr[data-holder="h2"] .att-proxy', 'external');
+  await ff.type('.att-external', 'Tiers');
+  await ff.click('#attendance-allocator');
+  await ff.run('document.querySelector(".att-events").open = true');
+  const subjects = () => ff.run('return [...document.querySelectorAll(".ev-subject option")].map((o) => o.value)');
+  await choose('.ev-kind', 'arrival');
+  assert.deepEqual(await subjects(), ['holder:h2', 'holder:h3']);
+  await choose('.ev-kind', 'departure');
+  assert.deepEqual(await subjects(), ['holder:h1', 'external:Tiers']);
+  await choose('.ev-kind', 'proxy-change');
+  assert.deepEqual(await subjects(), ['holder:h2']);
+  await choose('.ev-kind', 'arrival');
+  await choose('.ev-subject', 'holder:h2');
+  await ff.run('document.querySelector(".ev-time").value = "09:30"');
+  await ff.click('.ev-propose');
+  await ff.click('.ev-confirm');
+  assert.deepEqual(await subjects(), ['holder:h3']);
+  await choose('.ev-kind', 'proxy-change');
+  assert.deepEqual(await subjects(), []);
+  assert.equal(await ff.run('return !document.querySelector(".ev-empty").hidden'), true);
+});

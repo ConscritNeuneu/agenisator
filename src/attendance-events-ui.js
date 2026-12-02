@@ -1,6 +1,6 @@
 // Arrivals, departures and proxy changes during the meeting (discreet, rare control).
 // Logic lives in attendance.js; this file only builds the form.
-import { proposeEventChanges, recordAttendanceEvent, describeEvent, EVENT_KINDS } from './attendance.js';
+import { proposeEventChanges, eventSubjects, recordAttendanceEvent, describeEvent, EVENT_KINDS } from './attendance.js';
 import { clock } from './util.js';
 
 const el = (tag, props = {}, ...kids) => {
@@ -23,7 +23,8 @@ export function initAttendanceEventsUi(ctx) {
   const time = el('input', { type: 'time', className: 'ev-time' });
   const note = el('input', { type: 'text', className: 'ev-note', placeholder: 'Remarque (facultatif)' });
   const propose = el('button', { type: 'button', className: 'ev-propose', textContent: 'Proposer les nouvelles présences' });
-  const form = el('div', { className: 'ev-form' }, kindSel, subjectSel, time, note, propose);
+  const empty = el('span', { className: 'ev-empty', textContent: 'Aucun copropriétaire concerné', hidden: true });
+  const form = el('div', { className: 'ev-form' }, kindSel, subjectSel, empty, time, note, propose);
   const proposal = el('div', { className: 'ev-proposal' });
   const message = el('p', { className: 'ev-message', role: 'status' });
   const list = el('ol', { className: 'ev-list' });
@@ -39,10 +40,12 @@ export function initAttendanceEventsUi(ctx) {
     const d = ctx.getDossier();
     const keep = subjectSel.value;
     subjectSel.replaceChildren();
-    for (const h of d.register.holders) subjectSel.append(el('option', { value: `holder:${h.id}`, textContent: h.name }));
-    const names = new Set();
-    for (const e of Object.values(d.attendance.entries)) if (e.proxy?.type === 'external' && e.proxy.name) names.add(e.proxy.name);
-    for (const n of names) subjectSel.append(el('option', { value: `external:${n}`, textContent: `Mandataire extérieur : ${n}` }));
+    const subjects = eventSubjects(d.attendance, d.register, kindSel.value);
+    for (const s of subjects) {
+      subjectSel.append(el('option', { value: subjectKey(s), textContent: s.type === 'holder' ? s.name : `Mandataire extérieur : ${s.name}` }));
+    }
+    empty.hidden = subjects.length > 0;
+    propose.disabled = subjects.length === 0;
     if ([...subjectSel.options].some((o) => o.value === keep)) subjectSel.value = keep;
   }
 
@@ -101,6 +104,8 @@ export function initAttendanceEventsUi(ctx) {
     if (ctx.commit({ ...d, attendance: r.attendance })) message.textContent = 'Événement enregistré.';
     renderProposal();
   }
+
+  kindSel.addEventListener('change', fillSubjects);
 
   propose.addEventListener('click', () => {
     const d = ctx.getDossier();

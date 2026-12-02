@@ -134,6 +134,22 @@ function validateEvents(events, nextEventId, ids) {
   return { errors, events: out, nextEventId };
 }
 
+// People who can be the subject of an event of this kind, given the attendance now (opening + events so far).
+// Returns [{type:'holder', holderId, name} | {type:'external', name}].
+export function eventSubjects(attendance, register, kind) {
+  const holders = (statuses) => register.holders
+    .filter((h) => statuses.includes(currentEntry(attendance, h.id).status))
+    .map((h) => ({ type: 'holder', holderId: h.id, name: h.name }));
+  if (kind === 'arrival') return holders(['absent', 'represented']);
+  if (kind === 'proxy-change') return holders(['represented']);
+  if (kind !== 'departure') return [];
+  const names = new Set();
+  for (const e of Object.values(attendance.entries)) {
+    if (e.status === 'represented' && e.proxy?.type === 'external' && e.proxy.name) names.add(e.proxy.name);
+  }
+  return [...holders(['present']), ...[...names].map((name) => ({ type: 'external', name }))];
+}
+
 // Proposed new channels for confirmation: [{holderId, reason, after}]. The secretary may change any of them.
 export function proposeEventChanges(attendance, register, { kind, subject }) {
   const out = [];
@@ -167,6 +183,9 @@ export function recordAttendanceEvent(attendance, register, { kind, subject, tim
   if (typeof time !== 'string' || !TIME_RE.test(time)) return { ok: false, error: 'Heure invalide (HH:MM).' };
   if (!isObj(subject) || !((subject.type === 'holder' && ids.has(subject.holderId)) || (subject.type === 'external' && typeof subject.name === 'string' && subject.name.trim()))) {
     return { ok: false, error: 'Personne concernée inconnue.' };
+  }
+  if (kind === 'arrival' && subject.type === 'holder' && currentEntry(attendance, subject.holderId).status === 'present') {
+    return { ok: false, error: 'Ce copropriétaire est déjà présent.' };
   }
   const real = [];
   for (const c of changes ?? []) {
