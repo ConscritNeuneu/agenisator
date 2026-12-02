@@ -1,3 +1,4 @@
+import { createEmptyAttendance } from './attendance.js';
 // Voting register: CSV import/export and validation. Pure, no DOM.
 import { parseCsv, formatCsv } from './csv.js';
 
@@ -146,7 +147,8 @@ export function exportRegisterCsv(register) {
 // mandates, correspondence, role holders) does not exist in the dossier yet;
 // when it does, clear it here. Resolution text, building and meeting details are kept.
 export function applyRegister(dossier, register) {
-  return { ...structuredClone(dossier), register: structuredClone(register) };
+  // Holder-linked data cleared here: attendance and mandates (ticket 11).
+  return { ...structuredClone(dossier), register: structuredClone(register), attendance: createEmptyAttendance() };
 }
 
 // Human-readable effects of a replacement, for the preview.
