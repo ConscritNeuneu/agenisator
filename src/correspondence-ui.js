@@ -3,7 +3,7 @@ import { addForm, deleteForm, formLateness, CHOICES, CHANNELS } from './correspo
 import { compareToEdition } from './publications.js';
 import {
   correspondenceReview, setAmendmentDecision, clearAmendmentDecision, chooseForm, overrideTreatment, clearTreatmentOverride,
-  amendmentKey,
+  amendmentKey, confirmCandidateForm, clearCandidateConfirmation,
 } from './correspondence-treatment.js';
 
 const CHOICE_LABELS = { pour: 'Pour', contre: 'Contre', abstention: 'Abstention', blank: 'Blanc', ambiguous: 'Ambigu' };
@@ -66,7 +66,13 @@ export function initCorrespondenceUi({ container, getDossier, commit }) {
     if (!resolution) return;
     const round = Number($('.ct-round').value);
     const apply = (nextCorr) => { commit({ ...getDossier(), correspondence: nextCorr }); refresh(); };
-    const rows = correspondenceReview(d, resolution, { round });
+    const candidates = d.council?.candidates ?? [];
+    const cand = $('.ct-candidate');
+    const keepCand = cand.value;
+    cand.replaceChildren(el('option', { value: '', textContent: 'Scrutin ordinaire' }), ...candidates.map((c) => el('option', { value: c.id, textContent: `Candidat : ${c.name}` })));
+    cand.value = candidates.some((c) => c.id === keepCand) ? keepCand : '';
+    const candidateId = cand.value || null;
+    const rows = correspondenceReview(d, resolution, { round, candidateId });
     if (!rows.length) { body.append(el('p', { textContent: 'Aucun formulaire à traiter pour ce vote.' })); return; }
     // Text comparison per notified edition used by the forms.
     const editionIds = [...new Set(rows.flatMap((r) => r.candidates.map((f) => f.editionId)))];
@@ -127,6 +133,16 @@ export function initCorrespondenceUi({ container, getDossier, commit }) {
         });
         wrap.append(' ', kind, ' ', choice, ' ', reason, ' ', go, err);
       }
+      if (candidateId && c.candidateConfirmation) {
+        const note = el('input', { type: 'text', className: 'ct-candidate-note', placeholder: 'Note (facultative)', size: 24 });
+        const ok = el('button', { type: 'button', className: 'ct-candidate-confirm', textContent: 'Le formulaire désigne ce candidat' });
+        ok.addEventListener('click', () => apply(confirmCandidateForm(getDossier().correspondence, getDossier(), { holderId: row.holderId, resolutionId: resolution.id, round, candidateId, formId: c.formId, note: note.value }).correspondence));
+        wrap.append(' ', note, ' ', ok);
+      } else if (candidateId && c.candidateConfirmed) {
+        const undo = el('button', { type: 'button', className: 'ct-candidate-clear', textContent: 'Retirer la confirmation' });
+        undo.addEventListener('click', () => apply(clearCandidateConfirmation(getDossier().correspondence, { holderId: row.holderId, resolutionId: resolution.id, round, candidateId })));
+        wrap.append(' ', undo);
+      }
       if (c.overridden) {
         const undo = el('button', { type: 'button', className: 'ct-clear', textContent: 'Revenir au traitement proposé' });
         undo.addEventListener('click', () => apply(clearTreatmentOverride(getDossier().correspondence, { holderId: row.holderId, resolutionId: resolution.id, round })));
@@ -177,6 +193,7 @@ export function initCorrespondenceUi({ container, getDossier, commit }) {
   $('.corr-edition').addEventListener('change', fillResolutions);
   $('.ct-resolution').addEventListener('change', () => renderTreatment(getDossier()));
   $('.ct-round').addEventListener('change', () => renderTreatment(getDossier()));
+  $('.ct-candidate').addEventListener('change', () => renderTreatment(getDossier()));
   $('.corr-add').addEventListener('click', () => {
     const d = getDossier();
     const r = addForm(d.correspondence, d, {

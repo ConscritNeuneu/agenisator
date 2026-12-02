@@ -90,7 +90,7 @@ export function startDraft(dossier, resolutionId, { providers = DEFAULT_PROVIDER
     }
   }
   const key = keyFor(dossier, resolution);
-  const proposals = proposeParticipation(dossier, resolution, providers, { round });
+  const proposals = proposeParticipation(dossier, resolution, providers, { round, candidateId });
   const firstIn = new Map((first?.entries ?? []).map((e) => [e.holderId, e.inCollege]));
   const entries = dossier.register.holders.map((h) => {
     const p = proposals.get(h.id) ?? { participating: false, reason: 'Absent' };

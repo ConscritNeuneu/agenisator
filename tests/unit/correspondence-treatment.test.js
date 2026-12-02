@@ -5,7 +5,7 @@ import { setEntry, createEmptyAttendance } from '../../src/attendance.js';
 import { publishAgenda } from '../../src/publications.js';
 import { addForm, deleteForm } from '../../src/correspondence.js';
 import {
-  setAmendmentDecision, chooseForm, overrideTreatment, clearTreatmentOverride, correspondenceReview,
+  setAmendmentDecision, confirmCandidateForm, clearCandidateConfirmation, chooseForm, overrideTreatment, clearTreatmentOverride, correspondenceReview,
 } from '../../src/correspondence-treatment.js';
 import { startDraft, startSecondRound, setChoice, setParticipation, setInCollege, recordBallot, calculateDraft } from '../../src/ballots.js';
 import { buildMinutes } from '../../src/pv.js';
@@ -283,4 +283,29 @@ test('candidate ballots go through the same provider; défaillants appear in the
   assert.equal(rec.ok, true, rec.error);
   const item = buildMinutes({ ...rec.dossier, minutes: createEmptyMinutes() }).items[0];
   assert.deepEqual(item.council.candidates[0].ballot.defaillants, [{ name: 'Copro 5', weight: 60 }]);
+});
+
+test('on candidate ballots a form is défaillant by default; a per-candidate confirmation counts it for that candidate only', () => {
+  const base = form(setup('art25'), { choice: 'pour' });
+  const d = { ...base, council: { nextId: 3, seats: 2, candidates: [{ id: 'c1', name: 'Candidat A', holderId: null }, { id: 'c2', name: 'Candidat B', holderId: null }] } };
+  const e = (dossier, cid) => entry(startDraft(dossier, 'r1', { candidateId: cid }).draft, 'h5');
+  assert.equal(e(d, 'c1').correspondence.treatment, 'defaillant');
+  assert.equal(e(d, 'c1').participating, false);
+  assert.match(e(d, 'c1').reason, /ne désigne pas ce candidat/);
+  assert.equal(entry(startDraft(d, 'r1').draft, 'h5').correspondence.treatment, 'counted', 'ordinary ballots are unaffected');
+
+  const args = { holderId: 'h5', resolutionId: 'r1', round: 1, candidateId: 'c1', formId: 'f1', note: 'Nom écrit sur le formulaire' };
+  assert.equal(confirmCandidateForm(d.correspondence, d, { ...args, candidateId: 'c9' }).ok, false);
+  const c = confirmCandidateForm(d.correspondence, d, args);
+  assert.equal(c.ok, true);
+  const confirmed = { ...d, correspondence: c.correspondence };
+  assert.equal(e(confirmed, 'c1').correspondence.treatment, 'counted');
+  assert.equal(e(confirmed, 'c1').choice, 'pour');
+  assert.match(e(confirmed, 'c1').reason, /Nom écrit sur le formulaire/);
+  assert.equal(e(confirmed, 'c2').correspondence.treatment, 'defaillant', 'another candidate stays défaillant');
+  assert.equal(d.correspondence.forms[0].choice, 'pour', 'the form is untouched');
+  assert.equal(validateDossier(JSON.parse(JSON.stringify(confirmed))).ok, true);
+  const cleared = clearCandidateConfirmation(c.correspondence, args);
+  assert.equal(e({ ...d, correspondence: cleared }, 'c1').correspondence.treatment, 'defaillant');
+  assert.deepEqual(deleteForm(c.correspondence, 'f1').candidateConfirmations, {});
 });

@@ -14,7 +14,7 @@ export const ROUNDS = [1, 2];
 export const JOURS_FRANCS_REQUIRED = 3;
 
 export function createEmptyCorrespondence() {
-  return { nextId: 1, forms: [], amendments: {}, treatments: {} };
+  return { nextId: 1, forms: [], amendments: {}, treatments: {}, candidateConfirmations: {} };
 }
 
 const isObj = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -111,7 +111,8 @@ export function updateForm(correspondence, ctx, id, patch) {
 export function deleteForm(correspondence, id) {
   // Decisions that pointed at the deleted form go with it.
   const treatments = Object.fromEntries(Object.entries(correspondence.treatments ?? {}).filter(([, t]) => t.formId !== id));
-  return { ...correspondence, forms: correspondence.forms.filter((f) => f.id !== id), treatments };
+  const candidateConfirmations = Object.fromEntries(Object.entries(correspondence.candidateConfirmations ?? {}).filter(([, t]) => t.formId !== id));
+  return { ...correspondence, forms: correspondence.forms.filter((f) => f.id !== id), treatments, candidateConfirmations };
 }
 
 // Returns { ok, errors (French), correspondence }.
@@ -135,5 +136,5 @@ export function validateCorrespondence(input, ctx) {
   if (input.nextId <= maxId) return bad('compteur de formulaires incohérent.');
   const dec = validateDecisions(input, forms);
   if (!dec.ok) return { ok: false, errors: dec.errors };
-  return { ok: true, errors: [], correspondence: { nextId: input.nextId, forms, amendments: dec.amendments, treatments: dec.treatments } };
+  return { ok: true, errors: [], correspondence: { nextId: input.nextId, forms, amendments: dec.amendments, treatments: dec.treatments, candidateConfirmations: dec.candidateConfirmations } };
 }

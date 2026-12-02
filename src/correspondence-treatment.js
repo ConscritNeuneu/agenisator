@@ -15,6 +15,7 @@ const COUNTABLE = ['pour', 'contre', 'abstention'];
 const CHOICE_FR = { pour: 'pour', contre: 'contre', abstention: 'abstention', blank: 'blanc', ambiguous: 'ambigu' };
 
 export const amendmentKey = (editionId, resolutionId) => `${editionId}|${resolutionId}`;
+export const candidateKey = (holderId, resolutionId, round, candidateId) => `${holderId}|${resolutionId}|${round}|${candidateId}`;
 export const treatmentKey = (holderId, resolutionId, round) => `${holderId}|${resolutionId}|${round}`;
 
 const frDate = (iso) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso.split('-').reverse().join('/') : iso);
@@ -28,7 +29,16 @@ export function textComparison(dossier, form, resolution) {
   return item.title === resolution.title && item.text === resolution.text && item.rule === resolution.rule ? 'unchanged' : 'modified';
 }
 
-function decide(dossier, resolution, round, form, candidates, override) {
+function decide(dossier, resolution, round, form, candidates, override, candidateId = null) {
+  const result = decideText(dossier, resolution, round, form, candidates, override);
+  if (candidateId === null || override?.treatment || result.treatment === 'not-counted' || result.treatment === 'defaillant') return result;
+  // A form on a candidate ballot does not name the candidate: not counted (défaillant) unless confirmed.
+  const conf = dossier.correspondence.candidateConfirmations?.[candidateKey(form.holderId, resolution.id, round, candidateId)];
+  if (conf && conf.formId === form.id) return { ...result, candidateConfirmed: true, reason: `${result.reason} Désignation du candidat confirmée par le secrétaire${conf.note ? ` : ${conf.note}` : '.'}` };
+  return { ...result, treatment: 'defaillant', choice: null, candidateConfirmation: true, reason: 'Assimilé à défaillant pour ce candidat : le formulaire ne désigne pas ce candidat, sauf confirmation du secrétaire.' };
+}
+
+function decideText(dossier, resolution, round, form, candidates, override) {
   const corr = dossier.correspondence;
   const base = {
     formId: form.id, formChoice: form.choice, receivedOn: form.receivedOn, channel: form.channel,
@@ -73,7 +83,7 @@ function decide(dossier, resolution, round, form, candidates, override) {
 
 // Review of every holder with at least one form for this resolution and round, or a form in the other round.
 // Returns [{ holderId, candidates, correspondence: {...}|null }] (correspondence null = nothing to apply).
-export function correspondenceReview(dossier, resolution, { round = 1 } = {}) {
+export function correspondenceReview(dossier, resolution, { round = 1, candidateId = null } = {}) {
   const corr = dossier.correspondence;
   const rows = [];
   for (const h of dossier.register.holders) {
@@ -116,15 +126,15 @@ export function correspondenceReview(dossier, resolution, { round = 1 } = {}) {
       });
       continue;
     }
-    rows.push({ holderId: h.id, candidates, correspondence: decide(dossier, resolution, round, form, candidates, override) });
+    rows.push({ holderId: h.id, candidates, correspondence: decide(dossier, resolution, round, form, candidates, override, candidateId) });
   }
   return rows;
 }
 
 // Participation provider for the ballot seam: (dossier, resolution, { round }) -> proposals.
 // Only a counted form makes the holder participate; attendance providers listed first still win.
-export function correspondenceProvider(dossier, resolution, { round = 1 } = {}) {
-  return correspondenceReview(dossier, resolution, { round }).map(({ holderId, correspondence: c }) => ({
+export function correspondenceProvider(dossier, resolution, { round = 1, candidateId = null } = {}) {
+  return correspondenceReview(dossier, resolution, { round, candidateId }).map(({ holderId, correspondence: c }) => ({
     holderId,
     participating: c.treatment === 'counted',
     choice: c.treatment === 'counted' ? c.choice : null,
@@ -192,6 +202,25 @@ export function clearTreatmentOverride(correspondence, { holderId, resolutionId,
   return { ...correspondence, treatments };
 }
 
+// The secretary confirms that a form designates this candidate (counted on that candidate's ballot only).
+export function confirmCandidateForm(correspondence, dossier, { holderId, resolutionId, round, candidateId, formId, note = '' }) {
+  const form = correspondence.forms.find((f) => f.id === formId);
+  if (!form || form.holderId !== holderId || form.resolutionId !== resolutionId || form.round !== round) {
+    return { ok: false, error: 'Formulaire inadapté à ce copropriétaire, cette résolution et ce tour.', correspondence };
+  }
+  if (!(dossier.council?.candidates ?? []).some((c) => c.id === candidateId)) return { ok: false, error: 'Candidat inconnu.', correspondence };
+  return {
+    ok: true,
+    correspondence: { ...correspondence, candidateConfirmations: { ...correspondence.candidateConfirmations, [candidateKey(holderId, resolutionId, round, candidateId)]: { formId, note: String(note).trim() } } },
+  };
+}
+
+export function clearCandidateConfirmation(correspondence, { holderId, resolutionId, round, candidateId }) {
+  const candidateConfirmations = { ...correspondence.candidateConfirmations };
+  delete candidateConfirmations[candidateKey(holderId, resolutionId, round, candidateId)];
+  return { ...correspondence, candidateConfirmations };
+}
+
 // ---- Import validation of the decision maps. Returns { ok, errors, amendments, treatments }.
 export function validateDecisions(input, forms) {
   const errors = [];
@@ -213,5 +242,14 @@ export function validateDecisions(input, forms) {
     if (!ok) errors.push(`Correspondance : traitement ${k} invalide.`);
     else treatments[k] = { formId: v.formId, treatment: v.treatment, choice: v.choice ?? null, reason: v.reason ?? '' };
   }
-  return { ok: errors.length === 0, errors, amendments, treatments };
+  const candidateConfirmations = {};
+  const cc = input.candidateConfirmations ?? {};
+  if (!isObj(cc)) errors.push('Correspondance : confirmations de candidats invalides.');
+  else {
+    for (const [k, v] of Object.entries(cc)) {
+      if (!isObj(v) || !/^[^|]+\|[^|]+\|[12]\|[^|]+$/.test(k) || !forms.some((f) => f.id === v.formId) || typeof (v.note ?? '') !== 'string') errors.push(`Correspondance : confirmation ${k} invalide.`);
+      else candidateConfirmations[k] = { formId: v.formId, note: v.note ?? '' };
+    }
+  }
+  return { ok: errors.length === 0, errors, amendments, treatments, candidateConfirmations };
 }
