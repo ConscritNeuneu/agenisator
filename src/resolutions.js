@@ -1,6 +1,9 @@
 // Pure resolution working list. No DOM, no storage, no voting maths.
 // List shape: { nextId, items: [{ id, title, text, rule, keyId, recurrent, completion }] }
 // IDs are "r<number>" from a counter that never goes back, so they stay stable.
+// Grouping: items sharing the same non-null groupId ("g<number>") form one group.
+// A group is always a run of consecutive items of 2 to 26 members. Grouping affects
+// printed labels only, never votes.
 
 export const RULES = [
   { id: 'art24', label: 'Article 24 (majorité simple)' },
@@ -34,15 +37,144 @@ function make(id, fields, defaultKeyId) {
     keyId: fields.keyId ?? defaultKeyId ?? null,
     recurrent: fields.recurrent ?? false,
     completion: fields.completion ?? 'draft',
+    groupId: null,
   };
+}
+
+export const MAX_GROUP_SIZE = 26;
+const GROUP_ID = /^g([1-9]\d*)$/;
+
+function newGroupId(items) {
+  let max = 0;
+  for (const r of items) {
+    const m = r.groupId ? GROUP_ID.exec(r.groupId) : null;
+    if (m) max = Math.max(max, Number(m[1]));
+  }
+  return `g${max + 1}`;
+}
+
+// Dissolve groups that have fewer than two members left.
+export function normalizeGroups(list) {
+  const count = new Map();
+  for (const r of list.items) if (r.groupId) count.set(r.groupId, (count.get(r.groupId) ?? 0) + 1);
+  if (![...count.values()].some((n) => n < 2)) return list;
+  return { ...list, items: list.items.map((r) => (r.groupId && count.get(r.groupId) < 2 ? { ...r, groupId: null } : r)) };
+}
+
+// Index range [start, end) of the group run containing index i, or null.
+function runAt(items, i) {
+  const g = items[i]?.groupId;
+  if (!g) return null;
+  let start = i;
+  let end = i + 1;
+  while (start > 0 && items[start - 1].groupId === g) start--;
+  while (end < items.length && items[end].groupId === g) end++;
+  return [start, end];
+}
+
+// Group an item with the one after it (joining or merging existing groups).
+export function groupWithNext(list, id) {
+  const i = list.items.findIndex((r) => r.id === id);
+  if (i < 0) return { ok: false, error: 'Résolution introuvable.', list };
+  if (i === list.items.length - 1) return { ok: false, error: 'Il n\'y a pas de résolution suivante à regrouper.', list };
+  const a = list.items[i];
+  const b = list.items[i + 1];
+  if (a.groupId && a.groupId === b.groupId) return { ok: false, error: 'Ces résolutions sont déjà dans le même groupe.', list };
+  const [s1] = runAt(list.items, i) ?? [i];
+  const [, e2] = runAt(list.items, i + 1) ?? [0, i + 2];
+  const size = e2 - s1;
+  if (size > MAX_GROUP_SIZE) {
+    return { ok: false, error: `Un groupe contient au plus ${MAX_GROUP_SIZE} résolutions (lettres A à Z) ; ce regroupement en aurait ${size}.`, list };
+  }
+  const gid = a.groupId ?? b.groupId ?? newGroupId(list.items);
+  const items = list.items.map((r, k) => (k >= s1 && k < e2 ? { ...r, groupId: gid } : r));
+  return { ok: true, list: { ...list, items } };
+}
+
+// Dissolve the whole group that contains the given item.
+export function ungroup(list, id) {
+  const r = list.items.find((x) => x.id === id);
+  if (!r || !r.groupId) return list;
+  return { ...list, items: list.items.map((x) => (x.groupId === r.groupId ? { ...x, groupId: null } : x)) };
+}
+
+// Move that never silently changes group membership: leaving a group's run or
+// splitting it is refused with an explanation (ungroup first).
+export function tryMoveResolution(list, id, newIndex) {
+  const from = list.items.findIndex((r) => r.id === id);
+  if (from < 0) return { ok: false, error: 'Résolution introuvable.', list };
+  const moved = moveResolution(list, id, newIndex);
+  const item = list.items[from];
+  const to = moved.items.findIndex((r) => r.id === id);
+  const bad = (m) => ({ ok: false, error: m, list });
+  if (item.groupId) {
+    const prev = moved.items[to - 1];
+    const next = moved.items[to + 1];
+    if (prev?.groupId !== item.groupId && next?.groupId !== item.groupId) {
+      return bad('Cette résolution ferait sortir du groupe : dégroupez d\'abord le groupe, ou déplacez-la à l\'intérieur.');
+    }
+  }
+  // No group may be split by the move.
+  const seen = new Set();
+  let last = null;
+  for (const r of moved.items) {
+    if (r.groupId !== last && r.groupId) {
+      if (seen.has(r.groupId)) return bad('Ce déplacement couperait un groupe en deux : dégroupez d\'abord le groupe.');
+      seen.add(r.groupId);
+    }
+    last = r.groupId;
+  }
+  return { ok: true, list: moved };
+}
+
+// Labels for the items accepted by `include`, numbered from 1 in list order.
+// A group with several included members becomes N-A, N-B... without gaps; a single
+// included member gets a plain number. Returns [{ id, number, letter|null, label }].
+export function numberResolutions(list, include = () => true) {
+  const out = [];
+  let number = 0;
+  let i = 0;
+  const items = list.items;
+  while (i < items.length) {
+    const g = items[i].groupId;
+    let end = i + 1;
+    if (g) while (end < items.length && items[end].groupId === g) end++;
+    const members = items.slice(i, end).filter((r) => include(r));
+    if (members.length) {
+      number++;
+      if (members.length === 1) out.push({ id: members[0].id, number, letter: null, label: String(number) });
+      else {
+        members.forEach((r, k) => {
+          const letter = String.fromCharCode(65 + k);
+          out.push({ id: r.id, number, letter, label: `${number}-${letter}` });
+        });
+      }
+    }
+    i = end;
+  }
+  return out;
 }
 
 export function insertResolution(list, index, fields = {}, defaultKeyId = null) {
   const id = `r${list.nextId}`;
   const at = Math.max(0, Math.min(list.items.length, index));
   const items = [...list.items];
-  items.splice(at, 0, make(id, fields, defaultKeyId));
-  return { list: { nextId: list.nextId + 1, items }, id };
+  const created = make(id, fields, defaultKeyId);
+  let notice;
+  let pos = at;
+  // Inserting inside a group: join it, or go after it when it is full.
+  const prev = items[at - 1];
+  if (prev?.groupId && prev.groupId === items[at]?.groupId) {
+    const [, end] = runAt(items, at);
+    const [start] = runAt(items, at);
+    if (end - start < MAX_GROUP_SIZE) created.groupId = prev.groupId;
+    else {
+      pos = end;
+      notice = `Le groupe contient déjà ${MAX_GROUP_SIZE} résolutions : la nouvelle résolution est placée après le groupe.`;
+    }
+  }
+  items.splice(pos, 0, created);
+  return { list: { ...list, nextId: list.nextId + 1, items }, id, ...(notice ? { notice } : {}) };
 }
 
 export function moveResolution(list, id, newIndex) {
@@ -55,12 +187,12 @@ export function moveResolution(list, id, newIndex) {
 }
 
 export function updateResolution(list, id, patch) {
-  const { id: _ignored, ...rest } = patch;
+  const { id: _ignored, groupId: _g, ...rest } = patch;
   return { ...list, items: list.items.map((r) => (r.id === id ? { ...r, ...rest } : r)) };
 }
 
 export function deleteResolution(list, id) {
-  return { ...list, items: list.items.filter((r) => r.id !== id) };
+  return normalizeGroups({ ...list, items: list.items.filter((r) => r.id !== id) });
 }
 
 const isObj = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -91,12 +223,27 @@ export function validateResolutionList(input) {
     if (r.keyId !== null && typeof r.keyId !== 'string') errors.push(`${where} : clé invalide.`);
     if (typeof r.recurrent !== 'boolean') errors.push(`${where} : l'indicateur récurrent doit être vrai ou faux.`);
     if (!COMPLETION_IDS.includes(r.completion)) errors.push(`${where} : état d'avancement inconnu.`);
+    // Missing groupId (older backups) means ungrouped.
+    const groupId = r.groupId ?? null;
+    if (groupId !== null && !(typeof groupId === 'string' && GROUP_ID.test(groupId))) {
+      errors.push(`${where} : identifiant de groupe invalide.`);
+    }
     items.push({
       id: r.id, title: r.title, text: r.text, rule: r.rule, keyId: r.keyId,
-      recurrent: r.recurrent, completion: r.completion,
+      recurrent: r.recurrent, completion: r.completion, groupId,
     });
   });
+  if (!errors.length) {
+    const runs = new Map();
+    let prevG = null;
+    items.forEach((r, i) => {
+      if (r.groupId && r.groupId !== prevG && runs.has(r.groupId)) errors.push(`Résolution ${i + 1} : un groupe doit réunir des résolutions consécutives.`);
+      if (r.groupId) runs.set(r.groupId, (runs.get(r.groupId) ?? 0) + 1);
+      prevG = r.groupId;
+    });
+    for (const [g, n] of runs) if (n > MAX_GROUP_SIZE) errors.push(`Le groupe ${g} dépasse ${MAX_GROUP_SIZE} résolutions.`);
+  }
   if (!errors.length && input.nextId <= maxNum) errors.push('Résolutions : le compteur d\'identifiants est incohérent.');
   if (errors.length) return { ok: false, errors };
-  return { ok: true, errors: [], list: { nextId: input.nextId, items } };
+  return { ok: true, errors: [], list: normalizeGroups({ nextId: input.nextId, items }) };
 }
