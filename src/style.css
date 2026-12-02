@@ -30,3 +30,16 @@ fieldset { margin-bottom: 1rem; }
 #ballot-text { white-space: pre-wrap; }
 #ballots-error, #ballot-error { color: #a00; }
 label[hidden] { display: none; }
+/* Vote dialog (ticket 29) */
+.app-dialog { max-width: 46rem; width: 92vw; max-height: 90vh; overflow: auto; padding: .5rem 1rem; }
+.app-dialog::backdrop { background: rgb(0 0 0 / .45); }
+.app-dialog-title { font-size: 1.15rem; }
+.app-dialog #ballot-panel { border: 0; margin: 0; padding: 0; }
+.ballot-table-wrap { overflow: visible; }
+#ballot-table { border-collapse: collapse; width: 100%; }
+#ballot-table th { position: sticky; top: 0; background: #fff; text-align: left; }
+#ballot-table th, #ballot-table td { border-bottom: 1px solid #ccc; padding: .2rem .4rem; }
+.ballot-row { margin: .5rem 0; padding: .3rem; border-top: 1px dashed #aaa; }
+.ballot-recorded { display: block; }
+.ballot-dismissed { color: #777; }
+.tool-error, .ballot-card-error { color: #a00; }

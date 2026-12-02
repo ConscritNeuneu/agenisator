@@ -55,7 +55,7 @@ function select(cls, options, value, label) {
 
 // getList(): current list. commit(list): validates and saves, returns true on success.
 // getKeys(): [{id, label}] from the voting register (may be empty before it exists).
-export function mountResolutions({ container, getList, commit, getKeys = () => [], hasBallots = () => false }) {
+export function mountResolutions({ container, getList, commit, getKeys = () => [], hasBallots = () => false, renderVote = null }) {
   let pendingDelete = null;
   let pendingDismiss = null;
   let message = '';
@@ -153,6 +153,9 @@ export function mountResolutions({ container, getList, commit, getKeys = () => [
       controls.append(button('res-delete', 'Supprimer', () => { pendingDelete = r.id; render(); }));
     }
 
+    const voteSlot = el('div');
+    if (renderVote) renderVote(r, voteSlot);
+
     return el('li', { class: 'resolution', 'data-id': r.id },
       el('h3', { class: 'res-number', textContent: `Résolution ${label} (numéro provisoire)` }),
       el('label', {}, 'Titre ', title),
@@ -167,6 +170,7 @@ export function mountResolutions({ container, getList, commit, getKeys = () => [
         el('label', {}, 'Avancement ', completion),
         ...(r.completion === 'dismissed' ? [el('label', {}, 'Motif de l\'écart ', reason)] : [])),
       el('div', { class: 'res-preview' }, el('strong', { textContent: 'Aperçu' }), display),
+      voteSlot,
       controls);
   }
 

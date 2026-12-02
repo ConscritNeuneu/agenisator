@@ -64,11 +64,11 @@ const csv = ['Nom du copropriétaire;Numéro des lots;Tantièmes Généraux',
 
 async function vote(id, choices = {}) {
   await ff.click(row(id, '.ballot-open'));
-  await waitFor(() => ff.isVisible('#ballot-panel'), 'ballot panel');
+  await waitFor(() => ff.isVisible('#vote-dialog[open]'), 'ballot panel');
   await ff.click('#ballot-tout-pour');
   for (const [h, c] of Object.entries(choices)) await choose(`tr[data-holder="${h}"] .ballot-choice`, c);
   await ff.click('#ballot-record');
-  await waitFor(async () => !(await ff.isVisible('#ballot-panel')), 'ballot panel closed');
+  await waitFor(async () => !(await ff.isVisible('#vote-dialog[open]')), 'ballot panel closed');
 }
 
 let beforeRestore;
@@ -142,22 +142,28 @@ test('dossier workflow: register, resolutions, publication, correspondence, atte
   // Ballots before the arrival
   await vote('r1');
   await ff.click(row('r5', '.info-discuss'));
+  await ff.click('#info-confirm');
   await waitFor(async () => (await stored()).ballots.items.length === 2, 'information');
   await vote('r6');
   await vote('r7', { h4: 'contre', h5: 'contre', h6: 'contre', h7: 'contre', h2: 'contre', h10: 'contre', h1: 'contre' });
   { const b = (await stored()).ballots.items[3]; assert.equal(b.adopted, false, JSON.stringify([b.resolutionId, b.calculation, b.entries.map((e) => [e.holderId, e.choice, e.participating])])); }
 
   // Correction on r6, override on r7 (interface-only flag)
-  await ff.run('document.querySelector(".ballot-row[data-resolution=r6] .ballot-tools").open = true');
-  await setInput(row('r6', '.tool-reason'), 'Erreur de saisie');
-  await choose(row('r6', '.tool-choice[data-holder="h3"]'), 'abstention');
-  await ff.click(row('r6', '.tool-correct-go'));
+  const dlg = (sel) => `#vote-dialog ${sel}`;
+  await ff.click(row('r6', '.ballot-manage-open'));
+  await ff.run('document.querySelector("#vote-dialog .ballot-tools").open = true');
+  await setInput(dlg('.tool-reason'), 'Erreur de saisie');
+  await choose(dlg('.tool-choice[data-holder="h3"]'), 'abstention');
+  await ff.click(dlg('.tool-correct-go'));
   await waitFor(async () => (await stored()).ballots.items[2].revisions?.length === 1, 'correction');
-  await ff.run('document.querySelector(".ballot-row[data-resolution=r7] .ballot-tools").open = true');
-  await setInput(row('r7', '.tool-reason'), 'Décision de séance MOTIF-INTERNE');
-  await ff.click(row('r7', '.tool-override-go'));
+  await ff.click(dlg('.manage-close'));
+  await ff.click(row('r7', '.ballot-manage-open'));
+  await ff.run('document.querySelector("#vote-dialog .ballot-tools").open = true');
+  await setInput(dlg('.tool-reason'), 'Décision de séance MOTIF-INTERNE');
+  await ff.click(dlg('.tool-override-go'));
   await waitFor(async () => (await stored()).ballots.items[3].override, 'override');
   assert.equal((await stored()).ballots.items[3].adopted, true);
+  await ff.click(dlg('.manage-close'));
 
   // Arrival of Copro 8
   await ff.run('document.querySelector(".att-events").open = true');
@@ -178,16 +184,18 @@ test('dossier workflow: register, resolutions, publication, correspondence, atte
   assert.equal(budget.correspondence.treatment, 'defaillant');
 
   // No decision on r11
-  await ff.run('document.querySelector(".ballot-row[data-resolution=r11] .nodecision-tools").open = true');
-  await setInput(row('r11', '.nodecision-reason'), 'Reportée à une prochaine assemblée');
-  await ff.click(row('r11', '.nodecision-go'));
+  await ff.click(row('r11', '.ballot-manage-open'));
+  await ff.run('document.querySelector("#vote-dialog .nodecision-tools").open = true');
+  await setInput(dlg('.nodecision-reason'), 'Reportée à une prochaine assemblée');
+  await ff.click(dlg('.nodecision-go'));
   await waitFor(async () => (await stored()).ballots.items.some((b) => b.kind === 'no-decision'), 'no decision');
+  await ff.click(dlg('.manage-close'));
 
   // Passerelle: art 25 fails (P = 2300 - 350 - 500 = 1450 < 1950) but reaches a third
   await vote('r13', { h7: 'contre', h10: 'contre' });
   await waitFor(async () => /Second vote en attente/.test(await ff.text(row('r13', '.passerelle-state'))), 'passerelle pending');
   await ff.click(row('r13', '.passerelle-open'));
-  await waitFor(() => ff.isVisible('#ballot-panel'), 'second round panel');
+  await waitFor(() => ff.isVisible('#vote-dialog[open]'), 'second round panel');
   await ff.click('#ballot-tout-pour');
   await ff.click('#ballot-record');
   await waitFor(async () => (await stored()).ballots.items.filter((b) => b.resolutionId === 'r13').length === 2, 'second round');
@@ -199,12 +207,12 @@ test('dossier workflow: register, resolutions, publication, correspondence, atte
   await ff.click('.council-add');
   await waitFor(async () => (await stored()).council.candidates.length === 2, 'candidates');
   await ff.click('.council-list tr[data-candidate="c1"] .council-vote');
-  await waitFor(() => ff.isVisible('#ballot-panel'), 'candidate ballot');
+  await waitFor(() => ff.isVisible('#vote-dialog[open]'), 'candidate ballot');
   await ff.click('#ballot-tout-pour');
   await ff.click('#ballot-record');
   await waitFor(async () => (await stored()).ballots.items.some((b) => b.candidateName === 'Alice Exemple'), 'Alice ballot');
   await ff.click('.council-list tr[data-candidate="c2"] .council-vote');
-  await waitFor(() => ff.isVisible('#ballot-panel'), 'candidate ballot');
+  await waitFor(() => ff.isVisible('#vote-dialog[open]'), 'candidate ballot');
   await ff.click('#ballot-tout-pour');
   for (const h of ['h4', 'h5', 'h6', 'h7', 'h10']) await choose(`tr[data-holder="${h}"] .ballot-choice`, 'contre');
   await ff.click('#ballot-record');
@@ -217,7 +225,7 @@ test('dossier workflow: register, resolutions, publication, correspondence, atte
 
   // Revote of the president election: opening the vote again is prefilled and recorded as a linked ballot
   await ff.click(row('r1', '.ballot-open'));
-  await waitFor(() => ff.isVisible('#ballot-panel'), 'revote panel');
+  await waitFor(() => ff.isVisible('#vote-dialog[open]'), 'revote panel');
   assert.equal(await ff.value('tr[data-holder="h1"] .ballot-choice'), 'pour', 'earlier choices prefilled');
   await ff.click('#ballot-tout-pour'); // the holder who arrived since has no earlier choice
   await ff.type('#ballot-link-reason', 'Décompte à refaire');

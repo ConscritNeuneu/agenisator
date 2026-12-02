@@ -1,9 +1,11 @@
-// Ballot dialog and list of recorded ballots. Logic lives in ballots.js and voting.js.
+// Vote dialog (modal) and the vote summary shown in each resolution card. Logic lives in ballots.js and voting.js.
 import {
   startDraft, setChoice, setParticipation, setInCollege, confirmCollege, toutPour,
   calculateDraft, recordBallot, markDiscussed, startSecondRound, startRevote,
 } from './ballots.js';
 import { votingArticleOf } from './rules.js';
+import { numberResolutions } from './resolutions.js';
+import { createDialog } from './dialog.js';
 import { passerelleStatus, skipPasserelle, selectForPasserelle, firstRoundOf } from './passerelle.js';
 import {
   correctBallot, overrideOutcome, clearOverride, recordLinkedBallot, recordNoDecision,
@@ -43,20 +45,81 @@ function calcLines(c, draft) {
 export function initBallotUi(ctx) {
   let draft = null;
   let linking = null; // { ballotId } while the dialog records a ballot linked to an earlier one
+  let mode = null; // what the open dialog shows: 'vote' | 'manage' | 'info'
+  let currentResolution = null; // resolution the dialog was opened for (focus goes back to its card)
   const panel = $('ballot-panel');
+  const manageBox = el('div', { id: 'manage-panel', hidden: true });
+  const infoBox = el('div', { id: 'info-panel', hidden: true });
+  const replaceBox = el('div', { id: 'replace-panel', hidden: true });
+  // Escape closes the dialog but keeps the draft (in memory and in dossier.ballotDraft).
+  const dialog = createDialog({
+    id: 'vote-dialog',
+    onClose: () => { $('ballot-cancel-confirm').hidden = true; focusCard(); },
+  });
+  dialog.body.append(panel, manageBox, infoBox, replaceBox);
+
+  function focusCard() {
+    const row = document.querySelector(`.ballot-row[data-resolution="${currentResolution}"]`);
+    (row?.querySelector('.ballot-open, .ballot-manage-open, .info-discuss, button:not([disabled])'))?.focus();
+  }
+  function titleFor(rid, suffix = '') {
+    const d = ctx.getDossier();
+    const r = d.resolutions.items.find((x) => x.id === rid);
+    const label = numberResolutions(d.resolutions).find((n) => n.id === rid)?.label;
+    return `${label ? `Résolution ${label} — ` : ''}${r ? (r.title || r.id) : rid}${suffix}`;
+  }
+  function showMode(next, rid, title) {
+    mode = next; currentResolution = rid;
+    panel.hidden = next !== 'vote'; manageBox.hidden = next !== 'manage'; infoBox.hidden = next !== 'info'; replaceBox.hidden = next !== 'replace';
+    dialog.open(title);
+    dialog.setTitle(title);
+  }
 
   // The dialog state is part of the dossier (ballotDraft), so a reload does not lose entered choices.
   function saveDraft() {
     const next = draft ? { draft, linking: linking ? { ballotId: linking.ballotId } : null } : null;
     if (next || ctx.getDossier().ballotDraft) ctx.commit({ ...ctx.getDossier(), ballotDraft: next });
   }
-  function hide() { draft = null; linking = null; panel.hidden = true; $('ballot-error').textContent = ''; }
-  function close() { hide(); saveDraft(); }
+  function clearDraft() { draft = null; linking = null; $('ballot-error').textContent = ''; }
+  // Annuler: discards the draft. Recording uses clearDraft + closing itself.
+  function discard() { clearDraft(); dialog.close(); saveDraft(); }
   function setDraft(next) { draft = next; renderPanel(); saveDraft(); }
-  function restore() {
+  function loadSaved() {
     const saved = ctx.getDossier().ballotDraft;
-    hide();
-    if (saved) { draft = saved.draft; linking = saved.linking ? { ballotId: saved.linking.ballotId, reason: '' } : null; renderPanel(); }
+    clearDraft();
+    if (saved) { draft = saved.draft; linking = saved.linking ? { ballotId: saved.linking.ballotId, reason: '' } : null; }
+    return saved;
+  }
+  // reopen: true on page load (the dialog reopens on the resolution being voted), false on later refreshes.
+  function restore(reopen) {
+    const wasVoting = dialog.isOpen() && mode === 'vote';
+    const saved = loadSaved();
+    if (saved && (reopen || wasVoting)) renderPanel();
+    else if (wasVoting) dialog.close();
+  }
+  // A kept draft with entered choices for another vote must not be dropped silently.
+  function conflictingDraft(resolutionId, candidateId, round) {
+    const dr = ctx.getDossier().ballotDraft?.draft;
+    if (!dr || !dr.entries.some((e) => e.choice)) return null;
+    if (dr.resolutionId === resolutionId && (dr.candidateId ?? null) === (candidateId ?? null) && (dr.round ?? 1) === round) return null;
+    return dr;
+  }
+  // Asks inline, in the dialog; proceed() opens the new vote, the other button reopens the kept draft.
+  function confirmReplace(kept, targetId, proceed) {
+    replaceBox.replaceChildren(
+      el('p', { className: 'replace-text', textContent: `Un vote en cours sur « ${titleFor(kept.resolutionId)} » sera abandonné.` }),
+      el('button', { type: 'button', id: 'replace-go', textContent: 'Abandonner et ouvrir ce vote', onclick: () => { clearDraft(); proceed(); } }),
+      el('button', { type: 'button', id: 'replace-resume', textContent: 'Reprendre le vote en cours', onclick: () => { loadSaved(); renderPanel(); } }));
+    showMode('replace', targetId, titleFor(targetId));
+  }
+  // Reopens a kept draft when it is for the same vote. Returns true when it did.
+  function resume(resolutionId, candidateId, round) {
+    const saved = ctx.getDossier().ballotDraft;
+    const dr = saved?.draft;
+    if (!dr || dr.resolutionId !== resolutionId || (dr.candidateId ?? null) !== (candidateId ?? null) || (dr.round ?? 1) !== round) return false;
+    loadSaved();
+    renderPanel();
+    return true;
   }
 
   function renderLinkBox() {
@@ -74,11 +137,10 @@ export function initBallotUi(ctx) {
   }
 
   function renderPanel() {
-    panel.hidden = !draft;
     if (!draft) return;
     renderLinkBox();
     const res = ctx.getDossier().resolutions.items.find((r) => r.id === draft.resolutionId);
-    $('ballot-title').textContent = (res ? res.title : draft.resolutionId) + (draft.candidateName ? ` — candidat : ${draft.candidateName}` : '') + (draft.round === 2 ? ` — second vote (article ${draft.round === 2 && votingArticleOf(draft.rule) === '26-1' ? '26-1' : '25-1'})` : '');
+    showMode('vote', draft.resolutionId, titleFor(draft.resolutionId, (draft.candidateName ? ` — candidat : ${draft.candidateName}` : '') + (draft.round === 2 ? ` — second vote (article ${votingArticleOf(draft.rule) === '26-1' ? '26-1' : '25-1'})` : '')));
     $('ballot-text').textContent = res ? res.text : '';
     $('ballot-draft-nudge').hidden = !(res && res.completion === 'draft');
     $('ballot-college-box').hidden = !draft.requiresCollegeConfirmation;
@@ -113,7 +175,7 @@ export function initBallotUi(ctx) {
   function run(result, errorBox) {
     if (!result.ok) { errorBox.textContent = result.error; return false; }
     errorBox.textContent = '';
-    if (ctx.commit(result.dossier)) { renderList(); return true; }
+    if (ctx.commit(result.dossier)) { renderManage(); return true; }
     return false;
   }
 
@@ -190,7 +252,11 @@ export function initBallotUi(ctx) {
 
   // Opens the vote picker. When an operative ballot exists for this round (and candidate), it is a revote:
   // the picker is prefilled with the earlier choices and the result is recorded as a linked ballot.
-  function openFor(resolutionId, candidateId) {
+  // A draft kept after Escape for the same vote is reopened as it was.
+  function openFor(resolutionId, candidateId, force = false) {
+    if (resume(resolutionId, candidateId, 1)) return '';
+    const kept = force ? null : conflictingDraft(resolutionId, candidateId, 1);
+    if (kept) { confirmReplace(kept, resolutionId, () => openFor(resolutionId, candidateId, true)); return ''; }
     const d = ctx.getDossier();
     const options = ctx.providers ? { providers: ctx.providers } : undefined;
     const earlier = firstRoundOf(d.ballots, resolutionId, candidateId);
@@ -201,54 +267,98 @@ export function initBallotUi(ctx) {
     return '';
   }
 
-  function renderList() {
+  // Dialog for corrections, forced outcome, linked revote and « sans décision » of one resolution.
+  function renderManage() {
+    if (mode !== 'manage') return;
     const d = ctx.getDossier();
-    const list = $('ballots-list');
-    list.replaceChildren();
-    $('ballots-empty').hidden = d.resolutions.items.length > 0;
-    const status = passerelleStatus(d);
-    for (const r of d.resolutions.items) {
-      const recorded = d.ballots.items.filter((b) => b.resolutionId === r.id);
-      const li = el('li', { className: 'ballot-row' });
-      li.dataset.resolution = r.id;
-      li.append(el('strong', { textContent: r.title || r.id }), ' ');
-      if (r.rule === 'information') {
-        const done = recorded.length > 0;
-        const btn = el('button', { type: 'button', className: 'info-discuss', textContent: done ? 'Discuté' : 'Marquer comme discuté', disabled: done });
-        btn.addEventListener('click', () => {
-          const res = markDiscussed(ctx.getDossier(), r.id);
-          if (!res.ok) { $('ballots-error').textContent = res.error; return; }
-          $('ballots-error').textContent = '';
-          ctx.commit(res.dossier); renderList();
-        });
-        li.append(btn);
-      } else if (r.templateId === 'conseil-syndical') {
-        li.append(el('em', { textContent: 'Voter candidat par candidat dans « Conseil syndical : candidats » ci-dessous.' }));
-      } else {
-        const btn = el('button', { type: 'button', className: 'ballot-open', textContent: 'Ouvrir le vote' });
-        btn.addEventListener('click', () => openFor(r.id, null));
-        li.append(btn);
-      }
-      for (const b of recorded) {
-        if (b.kind === 'council-review') li.append(el('span', { className: 'ballot-recorded', textContent: ` ${b.time} — revue des sièges (${b.entries.filter((e) => e.elected).length} élu(s))` }));
-        else if (b.kind === 'ballot') {
-          const outcome = b.adopted ? 'Adoptée' : (OUTCOME_LABELS[b.outcome] === 'Adoptée' ? 'Rejetée' : OUTCOME_LABELS[b.outcome] ?? b.outcome);
-          li.append(el('span', { className: 'ballot-recorded', textContent: ` ${b.time}${b.candidateName ? ` — ${b.candidateName}` : ''}${b.round === 2 ? ' (second vote)' : ''} — ${outcome} (P = ${b.calculation.P}, C = ${b.calculation.C}, T = ${b.calculation.T})` }));
-          if (b.override) li.append(el('span', { className: 'override-flag', textContent: ' [Résultat forcé]' }));
-          if (r.completion === 'dismissed') { li.classList.add('ballot-dismissed'); li.append(el('span', { className: 'ballot-dismissed-flag', textContent: ' [scrutin écarté]' })); }
-          if (b.operative === false) li.append(el('span', { className: 'not-operative', textContent: ' [non retenu]' }));
-          li.append(ballotTools(b));
-        } else if (b.kind === 'no-decision') {
-          li.append(el('span', { className: 'ballot-recorded no-decision', textContent: ` ${b.time} — sans décision : ${b.reason}` }));
-        } else li.append(el('span', { className: 'ballot-recorded', textContent: ` ${b.time} — discuté` }));
-      }
-      if (r.rule !== 'information' && !recorded.some((b) => b.kind === 'no-decision')) li.append(noDecisionTool(r, recorded));
-      for (const entry of status.filter((e) => e.resolutionId === r.id)) li.append(passerelleControls(r, entry, d));
-      if (status.newAssemblyFlags.some((f) => f.resolutionId === r.id)) {
-        li.append(el('p', { className: 'ballot-new-assembly', textContent: 'Moins d\'un tiers des voix : pour des travaux de l\'article 25 f, une nouvelle assemblée convoquée dans les trois mois peut statuer à l\'article 24 (article 25-1, alinéa 2).' }));
-      }
-      list.append(li);
+    const r = d.resolutions.items.find((x) => x.id === currentResolution);
+    manageBox.replaceChildren();
+    if (!r) return;
+    const recorded = d.ballots.items.filter((b) => b.resolutionId === r.id);
+    manageBox.dataset.resolution = r.id;
+    for (const b of recorded) {
+      if (b.kind !== 'ballot') continue;
+      manageBox.append(el('p', { className: 'ballot-recorded', textContent: ballotText(b) }), ballotTools(b));
     }
+    if (!recorded.some((b) => b.kind === 'no-decision')) manageBox.append(noDecisionTool(r, recorded));
+    manageBox.append(el('p', {}, el('button', { type: 'button', className: 'manage-close', textContent: 'Fermer', onclick: () => dialog.close() })));
+  }
+  function openManage(r) { mode = 'manage'; currentResolution = r.id; renderManage(); showMode('manage', r.id, titleFor(r.id, ' — scrutins')); }
+
+  // « Marquer comme traité » for an information point.
+  function openInfo(r) {
+    infoBox.replaceChildren(
+      el('p', { className: 'info-text', textContent: r.text }),
+      el('p', { textContent: 'Marquer ce point d\'information comme traité ?' }),
+      el('p', { id: 'info-error', role: 'alert', className: 'tool-error' }),
+      el('button', { type: 'button', id: 'info-confirm', textContent: 'Marquer comme traité', onclick: () => {
+        const res = markDiscussed(ctx.getDossier(), r.id);
+        if (!res.ok) { $('info-error').textContent = res.error; return; }
+        if (ctx.commit(res.dossier)) dialog.close();
+      } }),
+      el('button', { type: 'button', id: 'info-cancel', textContent: 'Annuler', onclick: () => dialog.close() }));
+    showMode('info', r.id, titleFor(r.id));
+  }
+
+  function ballotText(b) {
+    const outcome = b.adopted ? 'Adoptée' : (OUTCOME_LABELS[b.outcome] === 'Adoptée' ? 'Rejetée' : OUTCOME_LABELS[b.outcome] ?? b.outcome);
+    return `${b.time}${b.candidateName ? ` — ${b.candidateName}` : ''}${b.round === 2 ? ' (second vote)' : ''} — ${outcome} (P = ${b.calculation.P}, C = ${b.calculation.C}, T = ${b.calculation.T})`;
+  }
+
+  // Fills the vote area of one resolution card: vote button, recorded results, passerelle controls.
+  function renderSlot(r, row) {
+    const d = ctx.getDossier();
+    const status = passerelleStatus(d);
+    const recorded = d.ballots.items.filter((b) => b.resolutionId === r.id);
+    row.className = 'ballot-row';
+    row.dataset.resolution = r.id;
+    row.replaceChildren();
+    const error = el('p', { className: 'ballot-card-error', role: 'alert' });
+    const buttons = el('p', {});
+    row.append(buttons);
+    if (r.rule === 'information') {
+      const done = recorded.length > 0;
+      const btn = el('button', { type: 'button', className: 'info-discuss', textContent: done ? 'Traité' : 'Marquer comme traité', disabled: done });
+      btn.addEventListener('click', () => openInfo(r));
+      buttons.append(btn);
+    } else {
+      if (r.templateId === 'conseil-syndical') {
+        buttons.append(el('em', { textContent: 'Voter candidat par candidat dans « Conseil syndical : candidats » ci-dessous.' }), ' ');
+      } else {
+        const revote = firstRoundOf(d.ballots, r.id, null) !== null;
+        const btn = el('button', { type: 'button', className: 'ballot-open', textContent: revote ? 'Revoter' : 'Voter' });
+        btn.addEventListener('click', () => { const e = openFor(r.id, null); error.textContent = e; });
+        buttons.append(btn, ' ');
+      }
+      buttons.append(el('button', { type: 'button', className: 'ballot-manage-open', textContent: 'Corriger, forcer, sans décision…', onclick: () => openManage(r) }));
+    }
+    for (const b of recorded) {
+      if (b.kind === 'council-review') row.append(el('span', { className: 'ballot-recorded', textContent: ` ${b.time} — revue des sièges (${b.entries.filter((e) => e.elected).length} élu(s))` }));
+      else if (b.kind === 'ballot') {
+        const line = el('span', { className: 'ballot-recorded', textContent: ` ${ballotText(b)}` });
+        if (b.override) line.append(el('span', { className: 'override-flag', textContent: ' [Résultat forcé]' }));
+        if (r.completion === 'dismissed') { row.classList.add('ballot-dismissed'); line.append(el('span', { className: 'ballot-dismissed-flag', textContent: ' [scrutin écarté]' })); }
+        if (b.operative === false) line.append(el('span', { className: 'not-operative', textContent: ' [non retenu]' }));
+        row.append(line);
+      } else if (b.kind === 'no-decision') {
+        row.append(el('span', { className: 'ballot-recorded no-decision', textContent: ` ${b.time} — sans décision : ${b.reason}` }));
+      } else row.append(el('span', { className: 'ballot-recorded', textContent: ` ${b.time} — discuté` }));
+    }
+    for (const entry of status.filter((e) => e.resolutionId === r.id)) row.append(passerelleControls(r, entry, d, error));
+    if (status.newAssemblyFlags.some((f) => f.resolutionId === r.id)) {
+      row.append(el('p', { className: 'ballot-new-assembly', textContent: 'Moins d\'un tiers des voix : pour des travaux de l\'article 25 f, une nouvelle assemblée convoquée dans les trois mois peut statuer à l\'article 24 (article 25-1, alinéa 2).' }));
+    }
+    row.append(error);
+  }
+
+  function deferIfKept(rid, candidateId) {
+    const kept = conflictingDraft(rid, candidateId, 2);
+    if (!kept) return null;
+    confirmReplace(kept, rid, () => {
+      const res = startSecondRound(ctx.getDossier(), rid, { candidateId, ...(ctx.providers ? { providers: ctx.providers } : {}) });
+      if (res.ok) setDraft(res.draft);
+    });
+    return { deferred: true };
   }
 
   const PASSERELLE_STATES = {
@@ -258,7 +368,7 @@ export function initBallotUi(ctx) {
     done: 'Second vote enregistré.',
   };
 
-  function passerelleControls(r, entry, d) {
+  function passerelleControls(r, entry, d, cardError) {
     const box = el('div', { className: 'ballot-passerelle' });
     box.dataset.state = entry.state;
     const candidateId = entry.candidateId ?? null;
@@ -277,14 +387,15 @@ export function initBallotUi(ctx) {
       const b = el('button', { type: 'button', className: cls, textContent: label });
       b.addEventListener('click', () => {
         const res = fn();
-        if (!res.ok) { $('ballots-error').textContent = res.error; return; }
-        $('ballots-error').textContent = '';
-        if (res.dossier) { if (ctx.commit(res.dossier)) renderList(); } else setDraft(res.draft);
+        if (res.deferred) return;
+        if (!res.ok) { cardError.textContent = res.error; return; }
+        cardError.textContent = '';
+        if (res.dossier) ctx.commit(res.dossier); else setDraft(res.draft);
       });
       return b;
     };
     if (entry.state === 'ready') {
-      box.append(act('passerelle-open', 'Ouvrir le second vote', () => startSecondRound(ctx.getDossier(), r.id, { candidateId, ...(ctx.providers ? { providers: ctx.providers } : {}) })));
+      box.append(act('passerelle-open', 'Second vote', () => (resume(r.id, candidateId, 2) ? { ok: true, draft } : deferIfKept(r.id, candidateId) ?? startSecondRound(ctx.getDossier(), r.id, { candidateId, ...(ctx.providers ? { providers: ctx.providers } : {}) }))));
     }
     if (entry.state === 'needs-selection') {
       box.append(act('passerelle-select', 'Sélectionner ce candidat', () => selectForPasserelle(ctx.getDossier(), r.id, reason.value)));
@@ -298,27 +409,32 @@ export function initBallotUi(ctx) {
     if (!draft) return;
     setDraft(ev.target.checked ? confirmCollege(draft) : { ...draft, collegeConfirmed: false });
   });
-  $('ballot-cancel').addEventListener('click', close);
+  // Annuler: discards the draft, after a confirmation when choices were entered.
+  $('ballot-cancel').addEventListener('click', () => {
+    if (draft && draft.entries.some((e) => e.choice)) { $('ballot-cancel-confirm').hidden = false; return; }
+    discard();
+  });
+  $('ballot-cancel-yes').addEventListener('click', discard);
+  $('ballot-cancel-no').addEventListener('click', () => { $('ballot-cancel-confirm').hidden = true; });
+  function finishRecord(dossier) {
+    if (ctx.commit({ ...dossier, ballotDraft: null })) { clearDraft(); dialog.close(); }
+  }
   $('ballot-record').addEventListener('click', () => {
     if (!draft) return;
     if (linking) {
       const operative = (document.querySelector('input[name="ballot-operative"]:checked') || {}).value;
       const res = recordLinkedBallot(ctx.getDossier(), draft, { linkedTo: linking.ballotId, operative, reason: $('ballot-link-reason').value });
       if (!res.ok) { $('ballot-error').textContent = res.error; return; }
-      if (ctx.commit({ ...res.dossier, ballotDraft: null })) { hide(); renderList(); }
+      finishRecord(res.dossier);
       return;
     }
     const res = recordBallot(ctx.getDossier(), draft);
     if (!res.ok) { $('ballot-error').textContent = res.error; return; }
-    if (ctx.commit({ ...res.dossier, ballotDraft: null })) { hide(); renderList(); }
+    finishRecord(res.dossier);
   });
-  restore();
-  renderList();
+  restore(true);
   // Opens the dialog for one council candidate. Returns an error message or ''.
-  function openCandidate(resolutionId, candidateId) {
-    const error = openFor(resolutionId, candidateId);
-    if (!error) $('ballots-error').textContent = '';
-    return error;
-  }
-  return { refresh() { restore(); renderList(); }, refreshList: renderList, openCandidate };
+  function openCandidate(resolutionId, candidateId) { return openFor(resolutionId, candidateId); }
+  // renderSlot fills a resolution card; refresh follows outside changes (register, annual reset).
+  return { refresh() { restore(false); }, renderSlot, openCandidate };
 }
