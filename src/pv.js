@@ -54,6 +54,40 @@ function summarize(snapshot) {
   };
 }
 
+// Candidate results. Elected / not elected come from the confirmed review (the latest one);
+// without a review each candidate shows the ballot result only ('adopted' / 'rejected').
+function summarizeCouncil(ballots, review) {
+  const byCandidate = new Map((review?.entries ?? []).map((e) => [e.candidateId, e]));
+  // One entry per candidate: every round is shown, the last round decides.
+  const order = [];
+  const rounds = new Map();
+  for (const b of [...ballots].sort((x, y) => (x.round ?? 1) - (y.round ?? 1) || x.position - y.position)) {
+    if (!rounds.has(b.candidateId)) { rounds.set(b.candidateId, []); order.push(b.candidateId); }
+    rounds.get(b.candidateId).push(b);
+  }
+  const candidates = order.map((id) => {
+    const list = rounds.get(id);
+    const last = list[list.length - 1];
+    const r = byCandidate.get(id);
+    const status = r ? (r.elected ? 'elected' : 'not-elected') : (last.adopted ? 'adopted' : 'rejected');
+    const summaries = list.map((b) => {
+      const ballot = summarize(b);
+      ballot.outcomeLabel = b.adopted ? 'Majorité requise atteinte pour cette candidature' : 'Majorité requise non atteinte pour cette candidature';
+      return { round: b.round ?? 1, roundLabel: list.length > 1 ? ((b.round ?? 1) === 2 ? 'Second vote immédiat' : 'Premier vote') : null, ballot };
+    });
+    return { name: last.candidateName, status, reason: r ? r.reason : '', ballot: summaries[summaries.length - 1].ballot, rounds: summaries };
+  });
+  return {
+    candidates,
+    reviewed: Boolean(review),
+    seats: review ? review.seats : null,
+    noMember: review ? review.noMember : false,
+    notes: review ? review.notes : '',
+    elected: candidates.filter((c) => c.status === 'elected').map((c) => c.name),
+    notElected: review ? candidates.filter((c) => c.status === 'not-elected').map((c) => c.name) : [],
+  };
+}
+
 export function buildMinutes(dossier) {
   const m = dossier.meeting;
   const minutes = dossier.minutes;
@@ -74,6 +108,7 @@ export function buildMinutes(dossier) {
   const eventItem = (e) => ({ kind: 'event', time: e.time, ...describeEvent(e, register) });
   const pending = [...dossier.attendance.events];
   const items = [];
+  const councilItems = new Map();
   const flushEvents = (before) => {
     while (pending.length && pending[0].afterBallots < before) items.push(eventItem(pending.shift()));
   };
@@ -83,6 +118,17 @@ export function buildMinutes(dossier) {
   for (const s of snapshots) {
     flushEvents(s.position);
     if (!labels.has(s.resolutionId)) continue;
+    // Candidate ballots and the council review of one resolution print as a single item.
+    if (s.kind === 'council-review' || (s.kind === 'ballot' && s.candidateId)) {
+      let item = councilItems.get(s.resolutionId);
+      if (!item) {
+        item = { label: labels.get(s.resolutionId), title: s.title, kind: 'council', blocks: parseText(s.text), rule: s.rule, time: s.time, round: 1, roundLabel: null, passerelleNote: null, ballot: null, noDecision: null, ballots: [], review: null };
+        councilItems.set(s.resolutionId, item);
+        items.push(item);
+      }
+      if (s.kind === 'ballot') item.ballots.push(s); else item.review = s;
+      continue;
+    }
     const article = PASSERELLE_ARTICLE[s.rule];
     const second = s.round === 2;
     const first = !second && s.kind === 'ballot' && hasSecond.has(s.id);
@@ -112,6 +158,11 @@ export function buildMinutes(dossier) {
     });
   }
   flushEvents(Infinity);
+  for (const item of items) if (item.kind === 'council') {
+    const { ballots, review } = item;
+    delete item.ballots; delete item.review;
+    item.council = summarizeCouncil(ballots, review);
+  }
 
   // The attendance list is the opening attendance: later events are printed in the proceedings.
   const opening = { ...dossier.attendance, entries: openingEntries(dossier.attendance) };
@@ -144,6 +195,18 @@ export function buildMinutes(dossier) {
 
   for (const title of bureauMismatches) {
     warnings.push(`« ${title} » : la mention « réputés ne pas avoir participé » est cochée alors que des votes par correspondance sont comptés ; la mention est imprimée sans modifier le décompte.`);
+  }
+  for (const item of items) if (item.kind === 'council' && !item.council.reviewed) {
+    warnings.push(`Désignation du conseil syndical (« ${item.title} ») : le nombre de sièges et l'éligibilité n'ont pas été confirmés ; le procès-verbal ne dit pas qui est élu.`);
+  }
+  for (const item of items) if (item.kind === 'council') {
+    if (item.council.reviewed && item.council.seats !== null && item.council.elected.length > item.council.seats) {
+      warnings.push(`Désignation du conseil syndical : ${item.council.elected.length} élus pour ${item.council.seats} siège(s) (écart pris en compte par le secrétaire).`);
+    }
+    const voted = new Set(item.council.candidates.map((c) => c.name));
+    for (const c of dossier.council?.candidates ?? []) {
+      if (!voted.has(c.name)) warnings.push(`Candidat « ${c.name} » : aucun scrutin enregistré ; il ne figurera pas dans le procès-verbal.`);
+    }
   }
   for (const e of passerelleStatus(dossier)) {
     const r = byId.get(e.resolutionId);

@@ -66,7 +66,7 @@ export function initBallotUi(ctx) {
     if (!draft) return;
     renderLinkBox();
     const res = ctx.getDossier().resolutions.items.find((r) => r.id === draft.resolutionId);
-    $('ballot-title').textContent = (res ? res.title : draft.resolutionId) + (draft.round === 2 ? ` — second vote (article ${draft.rule === 'art26-1' ? '26-1' : '25-1'})` : '');
+    $('ballot-title').textContent = (res ? res.title : draft.resolutionId) + (draft.candidateName ? ` — candidat : ${draft.candidateName}` : '') + (draft.round === 2 ? ` — second vote (article ${draft.rule === 'art26-1' ? '26-1' : '25-1'})` : '');
     $('ballot-text').textContent = res ? res.text : '';
     $('ballot-college-box').hidden = !draft.requiresCollegeConfirmation;
     $('ballot-college-confirmed').checked = draft.collegeConfirmed;
@@ -192,6 +192,8 @@ export function initBallotUi(ctx) {
           ctx.commit(res.dossier); renderList();
         });
         li.append(btn);
+      } else if (r.templateId === 'conseil-syndical') {
+        li.append(el('em', { textContent: 'Voter candidat par candidat dans « Conseil syndical : candidats » ci-dessous.' }));
       } else {
         const btn = el('button', { type: 'button', className: 'ballot-open', textContent: 'Ouvrir le vote' });
         btn.addEventListener('click', () => {
@@ -203,9 +205,10 @@ export function initBallotUi(ctx) {
         li.append(btn);
       }
       for (const b of recorded) {
-        if (b.kind === 'ballot') {
+        if (b.kind === 'council-review') li.append(el('span', { className: 'ballot-recorded', textContent: ` ${b.time} — revue des sièges (${b.entries.filter((e) => e.elected).length} élu(s))` }));
+        else if (b.kind === 'ballot') {
           const outcome = b.adopted ? 'Adoptée' : (OUTCOME_LABELS[b.outcome] === 'Adoptée' ? 'Rejetée' : OUTCOME_LABELS[b.outcome] ?? b.outcome);
-          li.append(el('span', { className: 'ballot-recorded', textContent: ` ${b.time}${b.round === 2 ? ' (second vote)' : ''} — ${outcome} (P = ${b.calculation.P}, C = ${b.calculation.C}, T = ${b.calculation.T})` }));
+          li.append(el('span', { className: 'ballot-recorded', textContent: ` ${b.time}${b.candidateName ? ` — ${b.candidateName}` : ''}${b.round === 2 ? ' (second vote)' : ''} — ${outcome} (P = ${b.calculation.P}, C = ${b.calculation.C}, T = ${b.calculation.T})` }));
           if (b.override) li.append(el('span', { className: 'override-flag', textContent: ' [Résultat forcé]' }));
           if (b.operative === false) li.append(el('span', { className: 'not-operative', textContent: ' [non retenu]' }));
           li.append(ballotTools(b));
@@ -280,5 +283,13 @@ export function initBallotUi(ctx) {
     if (ctx.commit(res.dossier)) { close(); renderList(); }
   });
   renderList();
-  return { refresh() { close(); renderList(); }, refreshList: renderList };
+  // Opens the dialog for one council candidate. Returns an error message or ''.
+  function openCandidate(resolutionId, candidateId) {
+    const s = startDraft(ctx.getDossier(), resolutionId, { candidateId, ...(ctx.providers ? { providers: ctx.providers } : {}) });
+    if (!s.ok) return s.error;
+    $('ballots-error').textContent = '';
+    setDraft(s.draft);
+    return '';
+  }
+  return { refresh() { close(); renderList(); }, refreshList: renderList, openCandidate };
 }

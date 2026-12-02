@@ -1,6 +1,7 @@
 import { createEmptyAttendance } from './attendance.js';
 import { createEmptyBallots } from './ballots.js';
 import { createEmptyCorrespondence } from './correspondence.js';
+import { createEmptyCouncil, clearHolderLinks } from './council.js';
 // Voting register: CSV import/export and validation. Pure, no DOM.
 import { parseCsv, formatCsv } from './csv.js';
 
@@ -154,6 +155,8 @@ export function applyRegister(dossier, register) {
     ...structuredClone(dossier), register: structuredClone(register),
     attendance: createEmptyAttendance(), ballots: createEmptyBallots(),
     correspondence: createEmptyCorrespondence(),
+    // Candidate names are kept (templates); links to holders are cleared (ticket 18).
+    council: clearHolderLinks(dossier.council ?? createEmptyCouncil()),
   };
 }
 
@@ -166,6 +169,8 @@ export function replacementEffects(dossier) {
   if (ballots > 0) lines.push(`${ballots} scrutin(s) enregistré(s) et leurs résultats seront effacés.`);
   const forms = dossier.correspondence ? dossier.correspondence.forms.length : 0;
   if (forms > 0) lines.push(`${forms} formulaire(s) de correspondance enregistré(s) seront effacés.`);
+  const links = dossier.council ? dossier.council.candidates.filter((c) => c.holderId !== null).length : 0;
+  if (links > 0) lines.push(`${links} lien(s) entre candidats au conseil syndical et copropriétaires seront effacés (les noms des candidats sont conservés).`);
   const events = dossier.attendance ? dossier.attendance.events.length : 0;
   if (events > 0) lines.push(`${events} événement(s) de présence (arrivées, départs, changements de mandataire) seront effacés.`);
   lines.push('Seront effacés : scrutins et résultats, présences, mandats, correspondance, rôles attribués à des copropriétaires et événements associés.');

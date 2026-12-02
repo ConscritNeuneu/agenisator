@@ -272,3 +272,15 @@ test('the bureau checkbox only changes presentation and flags a mismatch with co
   const other = { ...rec.dossier, resolutions: { ...rec.dossier.resolutions, items: [{ ...rec.dossier.resolutions.items[0], templateId: 'budget-suivant' }] } };
   assert.equal(buildMinutes({ ...other, minutes: { ...createEmptyMinutes(), bureauCorrespondenceSentence: true } }).items[0].bureauSentence, null);
 });
+
+test('candidate ballots go through the same provider; défaillants appear in the council candidate summary', () => {
+  const base = amend(edit(form(setup('art25'), { choice: 'pour' })), 'amendment');
+  const d = { ...base, council: { nextId: 2, seats: 1, candidates: [{ id: 'c1', name: 'Candidat A', holderId: null }] } };
+  const s = startDraft(d, 'r1', { candidateId: 'c1' });
+  assert.equal(s.ok, true, s.error);
+  assert.equal(entry(s.draft, 'h5').correspondence.treatment, 'defaillant');
+  const rec = recordBallot(d, fill(s.draft), { now: NOW });
+  assert.equal(rec.ok, true, rec.error);
+  const item = buildMinutes({ ...rec.dossier, minutes: createEmptyMinutes() }).items[0];
+  assert.deepEqual(item.council.candidates[0].ballot.defaillants, [{ name: 'Copro 5', weight: 60 }]);
+});
