@@ -12,6 +12,7 @@ import { mountResolutions } from './resolutions-ui.js';
 import { mountAgendaPreview } from './agenda-ui.js';
 import { initPublicationUi } from './publication-ui.js';
 import { mountResolutionModels } from './resolution-models-ui.js';
+import { initAnnualResetUi } from './annual-reset-ui.js';
 import { commitDossier } from './save.js';
 import { showSaveProblem, hideSaveProblem, wireSaveProblem } from './save-ui.js';
 
@@ -28,6 +29,7 @@ let publicationUi;
 let ballotUi;
 let councilUi;
 let minutesUi;
+let annualResetUi;
 let unsaved = null; // edits that could not be saved; still shown in the form
 
 const FIELDS = [
@@ -86,6 +88,7 @@ function persist(next) {
   publicationUi?.refresh();
   correspondenceUi?.refresh();
   councilUi?.refresh();
+  annualResetUi?.refresh();
   return true;
 }
 
@@ -152,6 +155,7 @@ function confirmImport() {
   ballotUi.refresh();
   councilUi.refresh();
   minutesUi.refresh();
+  annualResetUi.refresh();
   notify('Dossier restauré.', 'info');
 }
 
@@ -182,6 +186,7 @@ function reloadStored() {
   ballotUi.refresh();
   councilUi.refresh();
   minutesUi.refresh();
+  annualResetUi.refresh();
   notify('Dossier rechargé depuis l\'enregistrement.', 'info');
 }
 
@@ -231,6 +236,22 @@ function init() {
       return result;
     },
     notify,
+  });
+  annualResetUi = initAnnualResetUi({
+    getDossier: () => dossier,
+    commit: (next) => { const ok = persist(next); annualResetUi.refresh(); return ok; },
+    exportCurrent,
+    afterReset: () => {
+      render();
+      resolutionsView.render();
+      registerUi.refresh();
+      attendanceUi.refresh();
+      correspondenceUi.refresh();
+      publicationUi.refresh();
+      ballotUi.refresh();
+      councilUi.refresh();
+      minutesUi.refresh();
+    },
   });
   minutesUi = initMinutesUi({ getDossier: () => dossier, commit: (next) => persist(next) });
   const agendaView = mountAgendaPreview({

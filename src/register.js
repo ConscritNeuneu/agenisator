@@ -153,6 +153,8 @@ export function applyRegister(dossier, register) {
   // Holder-linked data cleared here: attendance and mandates (ticket 11), ballots (ticket 12), correspondence (ticket 16).
   return {
     ...structuredClone(dossier), register: structuredClone(register),
+    // A freshly imported register was just reviewed in the import preview.
+    registerReviewPending: false,
     attendance: createEmptyAttendance(), ballots: createEmptyBallots(),
     correspondence: createEmptyCorrespondence(),
     // Candidate names are kept (templates); links to holders are cleared (ticket 18).

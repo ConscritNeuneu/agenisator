@@ -39,6 +39,8 @@
 
   <section id="register-section">
     <h2>Registre de vote</h2>
+    <p id="register-review" role="alert" hidden>Registre conservé de l'année précédente : relisez-le (propriétaires, lots, tantièmes) ou importez-en un nouveau avant de l'utiliser.
+      <button id="register-review-done" type="button">J'ai relu le registre</button></p>
     <label>Importer un registre (CSV, séparateur « ; ») <input id="register-file" type="file" accept=".csv,text/csv"></label>
     <section id="register-preview" hidden aria-live="polite">
       <h3>Aperçu de l'import</h3>
@@ -202,6 +204,34 @@
     <h2>Sauvegarde</h2>
     <button id="export-button" type="button">Exporter le dossier (JSON)</button>
     <label>Restaurer un dossier <input id="import-file" type="file" accept=".json,application/json"></label>
+  </section>
+
+  <section id="reset-section">
+    <h2>Réinitialisation annuelle</h2>
+    <p>Prépare l'assemblée suivante : conserve l'immeuble, le registre (à relire) et les résolutions récurrentes, et efface tout ce qui concerne l'assemblée passée.</p>
+    <button id="reset-open" type="button">Préparer la réinitialisation annuelle</button>
+    <section id="reset-preview" hidden aria-live="polite">
+      <h3>Aperçu de la réinitialisation</h3>
+      <h4>Conservé</h4><ul id="reset-retained"></ul>
+      <h4>Effacé</h4><ul id="reset-cleared"></ul>
+      <div id="reset-removed-box" hidden><h4>Résolutions retirées</h4><ul id="reset-removed"></ul></div>
+      <div id="reset-preview-flags-box" hidden><h4>Valeurs littérales à vérifier dans les textes conservés</h4><ul id="reset-preview-flags"></ul></div>
+      <p>Exportez d'abord le dossier (JSON) : sa restauration ramène tout ce qui est effacé.</p>
+      <button id="reset-export" type="button">Exporter d'abord le dossier actuel</button>
+      <button id="reset-confirm" type="button">Confirmer la réinitialisation</button>
+      <button id="reset-cancel" type="button">Annuler</button>
+    </section>
+    <section id="reset-instructions" hidden>
+      <h3>Après la réinitialisation</h3>
+      <ul>
+        <li>Relisez le registre de vote conservé.</li>
+        <li>Saisissez la date, le lieu, l'hôte et les années de la prochaine assemblée.</li>
+        <li>Relisez chaque résolution conservée (elles sont toutes en brouillon) et corrigez les valeurs ci-dessous.</li>
+      </ul>
+      <p id="reset-no-flags">Aucune année, aucun montant ni nom littéral détecté dans les textes conservés.</p>
+      <ul id="reset-flag-list"></ul>
+      <button id="reset-dismiss" type="button">Fermer ces instructions</button>
+    </section>
   </section>
 
   <section id="import-preview" hidden aria-live="polite">
