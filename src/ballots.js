@@ -202,12 +202,17 @@ export function validateBallots(input, register) {
     const m = typeof b.id === 'string' ? /^b([1-9]\d*)$/.exec(b.id) : null;
     if (!m || ids.has(b.id)) return bad('identifiant invalide ou en double.');
     ids.add(b.id); maxN = Math.max(maxN, Number(m[1]));
-    if (b.kind !== 'ballot' && b.kind !== 'information') return bad('type invalide.');
+    if (b.kind !== 'ballot' && b.kind !== 'information' && b.kind !== 'no-decision') return bad('type invalide.');
     if (typeof b.resolutionId !== 'string' || typeof b.title !== 'string' || typeof b.text !== 'string') bad('texte ou résolution invalide.');
     if (!Number.isInteger(b.position) || b.position < 1) bad('position invalide.');
     if (typeof b.time !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(b.time)) bad('heure invalide.');
     if (typeof b.recordedAt !== 'string' || Number.isNaN(Date.parse(b.recordedAt))) bad('horodatage invalide.');
     if (b.kind === 'information') return;
+    if (b.kind === 'no-decision') {
+      if (typeof b.reason !== 'string' || !b.reason.trim()) bad('motif absent.');
+      if (b.firstRoundId !== null && typeof b.firstRoundId !== 'string') bad('premier tour invalide.');
+      return;
+    }
     if (!Number.isInteger(b.round) || b.round < 1) bad('tour invalide.');
     if (!isObj(b.key) || typeof b.key.name !== 'string' || typeof b.key.general !== 'boolean') bad('clé invalide.');
     if (!isObj(b.ruleVersion) || typeof b.ruleVersion.baseline !== 'string') bad('version de règle absente.');
@@ -220,6 +225,22 @@ export function validateBallots(input, register) {
       seen.add(e.holderId);
       if (e.choice !== null && !CHOICES.includes(e.choice)) bad(`choix invalide pour ${e.holderId}.`);
       if (!Number.isSafeInteger(e.weight) || e.weight < 0) bad(`poids invalide pour ${e.holderId}.`);
+    }
+  });
+  // Cross-references and correction state (ticket 19).
+  const kindById = new Map(input.items.filter(isObj).map((b) => [b.id, b.kind]));
+  input.items.forEach((b, i) => {
+    if (!isObj(b)) return;
+    const bad = (m) => errors.push(`Scrutin ${i + 1} : ${m}`);
+    if (b.kind === 'no-decision' && typeof b.firstRoundId === 'string' && kindById.get(b.firstRoundId) !== 'ballot') bad('premier tour introuvable.');
+    if (b.kind !== 'ballot') return;
+    if (b.linkedTo !== undefined && b.linkedTo !== null && kindById.get(b.linkedTo) !== 'ballot') bad('scrutin lié introuvable.');
+    if (b.operative !== undefined && typeof b.operative !== 'boolean') bad('indicateur de résultat retenu invalide.');
+    const o = b.override;
+    if (o !== undefined && o !== null && (!isObj(o) || typeof o.adopted !== 'boolean' || typeof o.reason !== 'string' || !o.reason.trim() || typeof o.calculatedAdopted !== 'boolean')) bad('résultat forcé invalide.');
+    if (b.revisions !== undefined) {
+      if (!Array.isArray(b.revisions)) bad('historique des corrections invalide.');
+      else if (b.revisions.some((r) => !isObj(r) || typeof r.reason !== 'string' || !r.reason.trim() || !Array.isArray(r.entries) || !isObj(r.calculation) || typeof r.adopted !== 'boolean')) bad('révision invalide.');
     }
   });
   if (input.nextId <= maxN) errors.push('Scrutins : le compteur d\'identifiants est incohérent.');
