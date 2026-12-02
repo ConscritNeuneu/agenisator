@@ -141,3 +141,19 @@ for (const [first, second, title] of [['#pv-open', '#agenda-open', /Ordre du jou
     assert.equal(await ff.run('return document.body.dataset.printPreview ?? null'), null);
   });
 }
+
+test('the preview offers a one-click fix for voted resolutions still in draft', async () => {
+  const d = longDossier();
+  d.resolutions.items.find((r) => r.id === 'r1').completion = 'draft';
+  d.resolutions.items.find((r) => r.id === 'r3').completion = 'draft';
+  await load(d);
+  await ff.click('#pv-open');
+  assert.equal(await ff.isVisible('.pv-fix-drafts-btn'), true);
+  assert.match(await ff.text('.pv-fix-drafts'), /^2 /);
+  await ff.click('.pv-fix-drafts-btn');
+  assert.equal(await ff.isVisible('.pv-fix-drafts-btn'), false);
+  const stored = JSON.parse(await ff.run('return localStorage.getItem("agenisator.dossier")'));
+  assert.deepEqual(['r1', 'r3'].map((id) => stored.resolutions.items.find((r) => r.id === id).completion), ['done', 'done']);
+  assert.equal(stored.resolutions.items.find((r) => r.id === 'r7').completion, 'draft');
+  assert.match(await ff.run('return document.querySelector("#pv-preview .pv-page").textContent'), /Élection du président/);
+});

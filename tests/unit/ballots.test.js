@@ -235,3 +235,47 @@ test('an art. 26 ballot on the general key asks for an explicit college confirma
   // art. 24 on the general key stays a plain ballot
   assert.equal(start(setup('art24')).requiresCollegeConfirmation, false);
 });
+
+// Ticket 30: recording a result finishes the resolution.
+import { completeVotedDrafts } from '../../src/ballots.js';
+import { updateResolution } from '../../src/resolutions.js';
+
+for (const from of ['draft', 'ready']) {
+  test(`recordBallot moves a ${from} resolution to done, and a manual change afterwards persists`, () => {
+    const d = setup();
+    d.resolutions.items[0].completion = from;
+    const rec = recordBallot(d, toutPour(startDraft(d, 'r1').draft));
+    assert.equal(rec.ok, true, rec.error);
+    assert.equal(rec.dossier.resolutions.items[0].completion, 'done');
+    assert.equal(d.resolutions.items[0].completion, from, 'input untouched');
+    const manual = updateResolution(rec.dossier.resolutions, 'r1', { completion: 'ready' });
+    assert.equal(manual.items[0].completion, 'ready');
+  });
+}
+
+test('recordBallot leaves a failed record and a non draft/ready completion alone', () => {
+  const d = setup();
+  d.resolutions.items[0].completion = 'draft';
+  assert.equal(recordBallot(d, startDraft(d, 'r1').draft).ok, false);
+  assert.equal(d.resolutions.items[0].completion, 'draft');
+});
+
+for (const from of ['draft', 'ready']) {
+  test(`markDiscussed moves a ${from} information point to done`, () => {
+    const d = setup('information');
+    d.resolutions.items[0].completion = from;
+    const r = markDiscussed(d, 'r1');
+    assert.equal(r.ok, true, r.error);
+    assert.equal(r.dossier.resolutions.items[0].completion, 'done');
+  });
+}
+
+test('completeVotedDrafts only finishes draft resolutions that have a recorded result', () => {
+  const d = setup();
+  d.resolutions.items.push({ ...d.resolutions.items[0], id: 'r2', completion: 'draft' });
+  d.resolutions.items[0].completion = 'draft';
+  const rec = recordBallot(d, toutPour(startDraft(d, 'r1').draft)).dossier;
+  rec.resolutions.items[0].completion = 'draft';
+  const fixed = completeVotedDrafts(rec);
+  assert.deepEqual(fixed.resolutions.items.map((r) => r.completion), ['done', 'draft']);
+});

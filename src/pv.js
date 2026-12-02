@@ -264,5 +264,6 @@ export function buildMinutes(dossier) {
       : 'La feuille de présence, certifiée par le président de séance, est annexée au présent procès-verbal.',
     signatures,
     warnings,
+    draftVotedIds: resolutions.filter((r) => recorded.has(r.id) && r.completion === 'draft').map((r) => r.id),
   };
 }

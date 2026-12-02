@@ -225,6 +225,21 @@ export function appendItem(dossier, build) {
   return { ok: true, dossier: next, ballot: item };
 }
 
+// A recorded result finishes the resolution, unless the secretary already put it somewhere else
+// than draft or ready. Pure: returns a new dossier. Nothing moves it back.
+export function completeResolution(dossier, resolutionId) {
+  const r = dossier.resolutions.items.find((x) => x.id === resolutionId);
+  if (!r || (r.completion !== 'draft' && r.completion !== 'ready')) return dossier;
+  return { ...dossier, resolutions: { ...dossier.resolutions, items: dossier.resolutions.items.map((x) => (x.id === resolutionId ? { ...x, completion: 'done' } : x)) } };
+}
+
+// One-click fix for older dossiers: every draft resolution that has a recorded result becomes done.
+export function completeVotedDrafts(dossier) {
+  const recorded = new Set(dossier.ballots.items.map((b) => b.resolutionId));
+  return dossier.resolutions.items.filter((r) => r.completion === 'draft' && recorded.has(r.id))
+    .reduce((d, r) => completeResolution(d, r.id), dossier);
+}
+
 // `linked` is set only by recordLinkedBallot, which checks the link to the earlier ballot itself.
 // Shared by recordBallot and correctBallot: calculates, then refuses invalid or incomplete results.
 // -> { ok, calc, effectiveOf(holderId) } or { ok: false, error }.
@@ -267,7 +282,7 @@ export function recordBallot(dossier, draft, { now = new Date(), linked = false 
     const q = dossier.correspondence.amendments?.[amendmentKey(ed, resolution.id)];
     return { editionId: ed, status: q?.status ?? null, note: q?.note ?? '' };
   });
-  return appendItem(dossier, ({ id, position }) => ({
+  const appended = appendItem(dossier, ({ id, position }) => ({
     id, kind: 'ballot', resolutionId: resolution.id, round, firstRoundId: round === 2 ? draft.firstRoundId : null,
     editionId, amendments,
     title: resolution.title, text: resolution.text,
@@ -285,6 +300,8 @@ export function recordBallot(dossier, draft, { now = new Date(), linked = false 
     ...frozenResult(calc),
     position, time: clock(now), recordedAt: now.toISOString(),
   }));
+  // A linked revote or correction leaves the secretary's completion choice alone.
+  return linked ? appended : { ...appended, dossier: completeResolution(appended.dossier, resolution.id) };
 }
 
 export function markDiscussed(dossier, resolutionId, { now = new Date() } = {}) {
@@ -294,10 +311,11 @@ export function markDiscussed(dossier, resolutionId, { now = new Date() } = {}) 
   if (dossier.ballots.items.some((b) => b.kind === 'information' && b.resolutionId === resolutionId)) {
     return { ok: false, error: 'Ce point est déjà marqué comme discuté.' };
   }
-  return appendItem(dossier, ({ id, position }) => ({
+  const appended = appendItem(dossier, ({ id, position }) => ({
     id, kind: 'information', resolutionId, title: resolution.title, text: resolution.text,
     rule: 'information', position, time: clock(now), recordedAt: now.toISOString(),
   }));
+  return { ...appended, dossier: completeResolution(appended.dossier, resolutionId) };
 }
 
 function validateReview(b, bad) {

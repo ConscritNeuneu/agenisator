@@ -1,6 +1,7 @@
 // DOM for the minutes (PV): editing form and read-only print preview.
 // Entered content is only put into the page with textContent. Preview never saves anything.
 import { buildMinutes } from './pv.js';
+import { completeVotedDrafts } from './ballots.js';
 import { setPrintPreview } from './print-preview.js';
 import { renderBlocks } from './agenda-ui.js';
 import { createEmptyMinutes } from './minutes.js';
@@ -166,10 +167,18 @@ export function renderMinutes(target, pv) {
   target.append(sigs);
 }
 
-function renderWarnings(target, warnings) {
+function renderWarnings(target, warnings, draftVotedCount = 0, onFixDrafts = null) {
   target.replaceChildren();
   target.hidden = warnings.length === 0;
   if (!warnings.length) return;
+  if (draftVotedCount > 0 && onFixDrafts) {
+    const fix = el('p', 'pv-fix-drafts', `${draftVotedCount} résolution(s) votée(s) mais en brouillon : `);
+    const btn = el('button', 'pv-fix-drafts-btn', 'Les passer en Terminée');
+    btn.type = 'button';
+    btn.addEventListener('click', onFixDrafts);
+    fix.append(btn);
+    target.append(fix);
+  }
   target.append(el('strong', '', 'Points à vérifier avant impression :'));
   const ul = el('ul');
   for (const w of warnings) ul.append(el('li', '', w));
@@ -185,7 +194,7 @@ const TEXT_IDS = {
 const BOOL_IDS = { 'pv-syndic-is-secretary': ['roles', 'syndicIsSecretary'], 'pv-additional-syndic': ['roles', 'additionalSyndicBlock'], 'pv-feuille-external': ['feuilleExternal'], 'pv-bureau-sentence': ['bureauCorrespondenceSentence'] };
 
 // Editing form and preview. Handlers read fresh state at event time (getDossier).
-export function initMinutesUi({ getDossier, commit }) {
+export function initMinutesUi({ getDossier, commit, afterFix = () => {} }) {
   const $ = (id) => document.getElementById(id);
   const get = (m, path) => path.reduce((o, k) => o[k], m);
   const set = (m, path, v) => { const o = path.slice(0, -1).reduce((x, k) => x[k], m); o[path[path.length - 1]] = v; };
@@ -212,10 +221,15 @@ export function initMinutesUi({ getDossier, commit }) {
   const setOpen = (open) => {
     setPrintPreview('pv', open);
   };
-  $('pv-open').addEventListener('click', () => {
+  function showPreview() {
     const pv = buildMinutes(getDossier());
-    renderWarnings($('pv-warnings'), pv.warnings);
+    renderWarnings($('pv-warnings'), pv.warnings, pv.draftVotedIds.length, () => {
+      if (commit(completeVotedDrafts(getDossier()))) { afterFix(); showPreview(); }
+    });
     renderMinutes(page, pv);
+  }
+  $('pv-open').addEventListener('click', () => {
+    showPreview();
     setOpen(true);
   });
   $('pv-close').addEventListener('click', () => setOpen(false));
