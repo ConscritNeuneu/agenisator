@@ -1,7 +1,7 @@
 // DOM for the resolution working list. All logic is in resolutions.js and richtext.js.
 // Entered content is only ever put into the page with textContent.
 import {
-  RULES, COMPLETIONS, KINDS, insertResolution, tryMoveResolution, updateResolution, deleteResolution,
+  RULES, COMPLETIONS, KINDS, ORDINARY_KIND, insertResolution, tryMoveResolution, updateResolution, deleteResolution,
   groupWithNext, ungroup, numberResolutions,
 } from './resolutions.js';
 import { parseText } from './richtext.js';
@@ -108,8 +108,8 @@ export function mountResolutions({ container, getList, commit, getKeys = () => [
 
     const kind = el('select', { class: 'res-kind', ariaLabel: 'Type de résolution' }, el('option', { value: '', textContent: 'Résolution ordinaire' }),
       ...KINDS.map((k) => el('option', { value: k.id, textContent: k.label })));
-    kind.value = r.kind ?? '';
-    kind.addEventListener('change', () => change(updateResolution(getList(), r.id, { kind: kind.value || null })));
+    kind.value = r.kind === ORDINARY_KIND ? '' : (r.kind ?? '');
+    kind.addEventListener('change', () => change(updateResolution(getList(), r.id, { kind: kind.value || ORDINARY_KIND })));
 
     const reason = el('input', { class: 'res-dismiss-reason', type: 'text', value: r.dismissReason ?? '', size: 40, ariaLabel: 'Motif de l\'écart (facultatif)' });
     reason.addEventListener('change', () => change(updateResolution(getList(), r.id, { dismissReason: reason.value }), false));
@@ -165,15 +165,15 @@ export function mountResolutions({ container, getList, commit, getKeys = () => [
       el('label', {}, 'Titre ', title),
       el('label', {}, 'Texte ', text),
       el('div', { class: 'res-settings' },
+        el('label', {}, 'Type ', kind),
         ...fondsChoiceControls(r, { getList, change }),
         el('label', {}, 'Règle ', rule),
         el('label', {}, 'Clé ', key),
         el('label', {}, recurrent, ' Récurrente'),
         el('label', {}, 'Second vote (passerelle) ', pass),
         el('label', {}, 'Avancement ', completion),
-        el('label', {}, 'Type ', kind),
         ...(r.completion === 'dismissed' ? [el('label', {}, 'Motif de l\'écart ', reason)] : [])),
-      ...(r.kind === 'council' ? [el('span', { class: 'res-kind-badge', textContent: 'Désignation du conseil syndical' })] : []),
+      ...(KINDS.some((k) => k.id === r.kind) ? [el('span', { class: 'res-kind-badge', textContent: KINDS.find((k) => k.id === r.kind).label })] : []),
       ...competitionBadge(r, { getList, labels }),
       competitionControls(r, { getList, change, labels }),
       el('div', { class: 'res-preview' }, el('strong', { textContent: 'Aperçu' }), display),

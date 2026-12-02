@@ -139,3 +139,20 @@ test('migration on import: an old dossier with the council model resolution gets
   assert.equal(r.ok, true, JSON.stringify(r.errors));
   assert.equal(r.dossier.resolutions.items[0].kind, 'council');
 });
+
+test('bureau kind: migration from templateId, round trip, no resurrection after an explicit ordinary choice', async () => {
+  const { markBureauResolutions } = await import('../../src/dossier.js');
+  const { KINDS } = await import('../../src/resolutions.js');
+  assert.deepEqual(KINDS.map((k) => k.id), ['bureau', 'council']);
+  const item = (id, extra = {}) => ({ id, title: id, text: '', rule: 'art24', keyId: null, recurrent: true, completion: 'ready', groupId: null, templateId: null, ...extra });
+  const res = { nextId: 6, items: [item('r1', { templateId: 'president' }), item('r2', { templateId: 'secretaire' }), item('r3', { templateId: 'president', kind: 'ordinary' }), item('r4', { templateId: 'syndic' }), item('r5')] };
+  assert.deepEqual(markBureauResolutions(res).items.map((r) => r.kind ?? null), ['bureau', 'bureau', 'ordinary', null, null]);
+  const d = valid();
+  d.resolutions = res;
+  const first = validateDossier(JSON.parse(JSON.stringify(d)));
+  assert.equal(first.ok, true, JSON.stringify(first.errors));
+  assert.deepEqual(first.dossier.resolutions.items.map((r) => r.kind ?? null), ['bureau', 'bureau', 'ordinary', null, null]);
+  const again = validateDossier(JSON.parse(JSON.stringify(first.dossier)));
+  assert.equal(again.ok, true);
+  assert.deepEqual(again.dossier.resolutions, first.dossier.resolutions);
+});

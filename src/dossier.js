@@ -98,6 +98,18 @@ export function markCouncilResolutions(resolutions, ballots, council) {
   return changed ? { ...resolutions, items } : resolutions;
 }
 
+const BUREAU_TEMPLATE_IDS = ['president', 'scrutateur-1', 'scrutateur-2', 'secretaire'];
+// Older dossiers: the four bureau models have no kind. Give them kind 'bureau'.
+export function markBureauResolutions(resolutions) {
+  let changed = false;
+  const items = resolutions.items.map((r) => {
+    if (r.kind || !BUREAU_TEMPLATE_IDS.includes(r.templateId)) return r;
+    changed = true;
+    return { ...r, kind: 'bureau' };
+  });
+  return changed ? { ...resolutions, items } : resolutions;
+}
+
 export function validateDossier(input) {
   const errors = [];
   if (!isPlainObject(input)) {
@@ -184,7 +196,7 @@ export function validateDossier(input) {
     const cv = validateCouncil(input.council, reg.register);
     if (!cv.ok) errors.push(...cv.errors); else council = cv.council;
   }
-  if (reg.ok) resolutions = markCouncilResolutions(resolutions, ballots, council);
+  if (reg.ok) resolutions = markBureauResolutions(markCouncilResolutions(resolutions, ballots, council));
   let minutes = createEmptyMinutes();
   if (input.minutes !== undefined) {
     const mv = validateMinutes(input.minutes);

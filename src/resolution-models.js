@@ -5,7 +5,7 @@ import { insertResolution, groupWithNext, updateResolution } from './resolutions
 
 const SECRETARY_NOTE = 'Le syndic assure le secrétariat de séance, sauf décision contraire de l\'assemblée.';
 
-const bureau = (templateId, title, text) => ({ templateId, title, text, rule: 'art24' });
+const bureau = (templateId, title, text) => ({ templateId, kind: 'bureau', title, text, rule: 'art24' });
 
 export const FONDS_CHOICES = [
   { id: 'information', label: 'Information sur la cotisation minimale' },

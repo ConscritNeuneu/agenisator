@@ -25,9 +25,18 @@ export function emptyResolutionList() {
   return { nextId: 1, items: [] };
 }
 
-// Explicit resolution type. Only 'council' exists: the card then carries the council candidates UI.
-export const KINDS = [{ id: 'council', label: 'Désignation du conseil syndical' }];
-const KIND_IDS = KINDS.map((k) => k.id);
+// Explicit resolution type. RULE: any behaviour tied to a kind of resolution must go through `kind`,
+// never through `templateId` (which is only a hidden marker of the generated model).
+// The card carries a badge for each non-ordinary kind; 'council' also carries the council candidates UI,
+// 'bureau' enables the PV bureau sentence.
+// 'ordinary' is stored when the secretary explicitly chooses « ordinaire », so that the load-time migration
+// from templateId does not mark the resolution again.
+export const ORDINARY_KIND = 'ordinary';
+export const KINDS = [
+  { id: 'bureau', label: 'Élection du bureau (président, scrutateur, secrétaire)' },
+  { id: 'council', label: 'Désignation du conseil syndical' },
+];
+const KIND_IDS = [...KINDS.map((k) => k.id), ORDINARY_KIND];
 
 export const MAX_COMPETITION_LENGTH = 40;
 // A competition marker is a short label chosen by the secretary; blank means none.

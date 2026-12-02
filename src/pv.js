@@ -21,8 +21,7 @@ const REQUIREMENTS = {
   'art26-1': (c) => `Majorité requise : ${requiredOf(c.thresholds.adoption)} tantièmes (article 26-1)`,
   unanimity: (c) => `Majorité requise : ${requiredOf(c.thresholds.adoption)} tantièmes (unanimité)`,
 };
-// Cosmetic sentence for the four bureau resolutions (checkbox in the minutes form). Never used in any count.
-const BUREAU_TEMPLATES = ['president', 'scrutateur-1', 'scrutateur-2', 'secretaire'];
+// Cosmetic sentence for bureau resolutions (kind 'bureau') (checkbox in the minutes form). Never used in any count.
 const BUREAU_SENTENCE = 'Les copropriétaires ayant voté par correspondance sont réputés ne pas avoir participé au vote.';
 
 const frDate = (iso) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso.split('-').reverse().join('/') : iso);
@@ -158,7 +157,7 @@ export function buildMinutes(dossier) {
     const article = passerelleOf(s.rule)?.article;
     const second = s.round === 2;
     const first = !second && s.kind === 'ballot' && hasSecond.has(s.id);
-    const bureau = s.kind === 'ballot' && BUREAU_TEMPLATES.includes(byId.get(s.resolutionId)?.templateId);
+    const bureau = s.kind === 'ballot' && byId.get(s.resolutionId)?.kind === 'bureau';
     const sentence = bureau && minutes.bureauCorrespondenceSentence;
     const summary = s.kind === 'ballot' ? summarize(s) : null;
     const mismatch = Boolean(sentence && summary.correspondence.voters.count > 0);

@@ -255,7 +255,7 @@ test('the PV names défaillants and counts correspondence voters; absent holders
 
 test('the bureau checkbox only changes presentation and flags a mismatch with counted correspondence', () => {
   const base = form(setup('art24'), { choice: 'pour' });
-  const d = { ...base, resolutions: { ...base.resolutions, items: [{ ...base.resolutions.items[0], templateId: 'president' }] } };
+  const d = { ...base, resolutions: { ...base.resolutions, items: [{ ...base.resolutions.items[0], kind: 'bureau' }] } };
   const rec = recordBallot(d, confirmCollege(fill(startDraft(d, 'r1').draft)), { now: NOW });
   assert.equal(rec.ok, true, rec.error);
   const off = buildMinutes({ ...rec.dossier, minutes: createEmptyMinutes() });
@@ -268,8 +268,8 @@ test('the bureau checkbox only changes presentation and flags a mismatch with co
   assert.equal(off.items[0].bureauMismatch, false);
   assert.ok(on.warnings.some((w) => /par correspondance/.test(w)));
   assert.equal(off.warnings.some((w) => /réputés/.test(w)), false);
-  // Not a bureau resolution: no sentence.
-  const other = { ...rec.dossier, resolutions: { ...rec.dossier.resolutions, items: [{ ...rec.dossier.resolutions.items[0], templateId: 'budget-suivant' }] } };
+  // Bureau model set back to ordinary (templateId kept): no sentence.
+  const other = { ...rec.dossier, resolutions: { ...rec.dossier.resolutions, items: [{ ...rec.dossier.resolutions.items[0], templateId: 'president', kind: 'ordinary' }] } };
   assert.equal(buildMinutes({ ...other, minutes: { ...createEmptyMinutes(), bureauCorrespondenceSentence: true } }).items[0].bureauSentence, null);
 });
 
