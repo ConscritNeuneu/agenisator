@@ -43,6 +43,8 @@ headless Firefox through a small Marionette client in `tests/e2e/firefox.js`
 - Firefox workflow tests: `npm run test:e2e` (headless, throwaway profile).
 - Everything: `npm run test:all`.
 
+Save failures and stale-tab conflicts are covered by `tests/unit/save.test.js` and `tests/e2e/save-failures.test.js`.
+
 Local-filesystem check (Firefox 153 ESR, headless): loading `index.html` from
 `file://` works, including the ES module scripts; the dossier is written to
 localStorage and survives a reload, and JSON import via the file input works.
