@@ -33,6 +33,7 @@ let ballotUi;
 let councilUi;
 let minutesUi;
 let annualResetUi;
+let agendaView;
 let unsaved = null; // edits that could not be saved; still shown in the form
 
 const FIELDS = [
@@ -73,6 +74,13 @@ function readForm() {
   return next;
 }
 
+// Rebuild any print preview that is open, so what is printed matches the dossier.
+// A closed preview stays closed; a published edition shown in the agenda is not rebuilt.
+function refreshPreviews() {
+  minutesUi?.rebuild();
+  agendaView?.rebuild();
+}
+
 function persist(next) {
   // Deleted resolutions: their events move before the next remaining resolution.
   if (next.resolutions !== dossier.resolutions && next.attendance === dossier.attendance && next.resolutions?.items) {
@@ -97,6 +105,7 @@ function persist(next) {
   publicationUi?.refresh();
   correspondenceUi?.refresh();
   annualResetUi?.refresh();
+  refreshPreviews();
   return true;
 }
 
@@ -166,6 +175,7 @@ function confirmImport() {
   ballotUi.refresh();
   minutesUi.refresh();
   annualResetUi.refresh();
+  refreshPreviews();
   notify('Dossier restauré.', 'info');
 }
 
@@ -196,6 +206,7 @@ function reloadStored() {
   ballotUi.refresh();
   minutesUi.refresh();
   annualResetUi.refresh();
+  refreshPreviews();
   notify('Dossier rechargé depuis l\'enregistrement.', 'info');
 }
 
@@ -265,16 +276,17 @@ function init() {
       publicationUi.refresh();
       ballotUi.refresh();
       minutesUi.refresh();
+      refreshPreviews();
     },
   });
   minutesUi = initMinutesUi({ getDossier: () => dossier, commit: (next) => persist(next), afterFix: () => resolutionsView?.render() });
-  const agendaView = mountAgendaPreview({
+  agendaView = mountAgendaPreview({
     container: $('agenda-preview'), openButton: $('agenda-open'), closeButton: $('agenda-close'),
     printButton: $('agenda-print'), getDossier: () => dossier,
   });
   publicationUi = initPublicationUi({
     container: $('publication-section'), getDossier: () => dossier,
-    commit: (next) => persist(next), showAgenda: agendaView.show,
+    commit: (next) => persist(next), showAgenda: (agenda) => agendaView.show(agenda, 'edition'),
   });
   $('dossier-form').addEventListener('input', onEdit);
   wireSaveProblem({ onRetry: retrySave, onExport: exportUnsaved, onReload: reloadStored });
@@ -283,6 +295,8 @@ function init() {
   $('import-export-current').addEventListener('click', exportCurrent);
   $('import-confirm').addEventListener('click', confirmImport);
   $('import-cancel').addEventListener('click', closePreview);
+  // Safety net for Ctrl+P: the printed page must reflect the current dossier.
+  window.addEventListener('beforeprint', refreshPreviews);
 }
 
 init();

@@ -226,9 +226,16 @@ export function initMinutesUi({ getDossier, commit, afterFix = () => {} }) {
   function showPreview() {
     const pv = buildMinutes(getDossier());
     renderWarnings($('pv-warnings'), pv.warnings, pv.draftVotedIds.length, () => {
-      if (commit(completeVotedDrafts(getDossier()))) { afterFix(); showPreview(); }
+      if (commit(completeVotedDrafts(getDossier()))) afterFix();
     });
     renderMinutes(page, pv);
+  }
+  // Rebuild only a preview that is already open, keeping the scroll position.
+  function rebuild() {
+    if (container.hidden) return;
+    const y = window.scrollY;
+    showPreview();
+    window.scrollTo(window.scrollX, y);
   }
   $('pv-open').addEventListener('click', () => {
     showPreview();
@@ -237,5 +244,5 @@ export function initMinutesUi({ getDossier, commit, afterFix = () => {} }) {
   $('pv-close').addEventListener('click', () => setOpen(false));
   $('pv-print').addEventListener('click', () => window.print());
   refresh();
-  return { refresh };
+  return { refresh, rebuild };
 }

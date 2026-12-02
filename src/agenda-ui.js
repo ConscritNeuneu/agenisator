@@ -76,7 +76,10 @@ export function mountAgendaPreview({ container, openButton, closeButton, printBu
     setPrintPreview('agenda', open);
   };
   const note = container.querySelector('.agenda-drafts-note');
-  const show = (agenda) => {
+  // 'live' = built from the current dossier; 'edition' = a frozen published edition, never rebuilt.
+  let source = 'live';
+  const show = (agenda, from = 'live') => {
+    source = from;
     renderAgenda(page, agenda);
     // Screen-only note (it sits in the actions bar, which is not printed).
     const omitted = agenda.omittedDrafts ?? [];
@@ -88,8 +91,15 @@ export function mountAgendaPreview({ container, openButton, closeButton, printBu
     list.replaceChildren(...warns.map((w) => el('li', '', w)));
     setOpen(true);
   };
+  // Refresh an open live agenda after a change; a published edition is left untouched.
+  const rebuild = () => {
+    if (container.hidden || source !== 'live') return;
+    const y = window.scrollY;
+    show(buildAgenda(getDossier()), 'live');
+    window.scrollTo(window.scrollX, y);
+  };
   openButton.addEventListener('click', () => show(buildAgenda(getDossier())));
   closeButton.addEventListener('click', () => setOpen(false));
   printButton.addEventListener('click', () => window.print());
-  return { show };
+  return { show, rebuild };
 }
