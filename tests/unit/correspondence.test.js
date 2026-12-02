@@ -13,7 +13,7 @@ function dossierWithEdition() {
   let d = createEmptyDossier();
   d.meeting.date = '2026-09-08'; // a Tuesday
   d.register = parseRegisterCsv('Nom du copropriétaire;Numéro des lots;Tantièmes Généraux\nA;1;10\nB;2;20\n').register;
-  const ins = insertResolution(d.resolutions, { title: 'Budget', text: 'Texte' });
+  const ins = insertResolution(d.resolutions, 0, { title: 'Budget', text: 'Texte', completion: 'ready' });
   d.resolutions = ins.list;
   const pub = publishAgenda(d.publications, d, { notifiedAt: '2026-08-01', now: '2026-08-01T10:00:00Z' });
   d.publications = pub.publications;

@@ -25,10 +25,13 @@ async function seed() {
   `);
   await ff.click('#add-resolution');
   await ff.run(`const e = document.querySelectorAll('.res-title')[0]; e.value = 'Budget brouillon'; e.dispatchEvent(new Event('input', {bubbles: true}));
-    const t = document.querySelectorAll('.res-text')[0]; t.value = '| a | b |\\n|---|---|\\n| 1 | 2 |'; t.dispatchEvent(new Event('input', {bubbles: true}));`);
+    const t = document.querySelectorAll('.res-text')[0]; t.value = '| a | b |\\n|---|---|\\n| 1 | 2 |'; t.dispatchEvent(new Event('input', {bubbles: true}));
+    const c = document.querySelectorAll('.res-completion')[0]; c.value = 'ready'; c.dispatchEvent(new Event('change', {bubbles: true}));`);
+  await ff.click('#add-resolution');
+  await ff.run(`const e = document.querySelectorAll('.res-title')[1]; e.value = 'Brouillon caché'; e.dispatchEvent(new Event('input', {bubbles: true}));`);
 }
 
-test('opening the agenda preview shows drafts and tables and changes nothing', async () => {
+test('opening the agenda preview omits drafts, shows tables and changes nothing', async () => {
   await seed();
   const before = await raw();
   await ff.click('#agenda-open');
@@ -36,6 +39,8 @@ test('opening the agenda preview shows drafts and tables and changes nothing', a
   const text = await ff.run('return document.querySelector("#agenda-preview").textContent');
   assert.match(text, /Ordre du jour/);
   assert.match(text, /1\. Budget brouillon/);
+  assert.equal(await ff.run('return document.querySelector(".agenda-page").textContent.includes("Brouillon caché")'), false);
+  assert.equal(await ff.isVisible('.agenda-drafts-note'), true);
   assert.match(text, /10\/03\/2026/);
   assert.equal(await ff.run('return document.querySelectorAll("#agenda-preview table td").length'), 2);
   assert.doesNotMatch(text, /pour|contre|résultat/i);

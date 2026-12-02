@@ -13,7 +13,7 @@ function dossierWith(fields) {
   d.building = { name: 'Résidence Test', address: '1 rue Exemple' };
   d.meeting = { ...d.meeting, date: '2026-03-10', place: 'Salle' };
   let list = d.resolutions;
-  for (const f of fields) list = insertResolution(list, list.items.length, f).list;
+  for (const f of fields) list = insertResolution(list, list.items.length, { completion: 'ready', ...f }).list;
   d.resolutions = list;
   return d;
 }
@@ -75,7 +75,7 @@ test('comparison flags modified, added and removed items against the notified ed
   assert.ok(compareToEdition(d, ed).items.every((i) => i.status === 'unchanged'));
   d.resolutions = updateResolution(d.resolutions, 'r1', { text: 'l1\nl2 modifié' });
   d.resolutions = deleteResolution(d.resolutions, 'r2');
-  d.resolutions = insertResolution(d.resolutions, 0, { title: 'Neuf' }).list;
+  d.resolutions = insertResolution(d.resolutions, 0, { title: 'Neuf', completion: 'ready' }).list;
   const c = compareToEdition(d, ed);
   const byTitle = Object.fromEntries(c.items.map((i) => [i.working.title, i]));
   assert.equal(byTitle.A.status, 'modified');
@@ -125,4 +125,29 @@ test('register replacement keeps notified editions', () => {
   d.publications = publishAgenda(createEmptyPublications(), d, opts()).publications;
   const next = applyRegister(d, d.register);
   assert.equal(next.publications.editions.length, 1);
+});
+
+test('new editions freeze only non-draft items and report the omitted drafts', () => {
+  const d = dossierWith([{ title: 'A' }, { title: 'Brouillon', completion: 'draft' }, { title: 'C' }]);
+  const r = publishAgenda(createEmptyPublications(), d, { notifiedAt: '2026-02-01', now: 'x' });
+  assert.deepEqual(r.edition.items.map((i) => [i.label, i.title]), [['1', 'A'], ['2', 'C']]);
+  assert.deepEqual(r.omittedDrafts.map((x) => x.title), ['Brouillon']);
+});
+
+test('comparison: moved to draft is removed, draft moved to ready is added', () => {
+  const d = dossierWith([{ title: 'A' }, { title: 'B' }, { title: 'Brouillon', completion: 'draft' }]);
+  const ed = publishAgenda(createEmptyPublications(), d, { notifiedAt: '2026-02-01', now: 'x' }).edition;
+  d.resolutions = updateResolution(d.resolutions, 'r2', { completion: 'draft' });
+  d.resolutions = updateResolution(d.resolutions, 'r3', { completion: 'ready' });
+  const c = compareToEdition(d, ed);
+  assert.deepEqual(c.removed.map((x) => x.id), ['r2']);
+  assert.deepEqual(c.items.map((i) => [i.id, i.status]), [['r1', 'unchanged'], ['r3', 'added']]);
+});
+
+test('an old edition that contains drafts is kept unchanged by validation', () => {
+  const d = dossierWith([{ title: 'A' }]);
+  const ed = publishAgenda(createEmptyPublications(), d, { notifiedAt: '2026-02-01', now: 'x' }).edition;
+  const v = validatePublications({ nextId: 2, editions: [ed] });
+  assert.equal(v.ok, true);
+  assert.deepEqual(v.publications.editions[0].items, ed.items);
 });

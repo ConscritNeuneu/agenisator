@@ -1,7 +1,7 @@
 // DOM for agenda publication, notified editions and comparison with the working text.
 // Entered text is only inserted with textContent.
 import { publishAgenda, compareToEdition } from './publications.js';
-import { agendaFromEdition } from './agenda.js';
+import { agendaFromEdition, draftsNote } from './agenda.js';
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -43,6 +43,10 @@ export function initPublicationUi({ getDossier, commit, showAgenda, container })
       pendingConfirm = false;
       msg.textContent = `Édition ${r.edition.number} créée.`;
     }
+    const note = $('.pub-drafts-note');
+    const omitted = r.omittedDrafts ?? [];
+    note.hidden = !omitted.length;
+    note.textContent = omitted.length ? draftsNote(omitted, 'cette édition') : '';
     refresh();
   }
 
@@ -90,7 +94,7 @@ export function initPublicationUi({ getDossier, commit, showAgenda, container })
       }
       cmp.append(box);
     }
-    for (const r of c.removed) cmp.append(el('p', 'pub-removed', `Point ${r.label} « ${r.title} » supprimé depuis la notification.`));
+    for (const r of c.removed) cmp.append(el('p', 'pub-removed', `Point ${r.label} « ${r.title} » retiré de l'ordre du jour depuis la notification.`));
   }
 
   $('.pub-publish').addEventListener('click', () => publish(false));

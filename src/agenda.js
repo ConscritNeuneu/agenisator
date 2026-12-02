@@ -1,5 +1,6 @@
 // Pure agenda model for the printed ordre du jour. No DOM, no storage, no ballot data.
-// Includes every working item (drafts too); numbering comes from numberResolutions.
+// Lists every working item except drafts (« Brouillon » = not on the agenda yet); all other
+// states stay. Numbering comes from numberResolutions with the same predicate as the PV.
 import { numberResolutions } from './resolutions.js';
 import { parseText } from './richtext.js';
 import { passerelleAllowedFor } from './passerelle.js';
@@ -21,8 +22,18 @@ export function procedureFor(resolution, register) {
   return line;
 }
 
+// A resolution is on the agenda unless it is still a draft (a future state is included automatically).
+export const isOnAgenda = (r) => r.completion !== 'draft';
+
+// Drafts left out of the agenda, as [{ id, title }].
+export const draftsOmitted = (dossier) => dossier.resolutions.items
+  .filter((r) => !isOnAgenda(r)).map((r) => ({ id: r.id, title: r.title }));
+
+// French nudge text; `where` names what the drafts are left out of.
+export const draftsNote = (omitted, where = 'cet ordre du jour') => `${omitted.length} résolution(s) en brouillon ne figurent pas dans ${where} : ${omitted.map((d) => d.title || '(sans titre)').join(', ')}.`;
+
 export function buildAgenda(dossier) {
-  const labels = new Map(numberResolutions(dossier.resolutions).map((n) => [n.id, n.label]));
+  const labels = new Map(numberResolutions(dossier.resolutions, isOnAgenda).map((n) => [n.id, n.label]));
   const m = dossier.meeting;
   return {
     header: {
@@ -35,7 +46,8 @@ export function buildAgenda(dossier) {
       accountingYear: m.accountingYear,
       budgetYear: m.budgetYear,
     },
-    items: dossier.resolutions.items.map((r) => ({
+    omittedDrafts: draftsOmitted(dossier),
+    items: dossier.resolutions.items.filter(isOnAgenda).map((r) => ({
       id: r.id,
       label: labels.get(r.id),
       title: r.title,
