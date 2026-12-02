@@ -63,7 +63,7 @@ function longDossier() {
   cast('r6', (i) => (i <= 5 ? 'pour' : 'contre'));
   cast('r9', () => 'pour');
   d = markDiscussed(d, 'r10', { now: NOW }).dossier;
-  d.ballots.items[2].override = { forced: 'rejected', reason: 'MOTIF-INTERNE-SECRET' };
+  d.ballots.items[2].override = { adopted: !d.ballots.items[2].adopted, reason: 'MOTIF-INTERNE-SECRET', calculatedAdopted: d.ballots.items[2].adopted, at: '2026-03-10T19:00:00.000Z' };
   d.minutes = { ...d.minutes,
     roles: { president: 'Mme Présidente', scrutateur1: 'M. Premier', scrutateur2: 'Mme Seconde', secretary: '', syndic: 'M. Syndic', syndicIsSecretary: true, additionalSyndicBlock: false },
     reservations: 'COPRO4 émet des réserves sur la résolution 3.', incidents: 'Coupure de courant de dix minutes pendant la séance.',
