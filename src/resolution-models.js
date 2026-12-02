@@ -20,8 +20,15 @@ const FONDS_VARIANTS = {
   information: { rule: 'information',
     text: 'Le syndic informe l\'assemblée générale que la cotisation annuelle au fonds de travaux pour l\'exercice [EXERCICE] est fixée au minimum légal de [TAUX OU MONTANT]. Cette information n\'est pas soumise au vote.' },
   increase: { rule: 'art25',
-    text: 'L\'assemblée générale décide de porter la cotisation annuelle au fonds de travaux pour l\'exercice [EXERCICE] à [TAUX OU MONTANT], en application de l\'article 14-2 de la loi du 10 juillet 1965.' },
+    text: 'L\'assemblée générale décide de porter la cotisation annuelle au fonds de travaux pour l\'exercice [EXERCICE] à [TAUX OU MONTANT], en application de l\'article 14-2-1 de la loi du 10 juillet 1965.' },
 };
+const FONDS_TITLES = {
+  null: 'Cotisation au fonds de travaux',
+  information: 'Information sur la cotisation au fonds de travaux',
+  increase: 'Augmentation de la cotisation au fonds de travaux',
+};
+const fondsTitle = (choice) => FONDS_TITLES[FONDS_CHOICES.some((c) => c.id === choice) ? choice : null];
+export const isUntouchedFondsTitle = (title) => Object.values(FONDS_TITLES).includes(title);
 const variant = (choice) => FONDS_VARIANTS[FONDS_CHOICES.some((c) => c.id === choice) ? choice : null];
 
 export const isFondsChoice = (v) => v === null || FONDS_CHOICES.some((c) => c.id === v);
@@ -39,7 +46,9 @@ export const pendingFondsChoices = (items) => items.filter((r) => r.templateId =
 export function setFondsChoice(list, id, choice, { replaceText = false } = {}) {
   const c = choice === '' || choice === undefined ? null : choice;
   const v = variant(c);
-  return updateResolution(list, id, { fondsChoice: c, rule: v.rule, ...(replaceText ? { text: v.text } : {}) });
+  const item = list.items.find((r) => r.id === id);
+  const title = item && isUntouchedFondsTitle(item.title) ? { title: fondsTitle(c) } : {};
+  return updateResolution(list, id, { fondsChoice: c, rule: v.rule, ...title, ...(replaceText ? { text: v.text } : {}) });
 }
 
 export const MODELS = [

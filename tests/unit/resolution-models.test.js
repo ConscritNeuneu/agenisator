@@ -54,9 +54,15 @@ test('setFondsChoice switches rule and replaces untouched text only when asked',
   assert.equal(kept.text, 'Mon texte');
   assert.equal(kept.rule, 'information');
   assert.equal(isUntouchedFondsText('Mon texte'), false);
+  assert.equal(r.title, 'Augmentation de la cotisation au fonds de travaux');
+  assert.ok(r.text.includes('14-2-1'));
+  assert.equal(byTid(setFondsChoice(l, id, 'information'), 'fonds-travaux').title, 'Information sur la cotisation au fonds de travaux');
+  const own = updateResolution(l, id, { title: 'Mon titre' });
+  assert.equal(byTid(setFondsChoice(own, id, 'increase'), 'fonds-travaux').title, 'Mon titre');
   const back = byTid(setFondsChoice(inc, id, '', { replaceText: true }), 'fonds-travaux');
   assert.equal(back.fondsChoice, undefined);
   assert.equal(back.rule, 'information');
+  assert.equal(back.title, 'Cotisation au fonds de travaux');
 });
 
 test('the fonds choice survives validation (JSON round trip) and bad values are refused', () => {
