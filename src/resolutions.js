@@ -40,6 +40,8 @@ function make(id, fields, defaultKeyId) {
     groupId: null,
     // Stable identity of a standard model (resolution-models.js); null for custom items.
     templateId: fields.templateId ?? null,
+    // Secretary's explicit passerelle choice (art. 25-1 / 26-1): true, false, or null = derived (passerelle.js).
+    passerelle: typeof fields.passerelle === 'boolean' ? fields.passerelle : null,
   };
 }
 
@@ -234,8 +236,10 @@ export function validateResolutionList(input) {
     if (templateId !== null && !(typeof templateId === 'string' && /^[a-z0-9-]+$/.test(templateId))) {
       errors.push(`${where} : identifiant de modèle invalide.`);
     }
+    const passerelle = r.passerelle ?? null;
+    if (passerelle !== null && typeof passerelle !== 'boolean') errors.push(`${where} : l'indicateur de passerelle doit être vrai, faux ou absent.`);
     items.push({
-      templateId,
+      templateId, passerelle,
       id: r.id, title: r.title, text: r.text, rule: r.rule, keyId: r.keyId,
       recurrent: r.recurrent, completion: r.completion, groupId,
     });

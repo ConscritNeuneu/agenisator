@@ -78,8 +78,12 @@ export function renderMinutes(target, pv) {
   const list = el('div', 'pv-items');
   for (const item of pv.items) {
     const li = el('div', `pv-item pv-${item.kind}`);
-    li.append(el('h3', '', `Résolution n° ${item.label} — ${item.title}`));
-    renderBlocks(li, item.blocks);
+    if (item.round === 2) li.append(el('h4', 'pv-round', `Résolution n° ${item.label} — ${item.roundLabel}`));
+    else {
+      li.append(el('h3', '', `Résolution n° ${item.label} — ${item.title}`));
+      renderBlocks(li, item.blocks);
+      if (item.roundLabel) li.append(el('h4', 'pv-round', item.roundLabel));
+    }
     if (item.kind === 'information') li.append(el('p', 'pv-outcome', 'Point d\'information, n\'ayant pas fait l\'objet d\'un vote.'));
     else if (item.kind === 'no-decision') {
       if (item.noDecision.firstRound) {
@@ -88,6 +92,7 @@ export function renderMinutes(target, pv) {
       }
       li.append(el('p', 'pv-outcome', `Aucune décision n'a été prise sur cette question. Motif : ${item.noDecision.reason}`));
     } else renderBallot(li, item.ballot);
+    if (item.passerelleNote) li.append(el('p', 'pv-passerelle', item.passerelleNote));
     list.append(li);
   }
   target.append(list);
