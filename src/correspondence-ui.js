@@ -1,6 +1,6 @@
 // Correspondence forms panel. Logic lives in correspondence.js; text goes in via textContent.
 import { addForm, deleteForm, formLateness, CHOICES, CHANNELS } from './correspondence.js';
-import { compareToEdition } from './publications.js';
+import { resolutionEditionState } from './publications.js';
 import {
   correspondenceReview, setAmendmentDecision, clearAmendmentDecision, chooseForm, overrideTreatment, clearTreatmentOverride,
   amendmentKey, confirmCandidateForm, clearCandidateConfirmation,
@@ -78,9 +78,10 @@ export function initCorrespondenceUi({ container, getDossier, commit }) {
     const editionIds = [...new Set(rows.flatMap((r) => r.candidates.map((f) => f.editionId)))];
     for (const id of editionIds) {
       const edition = d.publications.editions.find((e) => e.id === id);
-      const cmp = compareToEdition(d, edition).items.find((i) => i.id === resolution.id);
+      const { state, item: cmp } = resolutionEditionState(d, edition, resolution.id);
       const box = el('div', { className: 'ct-edition' });
       box.dataset.edition = id;
+      if (state === 'removed') { box.append(el('p', { className: 'ct-removed', textContent: `Édition ${edition.number} : résolution retirée de l'ordre du jour depuis la notification.` })); body.append(box); continue; }
       if (!cmp || cmp.status === 'unchanged') { box.append(el('p', { textContent: `Édition ${edition.number} : texte inchangé depuis la notification.` })); body.append(box); continue; }
       box.append(el('p', { className: 'ct-modified', textContent: cmp.status === 'added' ? `Édition ${edition.number} : question absente de l'ordre du jour notifié.` : `Édition ${edition.number} : texte modifié depuis la notification. Amendement au sens de l'art. 17-1 A, ou simple correction ?` }));
       const diff = el('pre', { className: 'ct-diff' });

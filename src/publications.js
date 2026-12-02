@@ -155,3 +155,12 @@ export function validatePublications(input) {
   }
   return { ok: true, errors: [], publications: { nextId: input.nextId, editions } };
 }
+
+// State of one resolution relative to a notified edition: 'removed' (notified, now a draft),
+// otherwise the item status ('unchanged', 'modified', 'added'). Easy to extend with more states.
+export function resolutionEditionState(dossier, edition, resolutionId) {
+  const cmp = compareToEdition(dossier, edition);
+  if (cmp.removed.some((r) => r.id === resolutionId)) return { state: 'removed', item: null };
+  const item = cmp.items.find((i) => i.id === resolutionId) ?? null;
+  return { state: item ? item.status : 'unchanged', item };
+}
