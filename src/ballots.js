@@ -21,6 +21,37 @@ import { correspondenceProvider, amendmentKey } from './correspondence-treatment
 import { isObj, CHOICES, clock } from './util.js';
 
 
+// ---- Vote time: "HH:MM", chosen by the secretary (votes are sometimes entered after the fact).
+export const isValidTime = (t) => typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
+const BAD_TIME = 'Heure du vote invalide : utilisez le format HH:MM.';
+// -> { ok, time } with the explicit time, or the clock time of `now` when none is given.
+export function resolveTime(explicit, now = new Date()) {
+  if (explicit === undefined || explicit === null || explicit === '') return { ok: true, time: clock(now) };
+  return isValidTime(explicit) ? { ok: true, time: explicit } : { ok: false, error: BAD_TIME };
+}
+// Soft, never blocking: a message when the time is outside the meeting's opening and closing times, else ''.
+export function timeNudge(time, meeting = {}) {
+  if (!isValidTime(time)) return '';
+  if (isValidTime(meeting.openingTime) && time < meeting.openingTime) return `Cette heure est antérieure à l'ouverture de la séance (${meeting.openingTime}).`;
+  if (isValidTime(meeting.closingTime) && time > meeting.closingTime) return `Cette heure est postérieure à la clôture de la séance (${meeting.closingTime}).`;
+  return '';
+}
+export function setDraftTime(draft, time) {
+  return { ...structuredClone(draft), time };
+}
+// Edits the displayed time of a recorded item afterwards. Counts and results are untouched;
+// the change is kept in item.timeEdits [{ from, to, at }] so it stays visible.
+export function editRecordedTime(dossier, itemId, time, { now = new Date() } = {}) {
+  if (!isValidTime(time)) return { ok: false, error: BAD_TIME };
+  const next = structuredClone(dossier);
+  const item = next.ballots.items.find((b) => b.id === itemId);
+  if (!item) return { ok: false, error: 'Scrutin introuvable.' };
+  if (item.time === time) return { ok: true, dossier: next, ballot: item };
+  item.timeEdits = [...(item.timeEdits ?? []), { from: item.time, to: time, at: now.toISOString() }];
+  item.time = time;
+  return { ok: true, dossier: next, ballot: item };
+}
+
 export function createEmptyBallots() {
   return { nextId: 1, items: [], skips: [], selections: [] };
 }
@@ -263,7 +294,9 @@ export function frozenResult(calc) {
   return { calculation: structuredClone(calc), outcome: calc.outcome, adopted: calc.adopted, ruleVersion: structuredClone(calc.ruleVersion) };
 }
 
-export function recordBallot(dossier, draft, { now = new Date(), linked = false } = {}) {
+export function recordBallot(dossier, draft, { now = new Date(), linked = false, time } = {}) {
+  const when = resolveTime(time ?? draft.time, now);
+  if (!when.ok) return when;
   const resolution = dossier.resolutions.items.find((r) => r.id === draft.resolutionId);
   if (!resolution) return { ok: false, error: 'Résolution introuvable.' };
   if (draft.requiresCollegeConfirmation && !draft.collegeConfirmed) {
@@ -305,13 +338,15 @@ export function recordBallot(dossier, draft, { now = new Date(), linked = false 
       reason: e.reason, overridden: e.overridden, correspondence: e.correspondence ?? null,
     })),
     ...frozenResult(calc),
-    position, time: clock(now), recordedAt: now.toISOString(),
+    position, time: when.time, recordedAt: now.toISOString(),
   }));
   // A linked revote or correction leaves the secretary's completion choice alone.
   return linked ? appended : { ...appended, dossier: completeResolution(appended.dossier, resolution.id) };
 }
 
-export function markDiscussed(dossier, resolutionId, { now = new Date() } = {}) {
+export function markDiscussed(dossier, resolutionId, { now = new Date(), time } = {}) {
+  const when = resolveTime(time, now);
+  if (!when.ok) return when;
   const resolution = dossier.resolutions.items.find((r) => r.id === resolutionId);
   if (!resolution) return { ok: false, error: 'Résolution introuvable.' };
   if (resolution.rule !== 'information') return { ok: false, error: 'Seul un point d\'information peut être marqué comme discuté sans vote.' };
@@ -320,7 +355,7 @@ export function markDiscussed(dossier, resolutionId, { now = new Date() } = {}) 
   }
   const appended = appendItem(dossier, ({ id, position }) => ({
     id, kind: 'information', resolutionId, title: resolution.title, text: resolution.text,
-    rule: 'information', position, time: clock(now), recordedAt: now.toISOString(),
+    rule: 'information', position, time: when.time, recordedAt: now.toISOString(),
   }));
   return { ...appended, dossier: completeResolution(appended.dossier, resolutionId) };
 }
@@ -358,8 +393,9 @@ export function validateBallots(input, register) {
     if (!['ballot', 'information', 'council-review', 'no-decision'].includes(b.kind)) return bad('type invalide.');
     if (typeof b.resolutionId !== 'string' || typeof b.title !== 'string' || typeof b.text !== 'string') bad('texte ou résolution invalide.');
     if (!Number.isInteger(b.position) || b.position < 1) bad('position invalide.');
-    if (typeof b.time !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(b.time)) bad('heure invalide.');
+    if (!isValidTime(b.time)) bad('heure invalide.');
     if (typeof b.recordedAt !== 'string' || Number.isNaN(Date.parse(b.recordedAt))) bad('horodatage invalide.');
+    if (b.timeEdits !== undefined && (!Array.isArray(b.timeEdits) || b.timeEdits.some((t) => !isObj(t) || !isValidTime(t.from) || !isValidTime(t.to) || typeof t.at !== 'string'))) bad('historique des heures invalide.');
     if (b.kind === 'information') return;
     if (b.kind === 'council-review') return validateReview(b, bad);
     if (b.candidateId !== undefined && (typeof b.candidateId !== 'string' || typeof b.candidateName !== 'string') && b.kind === 'ballot') bad('candidat invalide.');
@@ -444,6 +480,7 @@ export function validateBallotDraft(input, { resolutions, register }) {
   if (d.firstRoundId !== null && typeof d.firstRoundId !== 'string') return fail('premier tour invalide.');
   for (const f of ['passerelleAllowed', 'requiresCollegeConfirmation', 'collegeConfirmed']) if (typeof d[f] !== 'boolean') return fail(`« ${f} » invalide.`);
   if (d.candidateId !== undefined && (typeof d.candidateId !== 'string' || typeof d.candidateName !== 'string')) return fail('candidat invalide.');
+  if (d.time !== undefined && !isValidTime(d.time)) return fail('heure invalide.');
   if (d.linkedTo !== undefined && typeof d.linkedTo !== 'string') return fail('lien invalide.');
   if (!Array.isArray(d.entries)) return fail('liste des votants invalide.');
   for (const e of d.entries) {

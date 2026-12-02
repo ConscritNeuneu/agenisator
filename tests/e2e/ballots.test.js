@@ -231,3 +231,40 @@ test('opening another vote while a draft with choices is kept: « Abandonner et 
   assert.equal(await ff.isVisible('#replace-panel'), false);
   assert.equal((await stored()).ballotDraft.draft.resolutionId, 'r1');
 });
+
+test('vote time: edit before recording, nudge, PV shows it, edit afterwards keeps counts, JSON keeps it', async () => {
+  await prepare();
+  const d0 = await stored();
+  d0.meeting.openingTime = '09:00'; d0.meeting.closingTime = '12:00'; d0.revision += 1;
+  await ff.run('localStorage.setItem("agenisator.dossier", arguments[0])', [JSON.stringify(d0)]);
+  await ff.reload();
+  await ff.click('.ballot-row[data-resolution="r1"] .ballot-open');
+  assert.match(await ff.run('return document.querySelector("#ballot-time").value'), /^\d\d:\d\d$/);
+  await choose('#ballot-time', '08:00');
+  await ff.run('const t = document.querySelector("#ballot-time"); t.value = "08:00"; t.dispatchEvent(new Event("input", {bubbles:true}));');
+  assert.equal(await ff.isVisible('#ballot-time-nudge'), true);
+  await ff.run('const t = document.querySelector("#ballot-time"); t.value = "10:42"; t.dispatchEvent(new Event("input", {bubbles:true}));');
+  assert.equal(await ff.isVisible('#ballot-time-nudge'), false);
+  assert.equal((await stored()).ballotDraft.draft.time, '10:42');
+  await ff.click('#ballot-tout-pour');
+  await ff.click('#ballot-record');
+  let d = await stored();
+  assert.equal(d.ballots.items[0].time, '10:42');
+  await ff.click('#pv-open');
+  assert.match(await ff.run('return document.querySelector("#pv-preview .pv-page").textContent'), /À 10 h 42/);
+  await ff.click('#pv-close');
+  // after the fact, from the manage mode
+  await ff.click('.ballot-row[data-resolution="r1"] .ballot-manage-open');
+  await ff.run('const t = document.querySelector(".recorded-time"); t.value = "10:50"; t.dispatchEvent(new Event("input", {bubbles:true}));');
+  await ff.click('.recorded-time-go');
+  d = await stored();
+  assert.equal(d.ballots.items[0].time, '10:50');
+  assert.equal(d.ballots.items[0].calculation.P, 300);
+  assert.equal(d.ballots.items[0].timeEdits.length, 1);
+  await ff.click('.manage-close');
+  // information point
+  await ff.click('.ballot-row[data-resolution="r2"] .info-discuss');
+  await ff.run('const t = document.querySelector("#info-time"); t.value = "11:15"; t.dispatchEvent(new Event("input", {bubbles:true}));');
+  await ff.click('#info-confirm');
+  assert.equal((await stored()).ballots.items[1].time, '11:15');
+});
