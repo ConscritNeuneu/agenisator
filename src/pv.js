@@ -116,7 +116,11 @@ export function buildMinutes(dossier) {
   const byId = new Map(resolutions.map((r) => [r.id, r]));
   // Not printed: ballots replaced by a linked new ballot, and first rounds shown inside a no-decision entry.
   const firstRounds = new Set(dossier.ballots.items.filter((s) => s.kind === 'no-decision' && s.firstRoundId).map((s) => s.firstRoundId));
-  const snapshots = [...dossier.ballots.items].filter((s) => s.operative !== false && !firstRounds.has(s.id)).sort((a, b) => a.position - b.position);
+  // Agenda order first (a revote is recorded late but stays where its resolution sits), then recorded position.
+  const agendaIndex = new Map(resolutions.map((r, i) => [r.id, i]));
+  const agendaRank = (s) => agendaIndex.get(s.resolutionId) ?? Infinity;
+  const snapshots = [...dossier.ballots.items].filter((s) => s.operative !== false && !firstRounds.has(s.id))
+    .sort((a, b) => (agendaRank(a) === agendaRank(b) ? 0 : agendaRank(a) < agendaRank(b) ? -1 : 1) || a.position - b.position);
   const byBallotId = new Map(dossier.ballots.items.map((s) => [s.id, s]));
   const recorded = new Set(snapshots.map((s) => s.resolutionId));
   // A recorded item is printed unless the resolution is back to draft.

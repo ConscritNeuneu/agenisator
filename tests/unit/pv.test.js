@@ -81,14 +81,14 @@ test('grouped numbering follows only the printed members', () => {
   assert.deepEqual(m.items.map((i) => i.label), ['1-A', '1-B']);
 });
 
-test('items print in recorded order, from the frozen snapshot text', () => {
+test('items print in agenda order (then recorded order), from the frozen snapshot text', () => {
   let d = setup();
   d = vote(d, 'r2', { h1: 'pour', h2: 'pour', h4: 'pour' });
   d = vote(d, 'r1', { h1: 'pour', h2: 'pour', h4: 'pour' });
   d.resolutions.items[0].text = 'Modifié après le vote';
   const m = buildMinutes(d);
-  assert.deepEqual(m.items.map((i) => i.title), ['Rejetée', 'Adoptée']);
-  assert.match(JSON.stringify(m.items[1].blocks), /Texte Adoptée/);
+  assert.deepEqual(m.items.map((i) => i.title), ['Adoptée', 'Rejetée']);
+  assert.match(JSON.stringify(m.items[0].blocks), /Texte Adoptée/);
   assert.doesNotMatch(JSON.stringify(m), /Modifié après/);
 });
 
