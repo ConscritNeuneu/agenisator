@@ -1,5 +1,6 @@
 // Pure dossier model: shape, defaults and validation. No DOM, no storage.
 import { emptyResolutionList, validateResolutionList } from './resolutions.js';
+import { createEmptyAttendance, validateAttendance } from './attendance.js';
 import { createEmptyRegister, validateRegister } from './register.js';
 
 export const SCHEMA_VERSION = 1;
@@ -24,6 +25,8 @@ export function createEmptyDossier() {
     },
     // Working list of resolutions (ticket 6).
     resolutions: emptyResolutionList(),
+    // Opening attendance and mandates (ticket 11); cleared by register replacement and annual reset.
+    attendance: createEmptyAttendance(),
   };
 }
 
@@ -104,6 +107,11 @@ export function validateDossier(input) {
   // Dossiers saved before the register existed have no register: use an empty one.
   const reg = input.register === undefined ? validateRegister(createEmptyRegister()) : validateRegister(input.register);
   if (!reg.ok) errors.push(...reg.errors);
+  let attendance = createEmptyAttendance();
+  if (reg.ok && input.attendance !== undefined) {
+    const av = validateAttendance(input.attendance, reg.register);
+    if (!av.ok) errors.push(...av.errors); else attendance = av.attendance;
+  }
   if (errors.length) return { ok: false, errors };
 
   return {
@@ -124,6 +132,7 @@ export function validateDossier(input) {
         budgetYear: meeting.budgetYear,
       },
       resolutions,
+      attendance,
     },
   };
 }
