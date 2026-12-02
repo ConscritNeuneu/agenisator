@@ -36,3 +36,20 @@ export function buildAgenda(dossier) {
     })),
   };
 }
+
+// Agenda model of a frozen edition: built only from the edition's own copies.
+export function agendaFromEdition(edition) {
+  const ruleLabel = new Map(RULES.map((r) => [r.id, r.label]));
+  return {
+    edition: { number: edition.number, notifiedAt: edition.notifiedAt },
+    header: { ...edition.header },
+    items: edition.items.map((r) => ({
+      id: r.id,
+      label: r.label,
+      title: r.title,
+      blocks: parseText(r.text),
+      rule: r.rule,
+      procedure: PROCEDURES[r.rule] ?? ruleLabel.get(r.rule) ?? '',
+    })),
+  };
+}

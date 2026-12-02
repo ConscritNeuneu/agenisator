@@ -1,6 +1,7 @@
 // Pure dossier model: shape, defaults and validation. No DOM, no storage.
 import { emptyResolutionList, validateResolutionList } from './resolutions.js';
 import { createEmptyAttendance, validateAttendance } from './attendance.js';
+import { createEmptyPublications, validatePublications } from './publications.js';
 import { createEmptyBallots, validateBallots } from './ballots.js';
 import { createEmptyRegister, validateRegister } from './register.js';
 
@@ -28,6 +29,8 @@ export function createEmptyDossier() {
     resolutions: emptyResolutionList(),
     // Opening attendance and mandates (ticket 11); cleared by register replacement and annual reset.
     attendance: createEmptyAttendance(),
+    // Notified agenda editions (ticket 10); kept by register replacement, cleared by annual reset.
+    publications: createEmptyPublications(),
     // Recorded ballots and discussed information points (ticket 12): frozen snapshots.
     ballots: createEmptyBallots(),
   };
@@ -115,6 +118,11 @@ export function validateDossier(input) {
     const av = validateAttendance(input.attendance, reg.register);
     if (!av.ok) errors.push(...av.errors); else attendance = av.attendance;
   }
+  let publications = createEmptyPublications();
+  if (input.publications !== undefined) {
+    const pv = validatePublications(input.publications);
+    if (!pv.ok) errors.push(...pv.errors); else publications = pv.publications;
+  }
   let ballots = createEmptyBallots();
   if (reg.ok && input.ballots !== undefined) {
     const bv = validateBallots(input.ballots, reg.register);
@@ -141,6 +149,7 @@ export function validateDossier(input) {
       },
       resolutions,
       attendance,
+      publications,
       ballots,
     },
   };
