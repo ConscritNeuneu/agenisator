@@ -46,7 +46,10 @@ export function buildMinutes(dossier) {
   const generalKey = register.keys[0];
   const resolutions = dossier.resolutions.items;
   const byId = new Map(resolutions.map((r) => [r.id, r]));
-  const snapshots = [...dossier.ballots.items].sort((a, b) => a.position - b.position);
+  // Not printed: ballots replaced by a linked new ballot, and first rounds shown inside a no-decision entry.
+  const firstRounds = new Set(dossier.ballots.items.filter((s) => s.kind === 'no-decision' && s.firstRoundId).map((s) => s.firstRoundId));
+  const snapshots = [...dossier.ballots.items].filter((s) => s.operative !== false && !firstRounds.has(s.id)).sort((a, b) => a.position - b.position);
+  const byBallotId = new Map(dossier.ballots.items.map((s) => [s.id, s]));
   const recorded = new Set(snapshots.map((s) => s.resolutionId));
   // A recorded item is printed unless the resolution is back to draft.
   const printed = (r) => recorded.has(r.id) && r.completion !== 'draft';
@@ -60,6 +63,9 @@ export function buildMinutes(dossier) {
     rule: s.rule,
     time: s.time,
     ballot: s.kind === 'ballot' ? summarize(s) : null,
+    noDecision: s.kind === 'no-decision'
+      ? { reason: s.reason, firstRound: s.firstRoundId ? summarize(byBallotId.get(s.firstRoundId)) : null }
+      : null,
   }));
 
   const totals = openingTotals(dossier.attendance, register);
