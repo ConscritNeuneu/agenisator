@@ -1,10 +1,11 @@
 // Opening attendance and mandates. Pure: no DOM, no storage.
 // Shape: { blankProxyAllocator, entries: { [holderId]: { status, proxy, flags } },
 //          acknowledgments: { [warningKey]: { disposition, explanation } },
-//          events: [{ id:'a<n>', kind, subject, time, afterBallots, note, changes:[{holderId,before,after}], participating }],
+//          events: [{ id:'a<n>', kind, subject, time, beforeResolutionId, note, changes:[{holderId,before,after}], participating }],
 //          nextEventId }
 // entries is the CURRENT attendance; events are the ordered history of arrivals, departures and
-// proxy changes (afterBallots = number of ballots recorded when the event happened).
+// proxy changes. beforeResolutionId = the resolution the event is placed before in the agenda (null = at the end).
+// Older dossiers stored afterBallots (a ballot count); migrateEventAnchors replaces it when a dossier is loaded.
 // A holder with no entry counts as absent. Exactly one channel per holder.
 import { isObj } from './util.js';
 export const STATUSES = ['present', 'absent', 'represented'];
@@ -102,7 +103,6 @@ function validateEvents(events, nextEventId, ids) {
   const out = [];
   const seen = new Set();
   let maxN = 0;
-  let lastAfter = 0;
   const entryOk = (e) => isObj(e) && STATUSES.includes(e.status) && (e.status === 'represented' || e.proxy == null)
     && (e.proxy == null || (e.proxy.type === 'holder' && ids.has(e.proxy.holderId)) || (e.proxy.type === 'external' && typeof e.proxy.name === 'string'));
   events.forEach((e, i) => {
@@ -113,8 +113,8 @@ function validateEvents(events, nextEventId, ids) {
     seen.add(e.id); maxN = Math.max(maxN, Number(m[1]));
     if (!EVENT_KINDS.includes(e.kind)) return bad('type invalide.');
     if (typeof e.time !== 'string' || !TIME_RE.test(e.time)) return bad('heure invalide.');
-    if (!Number.isInteger(e.afterBallots) || e.afterBallots < lastAfter) return bad('position par rapport aux scrutins invalide.');
-    lastAfter = e.afterBallots;
+    const legacy = e.beforeResolutionId === undefined;
+    if (legacy ? !Number.isInteger(e.afterBallots) || e.afterBallots < 0 : !(e.beforeResolutionId === null || typeof e.beforeResolutionId === 'string')) return bad('position invalide.');
     if (typeof e.note !== 'string') return bad('note invalide.');
     const s = e.subject;
     if (!isObj(s) || !((s.type === 'holder' && ids.has(s.holderId)) || (s.type === 'external' && typeof s.name === 'string'))) return bad('personne concernée invalide.');
@@ -125,7 +125,8 @@ function validateEvents(events, nextEventId, ids) {
     const p = e.participating;
     if (!isObj(p) || typeof p.key !== 'string' || !Number.isInteger(p.count) || !Number.isSafeInteger(p.weight)) return bad('totaux invalides.');
     out.push({
-      id: e.id, kind: e.kind, subject: structuredClone(s), time: e.time, afterBallots: e.afterBallots, note: e.note,
+      id: e.id, kind: e.kind, subject: structuredClone(s), time: e.time, note: e.note,
+      ...(legacy ? { afterBallots: e.afterBallots } : { beforeResolutionId: e.beforeResolutionId }),
       changes: e.changes.map((c) => ({ holderId: c.holderId, before: normalizeEntry(c.before), after: normalizeEntry(c.after) })),
       participating: { key: p.key, count: p.count, weight: p.weight },
     });
@@ -177,7 +178,7 @@ export function proposeEventChanges(attendance, register, { kind, subject }) {
 
 // Confirms an event: changes = [{holderId, after:{status, proxy, flags?}}]. Returns {ok, attendance} or {ok:false, error}.
 // Changes that leave the channel as it is are ignored. Acknowledgements are dropped (mandates changed).
-export function recordAttendanceEvent(attendance, register, { kind, subject, time, afterBallots, note = '', changes }) {
+export function recordAttendanceEvent(attendance, register, { kind, subject, time, beforeResolutionId = null, note = '', changes }) {
   const ids = new Set(register.holders.map((h) => h.id));
   if (!EVENT_KINDS.includes(kind)) return { ok: false, error: 'Type d\'événement inconnu.' };
   if (typeof time !== 'string' || !TIME_RE.test(time)) return { ok: false, error: 'Heure invalide (HH:MM).' };
@@ -204,7 +205,7 @@ export function recordAttendanceEvent(attendance, register, { kind, subject, tim
   const id = `a${next.nextEventId}`;
   next.nextEventId += 1;
   next.events.push({
-    id, kind, subject: structuredClone(subject), time, afterBallots, note, changes: real,
+    id, kind, subject: structuredClone(subject), time, beforeResolutionId, note, changes: real,
     participating: { key, count: t.count, weight: key ? t.weights[key] : 0 },
   });
   return { ok: true, attendance: next };
@@ -304,4 +305,102 @@ export function openingTotals(attendance, register) {
     if (status !== 'absent') add(t.participating, h);
   }
   return t;
+}
+
+// ---- Placement of events in the agenda.
+
+// Index of the resolution an event is placed before; items.length = at the end (also for an unknown id).
+export function eventAnchorIndex(event, items) {
+  if (event.beforeResolutionId == null) return items.length;
+  const i = items.findIndex((r) => r.id === event.beforeResolutionId);
+  return i < 0 ? items.length : i;
+}
+
+// Attendance entries in force at a vote on a resolution: the opening attendance plus the events placed
+// before that resolution, in recorded order. extraSlots = 1 also takes the events placed just before the
+// next resolution (a second round follows its first round immediately, with any event entered between them).
+// Unknown resolution: the current entries. Recorded ballots keep their own snapshot, so nothing here rewrites them.
+export function entriesAtResolution(attendance, items, resolutionId, { extraSlots = 0 } = {}) {
+  const index = items.findIndex((r) => r.id === resolutionId);
+  if (index < 0) return attendance.entries;
+  const entries = openingEntries(attendance);
+  for (const e of attendance.events) {
+    if (eventAnchorIndex(e, items) > index + extraSlots) continue;
+    for (const c of e.changes) entries[c.holderId] = structuredClone(c.after);
+  }
+  return entries;
+}
+
+// Dossiers with afterBallots: the event goes before the resolution of the (afterBallots + 1)-th recorded ballot.
+// When that ballot belongs to the same resolution as the previous one (an event between two rounds), the event
+// goes before the next different resolution in ballot order; null (at the end) when there is none.
+export function migrateEventAnchors(attendance, ballotItems) {
+  if (!attendance.events.some((e) => e.afterBallots !== undefined)) return attendance;
+  const sorted = [...ballotItems].sort((a, b) => a.position - b.position);
+  const events = attendance.events.map((e) => {
+    if (e.afterBallots === undefined) return e;
+    const { afterBallots, ...rest } = e;
+    let k = afterBallots;
+    const previous = k > 0 ? sorted[k - 1] : null;
+    while (sorted[k] && previous && sorted[k].resolutionId === previous.resolutionId) k += 1;
+    return { ...rest, beforeResolutionId: sorted[k]?.resolutionId ?? null };
+  });
+  return { ...attendance, events };
+}
+
+// When resolutions are deleted, their events move before the next remaining resolution (or to the end).
+export function reanchorEvents(attendance, oldItems, newItems) {
+  const kept = new Set(newItems.map((r) => r.id));
+  let changed = false;
+  const events = attendance.events.map((e) => {
+    if (e.beforeResolutionId == null || kept.has(e.beforeResolutionId)) return e;
+    changed = true;
+    const from = oldItems.findIndex((r) => r.id === e.beforeResolutionId);
+    const next = from < 0 ? null : oldItems.slice(from + 1).find((r) => kept.has(r.id));
+    return { ...e, beforeResolutionId: next ? next.id : null };
+  });
+  return changed ? { ...attendance, events } : attendance;
+}
+
+function replayParticipation(attendance, register) {
+  const entries = openingEntries(attendance);
+  const key = register.keys[0] ?? '';
+  return attendance.events.map((e) => {
+    for (const c of e.changes) entries[c.holderId] = structuredClone(c.after);
+    const t = openingTotals({ entries }, register).participating;
+    return { ...e, participating: { key, count: t.count, weight: key ? t.weights[key] : 0 } };
+  });
+}
+
+// Edit the time and the note of an event; its placement and changes stay.
+export function updateEvent(attendance, eventId, { time, note }) {
+  const i = attendance.events.findIndex((e) => e.id === eventId);
+  if (i < 0) return { ok: false, error: 'Événement introuvable.' };
+  if (typeof time !== 'string' || !TIME_RE.test(time)) return { ok: false, error: 'Heure invalide (HH:MM).' };
+  const next = structuredClone(attendance);
+  next.events[i] = { ...next.events[i], time, note: typeof note === 'string' ? note : '' };
+  return { ok: true, attendance: next };
+}
+
+// An event can be deleted only if no later event touches the same holders (its changes are then undone).
+export function canDeleteEvent(attendance, eventId) {
+  const i = attendance.events.findIndex((e) => e.id === eventId);
+  if (i < 0) return false;
+  const mine = new Set(attendance.events[i].changes.map((c) => c.holderId));
+  return !attendance.events.slice(i + 1).some((e) => e.changes.some((c) => mine.has(c.holderId)));
+}
+
+export function deleteEvent(attendance, eventId, register) {
+  if (!canDeleteEvent(attendance, eventId)) {
+    return { ok: false, error: 'Cet événement ne peut pas être supprimé : un événement plus récent concerne les mêmes copropriétaires. Supprimez d\'abord celui-là.' };
+  }
+  const event = attendance.events.find((e) => e.id === eventId);
+  let next = structuredClone(attendance);
+  for (const c of event.changes) {
+    if (c.before.status === 'absent') delete next.entries[c.holderId]; else next.entries[c.holderId] = structuredClone(c.before);
+  }
+  next.acknowledgments = {};
+  next.events = next.events.filter((e) => e.id !== eventId);
+  next = { ...next, events: replayParticipation(next, register) };
+  return { ok: true, attendance: next };
 }

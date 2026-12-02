@@ -42,7 +42,7 @@ function vote(d, id, choices, now) {
   return r.dossier;
 }
 function record(d, input) {
-  const r = recordAttendanceEvent(d.attendance, d.register, { afterBallots: d.ballots.items.length, ...input });
+  const r = recordAttendanceEvent(d.attendance, d.register, { beforeResolutionId: d.resolutions.items[d.ballots.items.length]?.id ?? null, ...input });
   assert.equal(r.ok, true, r.error);
   return { ...d, attendance: r.attendance };
 }
@@ -105,8 +105,8 @@ test('events are ordered, timed and positioned relative to ballots; invalid inpu
   d = record(d, { kind: 'arrival', subject: holder('h4'), time: '09:05', changes: [{ holderId: 'h4', after: { status: 'present' } }] });
   d = vote(d, 'r1', {}, at(9, 10));
   d = record(d, { kind: 'departure', subject: holder('h4'), time: '09:20', changes: [{ holderId: 'h4', after: { status: 'absent' } }] });
-  assert.deepEqual(d.attendance.events.map((e) => [e.id, e.afterBallots, e.time]), [['a1', 0, '09:05'], ['a2', 1, '09:20']]);
-  const bad = (input) => recordAttendanceEvent(d.attendance, d.register, { afterBallots: 1, ...input }).ok;
+  assert.deepEqual(d.attendance.events.map((e) => [e.id, e.beforeResolutionId, e.time]), [['a1', 'r1', '09:05'], ['a2', 'r2', '09:20']]);
+  const bad = (input) => recordAttendanceEvent(d.attendance, d.register, { beforeResolutionId: 'r2', ...input }).ok;
   assert.equal(bad({ kind: 'arrival', subject: holder('h4'), time: '9h', changes: [{ holderId: 'h4', after: { status: 'present' } }] }), false);
   assert.equal(bad({ kind: 'arrival', subject: holder('h4'), time: '09:30', changes: [] }), false);
   assert.equal(bad({ kind: 'nope', subject: holder('h4'), time: '09:30', changes: [{ holderId: 'h4', after: { status: 'present' } }] }), false);
@@ -201,7 +201,7 @@ test('a departure between a first round and its passerelle second round changes 
   assert.deepEqual(d.ballots.items[0], first);
   assert.equal(d.ballots.items[0].entries.find((e) => e.holderId === 'h1').participating, true);
   const pv = buildMinutes(d);
-  assert.deepEqual(pv.items.map((i) => [i.kind, i.time, i.round ?? null]), [['ballot', '09:10', 1], ['event', '09:15', null], ['ballot', '09:20', 2]]);
+  assert.deepEqual(pv.items.map((i) => [i.kind, i.time, i.round ?? null]), [['ballot', '09:10', 1], ['ballot', '09:20', 2], ['event', '09:15', null]]);
 });
 
 test('event subjects are filtered by the current attendance', () => {
@@ -223,7 +223,7 @@ test('event subjects are filtered by the current attendance', () => {
 test('an arrival of someone already present is refused', () => {
   const d = setup();
   const r = recordAttendanceEvent(d.attendance, d.register, {
-    kind: 'arrival', subject: holder('h3'), time: '09:00', afterBallots: 0,
+    kind: 'arrival', subject: holder('h3'), time: '09:00', beforeResolutionId: 'r1',
     changes: [{ holderId: 'h4', after: { status: 'present' } }],
   });
   assert.equal(r.ok, false);

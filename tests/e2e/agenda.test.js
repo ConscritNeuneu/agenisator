@@ -23,11 +23,11 @@ async function seed() {
     const set = (id, v) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('input', {bubbles: true})); };
     set('building-name', 'Résidence Test'); set('meeting-date', '2026-03-10');
   `);
-  await ff.click('#add-resolution');
+  await ff.click('.res-insert-end .res-insert-resolution');
   await ff.run(`const e = document.querySelectorAll('.res-title')[0]; e.value = 'Budget brouillon'; e.dispatchEvent(new Event('input', {bubbles: true}));
     const t = document.querySelectorAll('.res-text')[0]; t.value = '| a | b |\\n|---|---|\\n| 1 | 2 |'; t.dispatchEvent(new Event('input', {bubbles: true}));
     const c = document.querySelectorAll('.res-completion')[0]; c.value = 'ready'; c.dispatchEvent(new Event('change', {bubbles: true}));`);
-  await ff.click('#add-resolution');
+  await ff.click('.res-insert-end .res-insert-resolution');
   await ff.run(`const e = document.querySelectorAll('.res-title')[1]; e.value = 'Brouillon caché'; e.dispatchEvent(new Event('input', {bubbles: true}));`);
 }
 
@@ -59,7 +59,7 @@ test('long agenda prints to multi-page A4 PDF', async () => {
     localStorage.clear();
     window.__items = items;
   `);
-  await ff.click('#add-resolution');
+  await ff.click('.res-insert-end .res-insert-resolution');
   await ff.run(`
     const d = JSON.parse(localStorage.getItem('agenisator.dossier'));
     d.revision += 1;

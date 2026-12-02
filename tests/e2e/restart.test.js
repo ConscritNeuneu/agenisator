@@ -18,7 +18,7 @@ test('file:// dossier survives a full Firefox restart (same profile)', async () 
     assert.equal(await ff.run('return location.protocol'), 'file:');
     await ff.type('#building-name', 'Résidence Redémarrage');
     await ff.type('#meeting-date', '2026-09-08');
-    await ff.click('#add-resolution');
+    await ff.click('.res-insert-end .res-insert-resolution');
     await ff.run('const e = document.querySelector(".res-title"); e.value = "Point persistant"; e.dispatchEvent(new Event("input", {bubbles:true}));');
     await ff.quit();
 
