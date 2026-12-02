@@ -1,0 +1,83 @@
+// DOM for the agenda preview/print. Read-only: never commits or saves anything.
+// Entered content is only put into the page with textContent.
+import { buildAgenda } from './agenda.js';
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function frDate(iso) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return '';
+  const [y, m, d] = iso.split('-');
+  return `${d}/${m}/${y}`;
+}
+
+function renderBlocks(target, blocks) {
+  for (const block of blocks) {
+    if (block.type === 'paragraph') {
+      const p = el('p');
+      block.lines.forEach((line, i) => {
+        if (i) p.append(document.createElement('br'));
+        p.append(document.createTextNode(line));
+      });
+      target.append(p);
+    } else {
+      const table = el('table', 'agenda-table');
+      const head = el('tr');
+      for (const c of block.header) head.append(el('th', '', c));
+      table.append(el('thead', '', ''), el('tbody'));
+      table.tHead.append(head);
+      for (const row of block.rows) {
+        const tr = el('tr');
+        for (const c of row) tr.append(el('td', '', c));
+        table.tBodies[0].append(tr);
+      }
+      target.append(table);
+    }
+  }
+}
+
+export function renderAgenda(target, agenda) {
+  const h = agenda.header;
+  target.replaceChildren();
+  target.append(el('h1', 'agenda-title', 'Ordre du jour'));
+  target.append(el('p', 'agenda-building', [h.buildingName, h.buildingAddress].filter(Boolean).join(' — ')));
+  const details = el('ul', 'agenda-details');
+  const rows = [
+    ['Date', frDate(h.date)],
+    ['Heure', h.openingTime],
+    ['Lieu', h.place],
+    ['Hôte', h.host],
+    ['Exercice comptable', h.accountingYear === null ? '' : String(h.accountingYear)],
+    ['Budget', h.budgetYear === null ? '' : String(h.budgetYear)],
+  ];
+  for (const [k, v] of rows) if (v) details.append(el('li', '', `${k} : ${v}`));
+  target.append(details);
+  const list = el('ol', 'agenda-items');
+  for (const item of agenda.items) {
+    const li = el('li', 'agenda-item');
+    li.append(el('h2', '', `${item.label}. ${item.title}`));
+    renderBlocks(li, item.blocks);
+    li.append(el('p', 'agenda-procedure', item.procedure));
+    list.append(li);
+  }
+  target.append(list);
+}
+
+// Toggling the preview only shows or hides the page; the dossier is never touched.
+export function mountAgendaPreview({ container, openButton, closeButton, printButton, getDossier }) {
+  const page = container.querySelector('.agenda-page');
+  const setOpen = (open) => {
+    container.hidden = !open;
+    document.body.classList.toggle('agenda-previewing', open);
+  };
+  openButton.addEventListener('click', () => {
+    renderAgenda(page, buildAgenda(getDossier()));
+    setOpen(true);
+  });
+  closeButton.addEventListener('click', () => setOpen(false));
+  printButton.addEventListener('click', () => window.print());
+}

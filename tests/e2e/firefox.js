@@ -139,6 +139,14 @@ export class Firefox {
     return this.run('const e=document.querySelector(arguments[0]); return !!e && !e.hidden', [selector]);
   }
 
+  // Prints the current page to A4 and returns the PDF bytes.
+  async printPdf() {
+    const r = await this.send('WebDriver:Print', {
+      orientation: 'portrait', page: { width: 21, height: 29.7 }, background: false, shrinkToFit: false,
+    });
+    return Buffer.from(r.value ?? r, 'base64');
+  }
+
   async quit() {
     try { await this.send('Marionette:Quit'); } catch (e) { /* connection closes on quit */ }
     await new Promise((resolve) => {

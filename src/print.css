@@ -1,0 +1,20 @@
+/* Agenda print layout. While the preview is open, only it is printed. */
+.agenda-page { background: #fff; }
+.agenda-items { list-style: none; padding: 0; }
+.agenda-item { margin-bottom: 1.2em; break-inside: auto; }
+.agenda-item h2 { font-size: 1.1em; margin: 0 0 .3em; break-after: avoid; }
+.agenda-item p { overflow-wrap: anywhere; }
+.agenda-procedure { font-style: italic; }
+.agenda-table { border-collapse: collapse; width: 100%; }
+.agenda-table th, .agenda-table td { border: 1px solid #000; padding: .2em .4em; text-align: left; overflow-wrap: anywhere; }
+.agenda-table tr { break-inside: avoid; }
+.agenda-table thead { display: table-header-group; }
+.agenda-details { list-style: none; padding: 0; }
+.agenda-actions { margin: .5rem 0; }
+
+@page { size: A4; margin: 18mm; }
+@media print {
+  body.agenda-previewing > *:not(#agenda-preview) { display: none !important; }
+  body.agenda-previewing { max-width: none; margin: 0; padding: 0; font-family: serif; font-size: 11pt; color: #000; }
+  .agenda-actions { display: none; }
+}
