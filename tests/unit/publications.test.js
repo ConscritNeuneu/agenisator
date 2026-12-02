@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  createEmptyPublications, publishAgenda, compareToEdition, diffLines, validatePublications,
+  createEmptyPublications, publishAgenda, compareToEdition, resolutionEditionState, diffLines, validatePublications,
 } from '../../src/publications.js';
 import { agendaFromEdition, buildAgenda } from '../../src/agenda.js';
 import { createEmptyDossier, validateDossier } from '../../src/dossier.js';
@@ -150,4 +150,14 @@ test('an old edition that contains drafts is kept unchanged by validation', () =
   const v = validatePublications({ nextId: 2, editions: [ed] });
   assert.equal(v.ok, true);
   assert.deepEqual(v.publications.editions[0].items, ed.items);
+});
+
+test('resolutionEditionState reports removed for a notified resolution now a draft', () => {
+  const d = dossierWith([{ title: 'A' }, { title: 'B' }]);
+  const ed = publishAgenda(createEmptyPublications(), d, opts()).publications.editions[0];
+  d.resolutions = updateResolution(d.resolutions, 'r1', { completion: 'draft' });
+  assert.equal(resolutionEditionState(d, ed, 'r1').state, 'removed');
+  assert.equal(resolutionEditionState(d, ed, 'r2').state, 'unchanged');
+  d.resolutions = updateResolution(d.resolutions, 'r2', { text: 'autre' });
+  assert.equal(resolutionEditionState(d, ed, 'r2').state, 'modified');
 });

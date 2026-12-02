@@ -66,3 +66,27 @@ test('amended text turns a favourable form into a défaillant named in the PV; t
   await ff.click('#pv-open');
   assert.match(await ff.text('#pv-preview'), /assimilés à défaillants.*Gamma \(300\)/);
 });
+
+test('a notified resolution moved back to draft is shown as removed, not unchanged', async () => {
+  await ff.goto(URL_APP);
+  await ff.run('localStorage.clear()');
+  await ff.goto(URL_APP);
+  const csv = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'agn-')), 'registre.csv');
+  fs.writeFileSync(csv, 'Nom du copropriétaire;Numéro des lots;Tantièmes Généraux\nDupont;1;100\nMartin;2;200\n');
+  await ff.sendKeys('#register-file', csv);
+  await wait();
+  await ff.click('#register-confirm');
+  await setInput('#meeting-date', '2026-09-08');
+  await ff.click('#add-resolution');
+  await setInput('.res-title', 'Budget');
+  await ff.run("const c = document.querySelector('.res-completion'); c.value = 'ready'; c.dispatchEvent(new Event('change', {bubbles: true}));");
+  await setInput('.pub-date', '2026-08-01');
+  await ff.click('.pub-publish');
+  await setInput('.corr-received', '2026-09-01');
+  await ff.click('.corr-add');
+  await wait();
+  assert.equal(await ff.run('return !!document.querySelector(".ct-edition .ct-removed")'), false);
+  await ff.run("const c = document.querySelector('.res-completion'); c.value = 'draft'; c.dispatchEvent(new Event('change', {bubbles: true}));");
+  await wait();
+  assert.equal(await ff.run('return !!document.querySelector(".ct-edition .ct-removed")'), true);
+});
