@@ -1,0 +1,78 @@
+// Pure annual reset: prepares next year's AG from the current dossier. No DOM, no storage.
+import { normalizeGroups } from './resolutions.js';
+import { createEmptyDossier } from './dossier.js';
+import { createEmptyAttendance } from './attendance.js';
+import { createEmptyBallots } from './ballots.js';
+import { createEmptyCorrespondence } from './correspondence.js';
+import { createEmptyPublications } from './publications.js';
+import { createEmptyMinutes } from './minutes.js';
+import { createEmptyCouncil } from './council.js';
+
+export function applyAnnualReset(dossier) {
+  const d = structuredClone(dossier);
+  const kept = { ...d.resolutions, items: d.resolutions.items.filter((r) => r.recurrent).map((r) => ({ ...r, completion: 'draft' })) };
+  return {
+    ...d,
+    meeting: createEmptyDossier().meeting,
+    resolutions: normalizeGroups(kept),
+    attendance: createEmptyAttendance(),
+    publications: createEmptyPublications(),
+    ballots: createEmptyBallots(),
+    correspondence: createEmptyCorrespondence(),
+    council: createEmptyCouncil(),
+    minutes: createEmptyMinutes(),
+    registerReviewPending: true,
+  };
+}
+
+const HONORIFIC = /\b(?:M\.|Mme|Mlle|Monsieur|Madame|Mademoiselle)\s+\p{Lu}[\p{L}'-]+/u;
+const YEAR = /\b(?:19|20)\d{2}\b/;
+const AMOUNT = /\d[\d\s.,  ]*\s*(?:€|euros?\b|EUR\b)/i;
+
+// Literal values worth a manual look before reuse. Placeholders such as [ANNÉE] are not flagged.
+export function findLiteralValues(text, holderNames = []) {
+  const found = [];
+  const add = (kind, re) => { const m = re.exec(text); if (m) found.push({ kind, excerpt: m[0].trim() }); };
+  add('year', YEAR);
+  add('amount', AMOUNT);
+  const lower = text.toLowerCase();
+  const holder = holderNames.find((n) => n.trim().length >= 3 && lower.includes(n.trim().toLowerCase()));
+  if (holder) found.push({ kind: 'name', excerpt: holder.trim() });
+  else add('name', HONORIFIC);
+  return found;
+}
+
+const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
+
+// What survives and what is cleared, for the confirmation preview.
+export function previewAnnualReset(dossier) {
+  const items = dossier.resolutions.items;
+  const next = applyAnnualReset(dossier);
+  const removed = items.filter((r) => !r.recurrent);
+  const holders = dossier.register.holders;
+  const count = (v) => (v ? v.length : 0);
+  const ballots = dossier.ballots.items.length;
+  const cleared = [
+    'Date, lieu, hôte, heures, exercice comptable et année du budget de l\'assemblée.',
+    `${plural(count(dossier.publications.editions), 'édition publiée', 'éditions publiées')} de l'ordre du jour.`,
+    `${plural(ballots, 'scrutin ou enregistrement de vote', 'scrutins ou enregistrements de vote')} (résultats, corrections, ajustements manuels, décisions sans vote).`,
+    `${plural(count(dossier.correspondence.forms), 'formulaire de correspondance', 'formulaires de correspondance')} et leurs traitements.`,
+    `Présences, mandats et ${plural(count(dossier.attendance.events), 'événement de présence', 'événements de présence')}.`,
+    `${plural(count(dossier.council.candidates), 'candidat au conseil syndical', 'candidats au conseil syndical')}.`,
+    'Rôles du bureau, réserves, incidents et notes du procès-verbal.',
+    `${plural(removed.length, 'résolution non récurrente retirée', 'résolutions non récurrentes retirées')}.`,
+  ];
+  const retained = [
+    'Immeuble : nom et adresse.',
+    `Registre de vote : ${plural(holders.length, 'copropriétaire', 'copropriétaires')} (à relire avant usage).`,
+    `${plural(next.resolutions.items.length, 'résolution récurrente conservée', 'résolutions récurrentes conservées')}, avec leur ordre, leurs groupes, leur règle et leur clé ; toutes repassent en brouillon.`,
+  ];
+  const names = holders.map((h) => h.name);
+  const flags = [];
+  for (const r of next.resolutions.items) {
+    for (const [field, value] of [['title', r.title], ['text', r.text]]) {
+      for (const f of findLiteralValues(value, names)) flags.push({ resolutionId: r.id, title: r.title, field, kind: f.kind, excerpt: f.excerpt });
+    }
+  }
+  return { retained, cleared, removedResolutions: removed.map((r) => r.title), flags, registerReview: true };
+}

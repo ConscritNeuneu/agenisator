@@ -18,6 +18,8 @@ export function createEmptyDossier() {
     building: { name: '', address: '' },
     // Voting register (holders and tantièmes keys). Reviewed each year.
     register: createEmptyRegister(),
+    // Set by the annual reset: the retained register must be reviewed before use (ticket 20).
+    registerReviewPending: false,
     // Meeting details: cleared by the annual reset.
     meeting: {
       date: '',
@@ -152,6 +154,9 @@ export function validateDossier(input) {
     const mv = validateMinutes(input.minutes);
     if (!mv.ok) errors.push(...mv.errors); else minutes = mv.minutes;
   }
+  if (input.registerReviewPending !== undefined && typeof input.registerReviewPending !== 'boolean') {
+    errors.push('L\'indicateur de relecture du registre est invalide.');
+  }
   if (errors.length) return { ok: false, errors };
 
   return {
@@ -162,6 +167,7 @@ export function validateDossier(input) {
       revision: input.revision,
       building: { name: building.name, address: building.address },
       register: reg.register,
+      registerReviewPending: input.registerReviewPending === true,
       meeting: {
         date: meeting.date,
         place: meeting.place,
