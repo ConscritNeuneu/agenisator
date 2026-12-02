@@ -5,4 +5,7 @@ fieldset { margin-bottom: 1rem; }
 #notice { padding: .5rem; margin: .5rem 0; border: 2px solid #b00; background: #fee; }
 #notice.info { border-color: #070; background: #efe; }
 #import-preview { border: 2px solid #555; padding: .5rem 1rem; margin-top: 1rem; }
+#register-preview { border: 2px solid #555; padding: .5rem 1rem; margin: 1rem 0; }
+#register-table { border-collapse: collapse; margin-top: 1rem; }
+#register-table th, #register-table td { border: 1px solid #888; padding: .2rem .5rem; text-align: left; white-space: pre-wrap; }
 #save-problem { border: 2px solid #b00; background: #fee; padding: .5rem 1rem; margin: .5rem 0; }

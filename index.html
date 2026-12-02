@@ -36,6 +36,23 @@
     </fieldset>
   </form>
 
+  <section id="register-section">
+    <h2>Registre de vote</h2>
+    <label>Importer un registre (CSV, séparateur « ; ») <input id="register-file" type="file" accept=".csv,text/csv"></label>
+    <section id="register-preview" hidden aria-live="polite">
+      <h3>Aperçu de l'import</h3>
+      <p id="register-summary"></p>
+      <div id="register-errors" hidden><strong>Erreurs</strong><ul id="register-error-list"></ul></div>
+      <ul id="register-warning-list"></ul>
+      <ul id="register-effects"></ul>
+      <button id="register-confirm" type="button">Remplacer le registre</button>
+      <button id="register-cancel" type="button">Annuler</button>
+    </section>
+    <button id="register-export" type="button">Exporter le registre (CSV)</button>
+    <p id="register-empty">Aucun registre importé.</p>
+    <table id="register-table" hidden></table>
+  </section>
+
   <section>
     <h2>Sauvegarde</h2>
     <button id="export-button" type="button">Exporter le dossier (JSON)</button>

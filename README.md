@@ -43,6 +43,7 @@ headless Firefox through a small Marionette client in `tests/e2e/firefox.js`
 - Firefox workflow tests: `npm run test:e2e` (headless, throwaway profile).
 - Everything: `npm run test:all`.
 
+Voting register: import a semicolon CSV from the "Registre de vote" section (preview, then confirm); `src/csv.js` and `src/register.js` hold the pure logic, `src/register-ui.js` the UI.
 Save failures and stale-tab conflicts are covered by `tests/unit/save.test.js` and `tests/e2e/save-failures.test.js`.
 
 Local-filesystem check (Firefox 153 ESR, headless): loading `index.html` from

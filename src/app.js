@@ -1,6 +1,7 @@
 // Browser UI. Voting and validation logic live in other modules.
 import { createEmptyDossier, validateDossier } from './dossier.js';
 import { loadDossier } from './storage.js';
+import { initRegisterUi } from './register-ui.js';
 import { exportDossier, parseBackup } from './backup.js';
 import { commitDossier } from './save.js';
 import { showSaveProblem, hideSaveProblem, wireSaveProblem } from './save-ui.js';
@@ -10,6 +11,7 @@ const storage = window.localStorage;
 
 let dossier;
 let pendingImport = null;
+let registerUi;
 let unsaved = null; // edits that could not be saved; still shown in the form
 
 const FIELDS = [
@@ -123,6 +125,7 @@ function confirmImport() {
   dossier = replacement;
   closePreview();
   render();
+  registerUi.refresh();
   notify('Dossier restauré.', 'info');
 }
 
@@ -160,6 +163,7 @@ function init() {
     }
   }
   render();
+  registerUi = initRegisterUi({ getDossier: () => dossier, commit: persist, notify });
   $('dossier-form').addEventListener('input', onEdit);
   wireSaveProblem({ onRetry: retrySave, onExport: exportUnsaved, onReload: reloadStored });
   $('export-button').addEventListener('click', exportCurrent);
