@@ -1,7 +1,8 @@
 // DOM for generating the standard resolution models. Logic is in resolution-models.js.
 import {
-  FONDS_CHOICES, FONDS_NUDGE, FONDS_TEMPLATE_ID, generateMissingModels, isUntouchedFondsText, setFondsChoice,
+  FONDS_CHOICES, FONDS_NUDGE, generateMissingModels, isUntouchedFondsText, setFondsChoice,
 } from './resolution-models.js';
+import { FONDS_KIND } from './resolutions.js';
 
 // getList(), commit(list) -> bool, getKeys(), onChange(): called after a successful commit.
 export function mountResolutionModels({ container, getList, commit, getKeys = () => [], onChange = () => {} }) {
@@ -29,7 +30,7 @@ export function mountResolutionModels({ container, getList, commit, getKeys = ()
 // Selector for the « Cotisation au fonds de travaux » card; returns [] for other resolutions.
 // getList(), change(list): commits and re-renders the card list.
 export function fondsChoiceControls(r, { getList, change }) {
-  if (r.templateId !== FONDS_TEMPLATE_ID) return [];
+  if (r.kind !== FONDS_KIND) return [];
   const current = r.fondsChoice ?? null;
   const select = document.createElement('select');
   select.className = 'res-fonds-choice';

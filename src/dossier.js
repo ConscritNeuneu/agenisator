@@ -1,5 +1,5 @@
 // Pure dossier model: shape, defaults and validation. No DOM, no storage.
-import { emptyResolutionList, validateResolutionList } from './resolutions.js';
+import { emptyResolutionList, validateResolutionList, FONDS_KIND } from './resolutions.js';
 import { createEmptyAttendance, validateAttendance, migrateEventAnchors } from './attendance.js';
 import { createEmptyPublications, validatePublications } from './publications.js';
 import { createEmptyBallots, validateBallots, validateBallotDraft } from './ballots.js';
@@ -110,6 +110,17 @@ export function markBureauResolutions(resolutions) {
   return changed ? { ...resolutions, items } : resolutions;
 }
 
+// Older dossiers: the fonds model has no kind. Give it kind 'fonds-travaux'.
+export function markFondsResolutions(resolutions) {
+  let changed = false;
+  const items = resolutions.items.map((r) => {
+    if (r.kind || r.templateId !== FONDS_KIND) return r;
+    changed = true;
+    return { ...r, kind: FONDS_KIND };
+  });
+  return changed ? { ...resolutions, items } : resolutions;
+}
+
 export function validateDossier(input) {
   const errors = [];
   if (!isPlainObject(input)) {
@@ -196,7 +207,7 @@ export function validateDossier(input) {
     const cv = validateCouncil(input.council, reg.register);
     if (!cv.ok) errors.push(...cv.errors); else council = cv.council;
   }
-  if (reg.ok) resolutions = markBureauResolutions(markCouncilResolutions(resolutions, ballots, council));
+  if (reg.ok) resolutions = markFondsResolutions(markBureauResolutions(markCouncilResolutions(resolutions, ballots, council)));
   let minutes = createEmptyMinutes();
   if (input.minutes !== undefined) {
     const mv = validateMinutes(input.minutes);

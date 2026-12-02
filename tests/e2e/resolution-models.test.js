@@ -95,3 +95,22 @@ test('regeneration restores only a deleted model', async () => {
   assert.equal(t[0], 'Modifié');
   assert.equal(t[2], 'Élection du deuxième scrutateur');
 });
+
+test('the fonds type can be chosen on a blank resolution; ordinary hides the menu without editing it', async () => {
+  await ff.click('.res-insert-end .res-insert-resolution');
+  const card = '.resolution[data-id="r1"]';
+  assert.equal(await ff.run('return !!document.querySelector(arguments[0] + " .res-fonds-choice")', [card]), false);
+  await choose(`${card} .res-kind`, 'fonds-travaux');
+  assert.equal(await ff.run('return document.querySelector(arguments[0] + " .res-settings").children[1].querySelector(".res-fonds-choice") !== null', [card]), true);
+  assert.equal(await ff.run('return !!document.querySelector(arguments[0] + " .res-fonds-nudge")', [card]), true);
+  await choose(`${card} .res-fonds-choice`, 'increase');
+  await ff.run('document.querySelector(arguments[0] + " .res-fonds-keep").click()', [card]);
+  const before = (await stored()).resolutions.items[0];
+  assert.equal(before.fondsChoice, 'increase');
+  await choose(`${card} .res-kind`, '');
+  assert.equal(await ff.run('return !!document.querySelector(arguments[0] + " .res-fonds-choice")', [card]), false);
+  const after = (await stored()).resolutions.items[0];
+  assert.equal(after.text, before.text);
+  assert.equal(after.rule, before.rule);
+  assert.equal(after.fondsChoice, 'increase');
+});
