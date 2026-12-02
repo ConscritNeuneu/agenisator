@@ -43,7 +43,7 @@ headless Firefox through a small Marionette client in `tests/e2e/firefox.js`
 - Firefox workflow tests: `npm run test:e2e` (headless, throwaway profile).
 - Everything: `npm run test:all`.
 
-Standard resolution models: the "Générer les résolutions types manquantes" button (`src/resolution-models.js`, tested in `tests/unit/resolution-models.test.js` and `tests/e2e/resolution-models.test.js`).
+Standard resolution models: the "Générer les résolutions types manquantes" button (no fonds choice needed; the « Cotisation au fonds de travaux » card has its own selector `.res-fonds-choice`, stored as `fondsChoice`) (`src/resolution-models.js`, tested in `tests/unit/resolution-models.test.js` and `tests/e2e/resolution-models.test.js`).
 
 Voting register: import a semicolon CSV from the "Registre de vote" section (preview, then confirm); `src/csv.js` and `src/register.js` hold the pure logic, `src/register-ui.js` the UI.
 Agenda publication (frozen notified editions, comparison): `src/publications.js`, `src/publication-ui.js`; tests in `tests/unit/publications.test.js` and `tests/e2e/publication.test.js`.
