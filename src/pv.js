@@ -52,14 +52,17 @@ export function buildMinutes(dossier) {
   const generalKey = register.keys[0];
   const resolutions = dossier.resolutions.items;
   const byId = new Map(resolutions.map((r) => [r.id, r]));
-  const snapshots = [...dossier.ballots.items].sort((a, b) => a.position - b.position);
+  // Not printed: ballots replaced by a linked new ballot, and first rounds shown inside a no-decision entry.
+  const firstRounds = new Set(dossier.ballots.items.filter((s) => s.kind === 'no-decision' && s.firstRoundId).map((s) => s.firstRoundId));
+  const snapshots = [...dossier.ballots.items].filter((s) => s.operative !== false && !firstRounds.has(s.id)).sort((a, b) => a.position - b.position);
+  const byBallotId = new Map(dossier.ballots.items.map((s) => [s.id, s]));
   const recorded = new Set(snapshots.map((s) => s.resolutionId));
   // A recorded item is printed unless the resolution is back to draft.
   const printed = (r) => recorded.has(r.id) && r.completion !== 'draft';
   const labels = new Map(numberResolutions(dossier.resolutions, printed).map((n) => [n.id, n.label]));
 
   const skips = new Map((dossier.ballots.skips ?? []).map((k) => [k.resolutionId, k.reason]));
-  const hasSecond = new Set(snapshots.filter((s) => s.round === 2).map((s) => s.linkedTo));
+  const hasSecond = new Set(snapshots.filter((s) => s.round === 2).map((s) => s.firstRoundId));
   const items = snapshots.filter((s) => labels.has(s.resolutionId)).map((s) => {
     const article = PASSERELLE_ARTICLE[s.rule];
     const second = s.round === 2;
@@ -77,6 +80,9 @@ export function buildMinutes(dossier) {
       passerelleNote: !second && article && skips.has(s.resolutionId) && s.calculation?.passerelle?.eligible
         ? `Second vote (article ${article}) non organisé : ${skips.get(s.resolutionId)}` : null,
       ballot: s.kind === 'ballot' ? summarize(s) : null,
+      noDecision: s.kind === 'no-decision'
+        ? { reason: s.reason, firstRound: s.firstRoundId ? summarize(byBallotId.get(s.firstRoundId)) : null }
+        : null,
     };
   });
 

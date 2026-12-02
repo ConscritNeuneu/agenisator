@@ -99,7 +99,7 @@ test('passerelle: a failed art 25 round stays pending, second round recorded in 
   const b = (await stored()).ballots.items;
   assert.deepEqual(b.map((x) => x.round), [1, 2]);
   assert.equal(b[1].adopted, true);
-  assert.equal(b[1].linkedTo, b[0].id);
+  assert.equal(b[1].firstRoundId, b[0].id);
   await ff.reload();
   assert.match(await ff.text('.ballot-row[data-resolution="r1"] .passerelle-state'), /Second vote enregistré/);
 });

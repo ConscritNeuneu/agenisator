@@ -68,7 +68,7 @@ test('art 25 failing at 150/300 opens a pending passerelle; a 90/80/20 second ro
   const second = vote(d, 'r1', { h1: 'pour', h3: 'contre', h4: 'abstention' }, { round: 2, absent: ['h2', 'h5'] });
   d = second.dossier;
   assert.equal(second.ballot.round, 2);
-  assert.equal(second.ballot.linkedTo, first.ballot.id);
+  assert.equal(second.ballot.firstRoundId, first.ballot.id);
   assert.equal(second.ballot.votingRule, 'art24');
   assert.equal(second.ballot.rule, 'art25');
   assert.equal(second.ballot.adopted, true);
@@ -170,7 +170,7 @@ test('both rounds, skips and selections survive a JSON round trip and are valida
   broken.ballots.skips[0].reason = '';
   assert.equal(validateDossier(broken).ok, false);
   const orphan = JSON.parse(JSON.stringify(d));
-  orphan.ballots.items.find((b) => b.round === 2).linkedTo = 'b99';
+  orphan.ballots.items.find((b) => b.round === 2).firstRoundId = 'b99';
   assert.equal(validateDossier(orphan).ok, false);
   const deep = JSON.parse(JSON.stringify(d));
   deep.ballots.items.find((b) => b.round === 2).round = 3;

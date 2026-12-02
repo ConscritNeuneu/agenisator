@@ -3,7 +3,7 @@
 // State lives in dossier.ballots next to the snapshots:
 //   skips:      [{ resolutionId, reason, recordedAt }]      passerelle not organised, with a reason
 //   selections: [{ resolutionId, reason, recordedAt }]      operator choice among several eligible competitors
-// A round-2 snapshot (ballots.js) has round 2 and linkedTo = the round-1 snapshot id.
+// A round-2 snapshot (ballots.js) has round 2 and firstRoundId = the round-1 snapshot id.
 //
 // A first-round failure that qualifies stays "pending" until a round 2 is recorded or skipped.
 // Competition: resolutions sharing a resolution group (groupId) compete. No passerelle is offered
@@ -25,12 +25,13 @@ export function passerelleAllowedFor(resolution) {
 const reasonOf = (s) => (typeof s === 'string' ? s.trim() : '');
 
 export function firstRoundOf(ballots, resolutionId) {
-  const rounds = ballots.items.filter((b) => b.kind === 'ballot' && b.resolutionId === resolutionId && (b.round ?? 1) === 1);
+  // A ballot replaced by a linked new ballot (operative === false) no longer counts.
+  const rounds = ballots.items.filter((b) => b.kind === 'ballot' && b.operative !== false && b.resolutionId === resolutionId && (b.round ?? 1) === 1);
   return rounds[rounds.length - 1] ?? null;
 }
 
 export function secondRoundOf(ballots, firstId) {
-  return ballots.items.find((b) => b.kind === 'ballot' && b.round === 2 && b.linkedTo === firstId) ?? null;
+  return ballots.items.find((b) => b.kind === 'ballot' && b.operative !== false && b.round === 2 && b.firstRoundId === firstId) ?? null;
 }
 
 function competitors(dossier, resolution) {

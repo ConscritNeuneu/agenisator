@@ -85,7 +85,13 @@ export function renderMinutes(target, pv) {
       if (item.roundLabel) li.append(el('h4', 'pv-round', item.roundLabel));
     }
     if (item.kind === 'information') li.append(el('p', 'pv-outcome', 'Point d\'information, n\'ayant pas fait l\'objet d\'un vote.'));
-    else renderBallot(li, item.ballot);
+    else if (item.kind === 'no-decision') {
+      if (item.noDecision.firstRound) {
+        li.append(el('p', 'pv-count', 'Un premier tour a eu lieu avant que la question ne soit retirée ou reportée :'));
+        renderBallot(li, item.noDecision.firstRound);
+      }
+      li.append(el('p', 'pv-outcome', `Aucune décision n'a été prise sur cette question. Motif : ${item.noDecision.reason}`));
+    } else renderBallot(li, item.ballot);
     if (item.passerelleNote) li.append(el('p', 'pv-passerelle', item.passerelleNote));
     list.append(li);
   }

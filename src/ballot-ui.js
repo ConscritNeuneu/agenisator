@@ -4,6 +4,9 @@ import {
   calculateDraft, recordBallot, markDiscussed, startSecondRound,
 } from './ballots.js';
 import { passerelleStatus, skipPasserelle, selectForPasserelle } from './passerelle.js';
+import {
+  correctBallot, overrideOutcome, clearOverride, recordLinkedBallot, recordNoDecision,
+} from './corrections.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
@@ -38,14 +41,30 @@ function calcLines(c, draft) {
 // ctx: { getDossier(), commit(nextDossier) -> bool, providers? }
 export function initBallotUi(ctx) {
   let draft = null;
+  let linking = null; // { ballotId } while the dialog records a ballot linked to an earlier one
   const panel = $('ballot-panel');
 
-  function close() { draft = null; panel.hidden = true; $('ballot-error').textContent = ''; }
+  function close() { draft = null; linking = null; panel.hidden = true; $('ballot-error').textContent = ''; }
   function setDraft(next) { draft = next; renderPanel(); }
+
+  function renderLinkBox() {
+    let box = $('ballot-link-box');
+    if (!box) {
+      box = el('div', { id: 'ballot-link-box' },
+        el('p', {}, el('label', {}, 'Motif du nouveau scrutin : ', el('input', { id: 'ballot-link-reason', type: 'text', size: 40 }))),
+        el('p', {}, 'Résultat retenu : ',
+          el('label', {}, el('input', { type: 'radio', name: 'ballot-operative', value: 'new' }), ' le nouveau scrutin '),
+          el('label', {}, el('input', { type: 'radio', name: 'ballot-operative', value: 'earlier' }), ' le scrutin précédent')));
+      $('ballot-record').before(box);
+    }
+    box.hidden = !linking;
+    if (linking && linking.reason !== undefined) { $('ballot-link-reason').value = linking.reason; linking.reason = undefined; }
+  }
 
   function renderPanel() {
     panel.hidden = !draft;
     if (!draft) return;
+    renderLinkBox();
     const res = ctx.getDossier().resolutions.items.find((r) => r.id === draft.resolutionId);
     $('ballot-title').textContent = (res ? res.title : draft.resolutionId) + (draft.round === 2 ? ` — second vote (article ${draft.rule === 'art26-1' ? '26-1' : '25-1'})` : '');
     $('ballot-text').textContent = res ? res.text : '';
@@ -75,6 +94,81 @@ export function initBallotUi(ctx) {
         el('td', { textContent: e.reason + (e.overridden ? ' (modifié)' : '') }), el('td', {}, sel),
       );
     }
+  }
+
+  // ---- Corrections, override, linked ballot and no-decision tools (logic in corrections.js)
+  function run(result, errorBox) {
+    if (!result.ok) { errorBox.textContent = result.error; return false; }
+    errorBox.textContent = '';
+    if (ctx.commit(result.dossier)) { renderList(); return true; }
+    return false;
+  }
+
+  function ballotTools(b) {
+    const box = el('details', { className: 'ballot-tools' });
+    box.dataset.ballot = b.id;
+    box.append(el('summary', { textContent: 'Corriger, forcer ou revoter' }));
+    const error = el('p', { className: 'tool-error', role: 'alert' });
+    const reason = el('input', { type: 'text', className: 'tool-reason', placeholder: 'Motif (obligatoire)', size: 40 });
+    // Correction of choices
+    const selects = new Map();
+    const corr = el('div', { className: 'tool-correct' }, el('strong', { textContent: 'Correction de saisie ' }));
+    for (const e of b.entries.filter((x) => x.participating)) {
+      const sel = el('select', { className: 'tool-choice' });
+      sel.dataset.holder = e.holderId;
+      for (const [v, label] of Object.entries(CHOICE_LABELS)) sel.append(el('option', { value: v, textContent: label }));
+      sel.value = e.choice;
+      selects.set(e.holderId, sel);
+      corr.append(el('label', {}, `${e.name} `, sel), ' ');
+    }
+    const correct = el('button', { type: 'button', className: 'tool-correct-go', textContent: 'Enregistrer la correction' });
+    correct.addEventListener('click', () => {
+      const choices = {};
+      for (const [id, sel] of selects) choices[id] = sel.value;
+      run(correctBallot(ctx.getDossier(), b.id, { choices, reason: reason.value }), error);
+    });
+    corr.append(correct);
+    // Override
+    const forced = el('button', { type: 'button', className: 'tool-override-go', textContent: b.adopted ? 'Forcer le rejet' : 'Forcer l\'adoption' });
+    forced.addEventListener('click', () => run(overrideOutcome(ctx.getDossier(), b.id, { adopted: !b.adopted, reason: reason.value }), error));
+    box.append(error, el('label', {}, 'Motif : ', reason), corr, forced);
+    if (b.override) {
+      const undo = el('button', { type: 'button', className: 'tool-override-clear', textContent: 'Annuler le résultat forcé' });
+      undo.addEventListener('click', () => run(clearOverride(ctx.getDossier(), b.id), error));
+      box.append(undo, el('p', { className: 'override-reason', textContent: `Résultat forcé (calcul : ${b.override.calculatedAdopted ? 'adoptée' : 'rejetée'}) : ${b.override.reason}` }));
+    }
+    // Linked new ballot
+    const relink = el('button', { type: 'button', className: 'tool-relink', textContent: 'Nouveau scrutin lié' });
+    relink.addEventListener('click', () => {
+      const s = startDraft(ctx.getDossier(), b.resolutionId, ctx.providers ? { providers: ctx.providers } : undefined);
+      if (!s.ok) { error.textContent = s.error; return; }
+      linking = { ballotId: b.id, reason: reason.value };
+      setDraft(s.draft);
+    });
+    box.append(relink);
+    if (b.linkedTo) box.append(el('p', { textContent: `Scrutin lié au ${b.linkedTo} : ${b.linkReason}` }));
+    if (b.revisions?.length) {
+      const hist = el('ol', { className: 'ballot-history' });
+      for (const r of b.revisions) hist.append(el('li', { textContent: `Version précédente (corrigée le ${r.correctedAt.slice(0, 16).replace('T', ' ')}, motif : ${r.reason}) : P = ${r.calculation.P}, C = ${r.calculation.C}, ${r.adopted ? 'adoptée' : 'rejetée'}` }));
+      box.append(el('p', { textContent: 'Historique des corrections' }), hist);
+    }
+    return box;
+  }
+
+  function noDecisionTool(r, recorded) {
+    const box = el('details', { className: 'nodecision-tools' });
+    box.dataset.resolution = r.id;
+    box.append(el('summary', { textContent: 'Sans décision (retirée, reportée)' }));
+    const error = el('p', { className: 'tool-error', role: 'alert' });
+    const reason = el('input', { type: 'text', className: 'nodecision-reason', placeholder: 'Motif (obligatoire)', size: 40 });
+    const ballots = recorded.filter((b) => b.kind === 'ballot');
+    const first = el('select', { className: 'nodecision-first' });
+    first.append(el('option', { value: '', textContent: 'Aucun tour n\'a eu lieu' }));
+    for (const b of ballots) first.append(el('option', { value: b.id, textContent: `Tour de ${b.time} (${b.id})` }));
+    const go = el('button', { type: 'button', className: 'nodecision-go', textContent: 'Enregistrer « sans décision »' });
+    go.addEventListener('click', () => run(recordNoDecision(ctx.getDossier(), r.id, { reason: reason.value, firstRoundId: first.value || null }), error));
+    box.append(error, el('label', {}, 'Motif : ', reason), el('label', {}, ' Tour tenu : ', first), go);
+    return box;
   }
 
   function renderList() {
@@ -109,9 +203,17 @@ export function initBallotUi(ctx) {
         li.append(btn);
       }
       for (const b of recorded) {
-        if (b.kind === 'ballot') li.append(el('span', { className: 'ballot-recorded', textContent: ` ${b.time}${b.round === 2 ? ' (second vote)' : ''} — ${OUTCOME_LABELS[b.outcome] ?? b.outcome} (P = ${b.calculation.P}, C = ${b.calculation.C}, T = ${b.calculation.T})` }));
-        else li.append(el('span', { className: 'ballot-recorded', textContent: ` ${b.time} — discuté` }));
+        if (b.kind === 'ballot') {
+          const outcome = b.adopted ? 'Adoptée' : (OUTCOME_LABELS[b.outcome] === 'Adoptée' ? 'Rejetée' : OUTCOME_LABELS[b.outcome] ?? b.outcome);
+          li.append(el('span', { className: 'ballot-recorded', textContent: ` ${b.time}${b.round === 2 ? ' (second vote)' : ''} — ${outcome} (P = ${b.calculation.P}, C = ${b.calculation.C}, T = ${b.calculation.T})` }));
+          if (b.override) li.append(el('span', { className: 'override-flag', textContent: ' [Résultat forcé]' }));
+          if (b.operative === false) li.append(el('span', { className: 'not-operative', textContent: ' [non retenu]' }));
+          li.append(ballotTools(b));
+        } else if (b.kind === 'no-decision') {
+          li.append(el('span', { className: 'ballot-recorded no-decision', textContent: ` ${b.time} — sans décision : ${b.reason}` }));
+        } else li.append(el('span', { className: 'ballot-recorded', textContent: ` ${b.time} — discuté` }));
       }
+      if (r.rule !== 'information' && !recorded.some((b) => b.kind === 'no-decision')) li.append(noDecisionTool(r, recorded));
       const entry = status.find((e) => e.resolutionId === r.id);
       if (entry) li.append(passerelleControls(r, entry));
       if (status.newAssemblyFlags.some((f) => f.resolutionId === r.id)) {
@@ -166,6 +268,13 @@ export function initBallotUi(ctx) {
   $('ballot-cancel').addEventListener('click', close);
   $('ballot-record').addEventListener('click', () => {
     if (!draft) return;
+    if (linking) {
+      const operative = (document.querySelector('input[name="ballot-operative"]:checked') || {}).value;
+      const res = recordLinkedBallot(ctx.getDossier(), draft, { linkedTo: linking.ballotId, operative, reason: $('ballot-link-reason').value });
+      if (!res.ok) { $('ballot-error').textContent = res.error; return; }
+      if (ctx.commit(res.dossier)) { close(); renderList(); }
+      return;
+    }
     const res = recordBallot(ctx.getDossier(), draft);
     if (!res.ok) { $('ballot-error').textContent = res.error; return; }
     if (ctx.commit(res.dossier)) { close(); renderList(); }
