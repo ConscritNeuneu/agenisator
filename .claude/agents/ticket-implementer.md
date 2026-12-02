@@ -15,7 +15,9 @@ You implement exactly one GitHub ticket in `ConscritNeuneu/agenisator`, given by
    Use synthetic data only; never copy anything from `samples/`.
 4. Run the full test suite using the commands documented in `README.md`, and
    update those commands if you change the tooling.
-5. Do not commit, push, or close issues unless the orchestrator says to.
+5. Work on the `ticket/<issue number>-<short-slug>` branch the orchestrator
+   names (see "Branches" in `AGENTS.md`); stop and report if you are on `dev`
+   or `main`. You may commit there; do not merge, push, or close issues.
 
 Report: what changed, which acceptance criteria are met (with the test that
 shows each), any criteria not met and why, and open questions.

@@ -70,6 +70,21 @@
   picks the next unblocked ticket, reviews the result against its acceptance
   criteria, and handles commits and issue updates.
 
+## Branches
+
+- `dev` is the integration branch. `main` receives `dev` only when the user
+  decides; never commit directly to `main`.
+- Implement each ticket on its own feature branch created from an up-to-date
+  `dev`, named `ticket/<issue number>-<short-slug>` (e.g.
+  `ticket/4-voting-register`).
+- When unblocked tickets run in parallel, give each implementer its own git
+  worktree on its own ticket branch.
+- Once the ticket's acceptance criteria are met and the full test suite passes,
+  merge the branch into `dev` with `git merge --no-ff`, delete the
+  feature branch, then comment on and close the issue. No pull requests: the
+  user is the sole contributor.
+- Push only when the user asks.
+
 ## Project references
 
 ### Issue tracker
