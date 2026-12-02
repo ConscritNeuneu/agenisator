@@ -1,0 +1,65 @@
+import { test, before, after, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { Firefox } from './firefox.js';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const URL_APP = pathToFileURL(path.join(root, 'index.html')).href;
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'agenisator-e2e-att-'));
+let ff;
+
+before(async () => { ff = await Firefox.launch(); });
+after(async () => { await ff.quit(); fs.rmSync(tmp, { recursive: true, force: true }); });
+beforeEach(async () => {
+  await ff.goto(URL_APP);
+  await ff.run('localStorage.clear()');
+  await ff.goto(URL_APP);
+});
+
+const wait = () => ff.run('return new Promise(r => setTimeout(r, 300))');
+const stored = async () => JSON.parse(await ff.run('return localStorage.getItem("agenisator.dossier")'));
+const CSV = 'Nom du copropriétaire;Numéro des lots;Tantièmes Généraux\nAlpha;1;100\nBeta;2;200\nGamma;3;300\n';
+async function importRegister() {
+  const p = path.join(tmp, 'r.csv'); fs.writeFileSync(p, CSV);
+  await ff.sendKeys('#register-file', p);
+  await wait();
+  await ff.click('#register-confirm');
+}
+// Set a native select by value and fire change.
+const choose = (sel, value) => ff.run(
+  'const s = document.querySelector(arguments[0]); s.value = arguments[1]; s.dispatchEvent(new Event("change", {bubbles:true}));', [sel, value]);
+
+test('record attendance, proxy and totals; survives reload; register replacement clears it', async () => {
+  await importRegister();
+  await choose('tr[data-holder="h1"] .att-status', 'present');
+  await choose('tr[data-holder="h2"] .att-status', 'represented');
+  await choose('tr[data-holder="h2"] .att-proxy', 'h1');
+  const d = await stored();
+  assert.equal(d.attendance.entries.h2.proxy.holderId, 'h1');
+  assert.match(await ff.text('#attendance-totals'), /Participants à l'ouverture : 2 copropriétaire\(s\) ; Tantièmes Généraux 300/);
+  await ff.reload();
+  assert.match(await ff.text('#attendance-totals'), /Représentés : 1/);
+  // replacing the register clears attendance
+  const p = path.join(tmp, 'r2.csv'); fs.writeFileSync(p, CSV);
+  await ff.sendKeys('#register-file', p);
+  await wait();
+  await ff.click('#register-confirm');
+  assert.deepEqual((await stored()).attendance.entries, {});
+});
+
+test('unusual mandate prompts and is acknowledged with an explanation', async () => {
+  await importRegister();
+  await choose('tr[data-holder="h2"] .att-status', 'represented');
+  await choose('tr[data-holder="h2"] .att-proxy', 'external');
+  await ff.type(".att-external", "Tiers");
+  await ff.click("#attendance-allocator");
+  await ff.run('const c = document.querySelector("tr[data-holder=h2] .att-flag-unusual"); c.checked = true; c.dispatchEvent(new Event("change", {bubbles:true}));');
+  assert.match(await ff.text('#attendance-warnings'), /mandat inhabituel/);
+  await ff.type('.att-explanation', 'Mandat manuscrit vérifié');
+  await ff.click('.att-ack');
+  const d = await stored();
+  assert.equal(d.attendance.acknowledgments['unusual-mandate:h2'].explanation, 'Mandat manuscrit vérifié');
+});
