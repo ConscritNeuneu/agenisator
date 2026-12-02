@@ -4,7 +4,7 @@ A small browser tool for preparing and recording French copropriété general
 meetings: resolutions, attendance, weighted votes, agendas and printable minutes.
 It is intended for self-managed buildings of roughly 20–40 apartments.
 
-The implementation specification is ready. The application is being built ticket by ticket; the walking skeleton (persisted dossier, meeting details, JSON backup/restore) exists.
+The application is complete as specified in issue #1 (all feature tickets and the final verification ticket are implemented).
 
 ## Start here
 
@@ -56,10 +56,11 @@ Opening attendance and mandates: `src/attendance.js` (logic) and `src/attendance
 Correspondence forms (recording, lateness in jours francs): `src/correspondence.js` and `src/correspondence-ui.js`; tests in `tests/unit/correspondence.test.js` and `tests/e2e/correspondence.test.js`.
 Save failures and stale-tab conflicts are covered by `tests/unit/save.test.js` and `tests/e2e/save-failures.test.js`.
 
-Local-filesystem check (Firefox 153 ESR, headless): loading `index.html` from
-`file://` works, including the ES module scripts; the dossier is written to
-localStorage and survives a reload, and JSON import via the file input works.
-Not verified: persistence across a full Firefox restart for `file://` pages.
-localStorage is per origin, so a `file://` copy and the served copy keep
-separate dossiers; use JSON export/import to move between them.
+Final verification (ticket 21): `tests/e2e/dossier.test.js` runs one complete synthetic dossier through the Firefox UI (meeting details, CSV register preview and confirmation, resolution models, drafts and a grouped item, publication of two editions with an amended text, correspondence forms and amendment qualification, attendance, an arrival event, ballots including a correction, a manual override, an information point, a second ballot (passerelle), a council election, a no-decision entry and the minutes roles), then exports the JSON, clears the browser and restores it (the dossier and the minutes preview must be identical), then prints the frozen agenda and the minutes to A4 PDF and checks them with poppler (`pdftotext`, `pdfinfo`): page size, totals, tables spanning pages, numbering after omitting drafts, no vote in the agenda, no override flag in the minutes, nothing outside the printable area, signature space. Set `FINAL_PDF_DIR=some/dir` to keep `final-agenda.pdf` and `final-pv.pdf` for visual review. `tests/e2e/restart.test.js` checks that a dossier opened from `file://` survives a full Firefox restart with the same profile.
+
+Direct file opening (`file://`), tested on Firefox 153 ESR (headless, Linux):
+- Supported. Opening `index.html` directly loads the ES modules, saves to localStorage, imports JSON backups through the file input, prints to PDF, and the dossier is still there after quitting and restarting Firefox with the same profile.
+- Firefox shares one localStorage between all `file://` pages of the profile: a copy of the application in another folder shows the same dossier, and any other local HTML file opened in that profile could read it. It is separate from the dossier of the served copy (`http://127.0.0.1:8000/`), so use JSON export/import to move a dossier between the two. Private browsing, clearing site data or using another Firefox profile loses the dossier: export a JSON backup regularly.
+- Not tested: other browsers, and desktop (non-headless) Firefox sessions; the tests run headless with a throwaway profile.
+- Alternative: `npm run serve` serves the folder at <http://127.0.0.1:8000/> (needs Python 3); same code, origin `http://127.0.0.1:8000`.
 Attendance events (arrivals, departures, proxy changes): `src/attendance.js` (`proposeEventChanges`, `recordAttendanceEvent`, `openingEntries`, `describeEvent`) and `src/attendance-events-ui.js`; tests in `tests/unit/attendance-events.test.js` and `tests/e2e/attendance.test.js`.

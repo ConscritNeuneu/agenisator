@@ -35,9 +35,10 @@ async function connect(port, proc) {
 }
 
 export class Firefox {
-  static async launch() {
+  // Options: { profile } reuses a profile directory (kept after quit) to test a full restart.
+  static async launch({ profile: given } = {}) {
     const port = await freePort();
-    const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'agenisator-ff-'));
+    const profile = given ?? fs.mkdtempSync(path.join(os.tmpdir(), 'agenisator-ff-'));
     fs.writeFileSync(
       path.join(profile, 'user.js'),
       `user_pref("marionette.port", ${port});\nuser_pref("browser.shell.checkDefaultBrowser", false);\nuser_pref("datareporting.policy.dataSubmissionEnabled", false);\n`,
@@ -48,6 +49,7 @@ export class Firefox {
       { stdio: 'ignore' },
     );
     const ff = new Firefox(proc, profile);
+    ff.keepProfile = Boolean(given);
     ff.sock = await connect(port, proc);
     ff.sock.on('data', (d) => ff.onData(d));
     await ff.readHello();
@@ -154,6 +156,6 @@ export class Firefox {
       const t = setTimeout(() => { this.proc.kill('SIGKILL'); }, 5000);
       this.proc.once('exit', () => { clearTimeout(t); resolve(); });
     });
-    fs.rmSync(this.profile, { recursive: true, force: true });
+    if (!this.keepProfile) fs.rmSync(this.profile, { recursive: true, force: true });
   }
 }

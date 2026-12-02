@@ -114,8 +114,13 @@ export function renderMinutes(target, pv) {
     }
     if (item.round === 2) li.append(el('h4', 'pv-round', `Résolution n° ${item.label} — ${item.roundLabel}`));
     else {
-      li.append(el('h3', '', `Résolution n° ${item.label} — ${item.title}`));
-      renderBlocks(li, item.blocks);
+      // Keep the heading with the first paragraph: Firefox ignores break-after on its own.
+      const head = el('div', 'pv-head');
+      head.append(el('h3', '', `Résolution n° ${item.label} — ${item.title}`));
+      const firstIsParagraph = item.blocks[0]?.type === 'paragraph';
+      if (firstIsParagraph) renderBlocks(head, item.blocks.slice(0, 1));
+      li.append(head);
+      renderBlocks(li, firstIsParagraph ? item.blocks.slice(1) : item.blocks);
       if (item.roundLabel) li.append(el('h4', 'pv-round', item.roundLabel));
     }
     if (item.kind === 'information') li.append(el('p', 'pv-outcome', 'Point d\'information, n\'ayant pas fait l\'objet d\'un vote.'));
