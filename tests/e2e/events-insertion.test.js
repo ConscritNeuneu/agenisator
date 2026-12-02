@@ -107,3 +107,22 @@ test('placing an event before an already voted resolution warns and keeps the ba
   assert.equal(JSON.stringify((await stored()).ballots.items[0]), frozen);
   assert.equal((await stored()).attendance.events.length, 1);
 });
+
+test('an event is moved up across a resolution and back down; limits disable the buttons', async () => {
+  await prepare();
+  await ff.run('document.querySelector(\'.res-insert-row[data-before="r2"] .res-insert-event\').click()');
+  await choose('.ev-kind', 'arrival');
+  await choose('.ev-subject', 'holder:h2');
+  await ff.click('.ev-propose');
+  await ff.click('.ev-confirm');
+  const rows = () => ff.run('return [...document.querySelectorAll(".res-list > li")].map((li) => li.className.split(" ")[0])');
+  assert.deepEqual((await rows()).slice(0, 5), ['res-insert-row', 'resolution', 'ev-item', 'res-insert-row', 'resolution']);
+  await ff.click('.ev-item .ev-up');
+  assert.equal((await stored()).attendance.events[0].beforeResolutionId, 'r1');
+  assert.deepEqual((await rows()).slice(0, 5), ['ev-item', 'res-insert-row', 'resolution', 'res-insert-row', 'resolution']);
+  assert.equal(await ff.run('return document.querySelector(".ev-item .ev-up").disabled'), true);
+  await ff.click('.ev-item .ev-down');
+  assert.equal((await stored()).attendance.events[0].beforeResolutionId, 'r2');
+  await ff.reload();
+  assert.deepEqual((await rows()).slice(0, 3), ['res-insert-row', 'resolution', 'ev-item']);
+});
