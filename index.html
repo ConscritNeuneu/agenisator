@@ -65,6 +65,15 @@
     <div id="attendance-body">
       <table id="attendance-table"></table>
       <label>Pouvoirs en blanc attribués par <input id="attendance-allocator" type="text"></label>
+      <p id="attendance-flags-note">Les trois cases du mandataire (inéligible, substitution, mandat inhabituel) ne modifient aucun décompte, vote ni le procès-verbal : elles ne produisent que des rappels « à vérifier ».</p>
+      <details id="attendance-flags-help">
+        <summary>Aide sur les cases du mandataire</summary>
+        <ul>
+          <li data-flag-help="ineligible"><strong>Mandataire inéligible</strong> : l'art. 22 de la loi du 10 juillet 1965 interdit de recevoir un mandat au syndic, à son conjoint, partenaire de PACS ou concubin, à leurs ascendants et descendants, ainsi qu'à ses préposés et à leurs proches de même nature. Coché, le mandat reste compté : modifiez le mandat s'il ne doit pas l'être.</li>
+          <li data-flag-help="subdelegated"><strong>Substitution</strong> : le mandataire a transmis le mandat à une autre personne. Vérifiez que le mandat ne l'interdit pas.</li>
+          <li data-flag-help="unusual"><strong>Mandat inhabituel</strong> : tout autre point à vérifier plus tard (libellé, signature manquante…). Simple rappel.</li>
+        </ul>
+      </details>
       <ul id="attendance-totals"></ul>
       <ul id="attendance-warnings"></ul>
       <div id="attendance-events"></div>
