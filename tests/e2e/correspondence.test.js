@@ -20,12 +20,17 @@ beforeEach(async () => {
 
 const stored = () => ff.run('return JSON.parse(localStorage.getItem("agenisator.dossier"))');
 const setInput = (sel, v) => ff.run(`const e = document.querySelector(${JSON.stringify(sel)}); e.value = ${JSON.stringify(v)}; e.dispatchEvent(new Event('input', {bubbles: true})); e.dispatchEvent(new Event('change', {bubbles: true}));`);
+const waitFor = async (fn, what) => {
+  for (let i = 0; i < 100; i++) { if (await fn()) return; await ff.run('return new Promise(r => setTimeout(r, 50))'); }
+  throw new Error(`Timed out waiting for ${what}`);
+};
 const text = (sel) => ff.run(`return document.querySelector(${JSON.stringify(sel)}).textContent`);
 
 async function seed() {
   const csv = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'agn-')), 'registre.csv');
   fs.writeFileSync(csv, 'Nom du copropriétaire;Numéro des lots;Tantièmes Généraux\nDupont;1;100\nMartin;2;200\n');
   await ff.sendKeys('#register-file', csv);
+  await waitFor(() => ff.isVisible('#register-preview'), 'register preview');
   await ff.click('#register-confirm');
   await setInput('#meeting-date', '2026-09-08');
   await ff.click('#add-resolution');
@@ -59,10 +64,12 @@ test('records forms, flags a late one, keeps them after reload and clears them o
   const csv2 = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'agn-')), 'registre.csv');
   fs.writeFileSync(csv2, 'Nom du copropriétaire;Numéro des lots;Tantièmes Généraux\nDurand;1;50\n');
   await ff.sendKeys('#register-file', csv2);
+  await waitFor(async () => /1 formulaire\(s\) de correspondance/.test(await text('#register-preview')), 'replacement preview');
   assert.match(await text('#register-preview'), /1 formulaire\(s\) de correspondance/);
   await ff.click('#register-cancel');
   assert.equal((await stored()).correspondence.forms.length, 1);
   await ff.sendKeys('#register-file', csv2);
+  await waitFor(() => ff.isVisible('#register-preview'), 'register preview');
   await ff.click('#register-confirm');
   assert.equal((await stored()).correspondence.forms.length, 0);
   assert.equal((await stored()).publications.editions.length, 1);

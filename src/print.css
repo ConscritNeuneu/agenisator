@@ -25,6 +25,7 @@
 .pv-item { margin-bottom: 1.2em; }
 .pv-item p { overflow-wrap: anywhere; }
 .pv-item h3 { font-size: 1.05em; margin: 0 0 .3em; break-after: avoid; }
+.pv-head { break-inside: avoid; }
 .pv-ballot { margin-top: .4em; }
 .pv-candidate { margin: .5em 0 .5em 1em; }
 .pv-candidate h4 { margin: 0 0 .2em; break-after: avoid; }
