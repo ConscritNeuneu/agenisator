@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   createEmptyAttendance, setEntry, proposeEventChanges, recordAttendanceEvent,
-  openingEntries, describeEvent, validateAttendance,
+  openingEntries, describeEvent, eventSubjects, validateAttendance,
 } from '../../src/attendance.js';
 import { createEmptyDossier, validateDossier } from '../../src/dossier.js';
 import { startDraft, startSecondRound, setChoice, recordBallot, toutPour, calculateDraft } from '../../src/ballots.js';
@@ -202,4 +202,29 @@ test('a departure between a first round and its passerelle second round changes 
   assert.equal(d.ballots.items[0].entries.find((e) => e.holderId === 'h1').participating, true);
   const pv = buildMinutes(d);
   assert.deepEqual(pv.items.map((i) => [i.kind, i.time, i.round ?? null]), [['ballot', '09:10', 1], ['event', '09:15', null], ['ballot', '09:20', 2]]);
+});
+
+test('event subjects are filtered by the current attendance', () => {
+  let d = setup(); // h1,h2 represented by external Tiers; h3 present; h4 absent
+  const ids = (kind) => eventSubjects(d.attendance, d.register, kind).map((s) => (s.type === 'holder' ? s.holderId : `ext:${s.name}`));
+  assert.deepEqual(ids('arrival'), ['h1', 'h2', 'h4']);
+  assert.deepEqual(ids('departure'), ['h3', 'ext:Tiers']);
+  assert.deepEqual(ids('proxy-change'), ['h1', 'h2']);
+  d = record(d, { kind: 'arrival', subject: holder('h4'), time: '09:05', changes: [{ holderId: 'h4', after: { status: 'present' } }] });
+  assert.deepEqual(ids('arrival'), ['h1', 'h2']);
+  assert.deepEqual(ids('departure'), ['h3', 'h4', 'ext:Tiers']);
+  d = record(d, { kind: 'arrival', subject: holder('h1'), time: '09:06', changes: [{ holderId: 'h1', after: { status: 'present' } }] });
+  d = record(d, { kind: 'arrival', subject: holder('h2'), time: '09:07', changes: [{ holderId: 'h2', after: { status: 'present' } }] });
+  assert.deepEqual(ids('proxy-change'), []);
+  assert.deepEqual(ids('departure'), ['h1', 'h2', 'h3', 'h4']);
+  assert.deepEqual(ids('nope'), []);
+});
+
+test('an arrival of someone already present is refused', () => {
+  const d = setup();
+  const r = recordAttendanceEvent(d.attendance, d.register, {
+    kind: 'arrival', subject: holder('h3'), time: '09:00', afterBallots: 0,
+    changes: [{ holderId: 'h4', after: { status: 'present' } }],
+  });
+  assert.equal(r.ok, false);
 });
