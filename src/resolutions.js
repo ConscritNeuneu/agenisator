@@ -5,13 +5,10 @@
 // A group is always a run of consecutive items of 2 to 26 members. Grouping affects
 // printed labels only, never votes.
 
-export const RULES = [
-  { id: 'art24', label: 'Article 24 (majorité simple)' },
-  { id: 'art25', label: 'Article 25 (majorité absolue)' },
-  { id: 'art26', label: 'Article 26 (double majorité)' },
-  { id: 'unanimite', label: 'Unanimité' },
-  { id: 'information', label: 'Information (sans vote)' },
-];
+import { RULE_TABLE, RULE_IDS } from './rules.js';
+import { isObj } from './util.js';
+
+export const RULES = RULE_TABLE.map(({ id, label }) => ({ id, label }));
 
 // Completion is the secretary's own progress marker, independent of publication.
 export const COMPLETIONS = [
@@ -20,7 +17,6 @@ export const COMPLETIONS = [
   { id: 'done', label: 'Terminée' },
 ];
 
-const RULE_IDS = RULES.map((r) => r.id);
 const COMPLETION_IDS = COMPLETIONS.map((c) => c.id);
 
 export function emptyResolutionList() {
@@ -210,7 +206,6 @@ export function deleteResolution(list, id) {
   return normalizeGroups({ ...list, items: list.items.filter((r) => r.id !== id) });
 }
 
-const isObj = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 // Returns { ok, errors (French), list } with a clean copy of known fields.
 export function validateResolutionList(input) {

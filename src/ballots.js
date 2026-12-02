@@ -13,23 +13,18 @@
 //     rule is the resolution's rule; votingRule is the rule actually applied (art24 or art26-1 in round 2).
 //   information: { id, kind:'information', resolutionId, title, text, rule, position, time, recordedAt }
 // position is the sequence among recorded items; time is the displayed clock time.
-import { calculateBallot, RULES as VOTING_RULES } from './voting.js';
+import { calculateBallot } from './voting.js';
+import { votingRuleOf, VOTING_RULES } from './rules.js';
 import { passerelleAllowedFor, findPasserelle, firstRoundOf, secondRoundOf } from './passerelle.js';
 import { hasEffectiveProxy } from './attendance.js';
 import { correspondenceProvider, amendmentKey } from './correspondence-treatment.js';
+import { isObj, CHOICES, clock } from './util.js';
 
-const CHOICES = ['pour', 'contre', 'abstention'];
-const RULE_MAP = {
-  art24: VOTING_RULES.ART24, art25: VOTING_RULES.ART25, art26: VOTING_RULES.ART26,
-  unanimite: VOTING_RULES.UNANIMITY, information: VOTING_RULES.INFORMATION,
-  'art26-1': VOTING_RULES.ART26_1,
-};
 
 export function createEmptyBallots() {
   return { nextId: 1, items: [], skips: [], selections: [] };
 }
 
-const isObj = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 // ---- Participation providers: (dossier, resolution) -> [{ holderId, participating, reason }]
 // Providers get (dossier, resolution, { round }) and are listed by precedence: the first proposal with participating = true wins;
@@ -83,7 +78,7 @@ export function startDraft(dossier, resolutionId, { providers = DEFAULT_PROVIDER
   const resolution = dossier.resolutions.items.find((r) => r.id === resolutionId);
   if (!resolution) return { ok: false, error: 'Résolution introuvable.' };
   if (resolution.rule === 'information') return { ok: false, error: 'Un point d\'information ne donne pas lieu à un vote.' };
-  if (!RULE_MAP[resolution.rule]) return { ok: false, error: 'Règle de majorité inconnue.' };
+  if (!votingRuleOf(resolution.rule)) return { ok: false, error: 'Règle de majorité inconnue.' };
   if (dossier.register.holders.length === 0) return { ok: false, error: 'Aucun registre de vote : importez-le d\'abord.' };
   if (round === 2 && first?.candidateId) candidateId = first.candidateId;
   let candidate = null;
@@ -112,7 +107,7 @@ export function startDraft(dossier, resolutionId, { providers = DEFAULT_PROVIDER
   return {
     ok: true,
     draft: {
-      resolutionId, rule: round === 2 ? first.calculation.passerelle.nextRule : resolution.rule, key, entries,
+      resolutionId, rule: round === 2 ? first.calculation.passerelle.nextRule : votingRuleOf(resolution.rule), key, entries,
       round, firstRoundId: first ? first.id : null, passerelleAllowed: passerelleAllowedFor(resolution),
       ...(candidate ? { candidateId: candidate.id, candidateName: candidate.name } : {}),
       // Art. 26 weighs a double majority, so the college is worth a second look even on the general key.
@@ -203,21 +198,22 @@ export function toutPour(draft) {
   return next;
 }
 
+// Input of voting.js for a draft or a recorded ballot: both carry rule, key, entries and passerelleAllowed.
+export function calculationInput({ rule, key, entries, passerelleAllowed }) {
+  return {
+    rule, key,
+    entries: entries.map((e) => ({ holderId: e.holderId, weight: e.weight, inCollege: e.inCollege, participating: e.participating, choice: e.choice })),
+    passerelleAllowed: passerelleAllowed !== false,
+  };
+}
+const draftCalculationInput = (draft) => calculationInput(draft);
+
 export function calculateDraft(draft) {
-  return calculateBallot({
-    rule: RULE_MAP[draft.rule], key: draft.key,
-    entries: draft.entries.map((e) => ({
-      holderId: e.holderId, weight: e.weight, inCollege: e.inCollege,
-      participating: e.participating, choice: e.choice,
-    })),
-    passerelleAllowed: draft.passerelleAllowed !== false,
-  });
+  return calculateBallot(draftCalculationInput(draft));
 }
 
 // ---- Recording
 
-const pad = (n) => String(n).padStart(2, '0');
-const clock = (now) => `${pad(now.getHours())}:${pad(now.getMinutes())}`;
 
 export function appendItem(dossier, build) {
   const next = structuredClone(dossier);
@@ -230,6 +226,21 @@ export function appendItem(dossier, build) {
 }
 
 // `linked` is set only by recordLinkedBallot, which checks the link to the earlier ballot itself.
+// Shared by recordBallot and correctBallot: calculates, then refuses invalid or incomplete results.
+// -> { ok, calc, effectiveOf(holderId) } or { ok: false, error }.
+export function calculateComplete(input, incompleteMessage) {
+  const calc = calculateBallot(input);
+  if (!calc.valid) return { ok: false, error: `Calcul impossible (${calc.errors.map((e) => e.code).join(', ')}).` };
+  if (calc.status !== 'complete') return { ok: false, error: incompleteMessage };
+  const byId = new Map(calc.holders.map((h) => [h.holderId, h]));
+  return { ok: true, calc, effectiveOf: (holderId) => byId.get(holderId).effectiveWeight };
+}
+
+// The frozen result fields of a snapshot, copied from a calculation.
+export function frozenResult(calc) {
+  return { calculation: structuredClone(calc), outcome: calc.outcome, adopted: calc.adopted, ruleVersion: structuredClone(calc.ruleVersion) };
+}
+
 export function recordBallot(dossier, draft, { now = new Date(), linked = false } = {}) {
   const resolution = dossier.resolutions.items.find((r) => r.id === draft.resolutionId);
   if (!resolution) return { ok: false, error: 'Résolution introuvable.' };
@@ -246,10 +257,9 @@ export function recordBallot(dossier, draft, { now = new Date(), linked = false 
       return { ok: false, error: 'Le second vote n\'est plus possible pour cette résolution.' };
     }
   }
-  const calc = calculateDraft(draft);
-  if (!calc.valid) return { ok: false, error: `Calcul impossible (${calc.errors.map((e) => e.code).join(', ')}).` };
-  if (calc.status !== 'complete') return { ok: false, error: 'Des choix ne sont pas saisis : saisissez-les ou indiquez une abstention.' };
-  const byId = new Map(calc.holders.map((h) => [h.holderId, h]));
+  const done = calculateComplete(draftCalculationInput(draft), 'Des choix ne sont pas saisis : saisissez-les ou indiquez une abstention.');
+  if (!done.ok) return done;
+  const { calc, effectiveOf } = done;
   const editions = dossier.publications.editions;
   const editionId = editions.length ? editions[editions.length - 1].id : null;
   const formEditions = [...new Set(draft.entries.map((e) => e.correspondence?.editionId).filter(Boolean))];
@@ -261,18 +271,18 @@ export function recordBallot(dossier, draft, { now = new Date(), linked = false 
     id, kind: 'ballot', resolutionId: resolution.id, round, firstRoundId: round === 2 ? draft.firstRoundId : null,
     editionId, amendments,
     title: resolution.title, text: resolution.text,
-    rule: resolution.rule, votingRule: calc.rule, ruleVersion: structuredClone(calc.ruleVersion),
+    rule: resolution.rule, votingRule: calc.rule,
     // Frozen: a later correction recalculates with the permission that applied at the time.
     passerelleAllowed: draft.passerelleAllowed !== false,
     ...(draft.candidateId ? { candidateId: draft.candidateId, candidateName: draft.candidateName } : {}),
     key: { ...draft.key }, collegeConfirmed: draft.collegeConfirmed,
     entries: draft.entries.map((e) => ({
       holderId: e.holderId, name: e.name, weight: e.weight,
-      effectiveWeight: byId.get(e.holderId).effectiveWeight,
+      effectiveWeight: effectiveOf(e.holderId),
       inCollege: e.inCollege, participating: e.participating, choice: e.choice,
       reason: e.reason, overridden: e.overridden, correspondence: e.correspondence ?? null,
     })),
-    calculation: structuredClone(calc), outcome: calc.outcome, adopted: calc.adopted,
+    ...frozenResult(calc),
     position, time: clock(now), recordedAt: now.toISOString(),
   }));
 }
@@ -326,7 +336,7 @@ export function validateBallots(input, register) {
     if (typeof b.time !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(b.time)) bad('heure invalide.');
     if (typeof b.recordedAt !== 'string' || Number.isNaN(Date.parse(b.recordedAt))) bad('horodatage invalide.');
     if (b.kind === 'information') return;
-    if (b.kind === 'council-review') return validateReview(b, bad, holderIds);
+    if (b.kind === 'council-review') return validateReview(b, bad);
     if (b.candidateId !== undefined && (typeof b.candidateId !== 'string' || typeof b.candidateName !== 'string') && b.kind === 'ballot') bad('candidat invalide.');
     if (b.kind === 'no-decision') {
       if (typeof b.reason !== 'string' || !b.reason.trim()) bad('motif absent.');
@@ -403,7 +413,7 @@ export function validateBallotDraft(input, { resolutions, register }) {
   const d = input.draft;
   const linking = input.linking ?? null;
   if (linking !== null && (!isObj(linking) || typeof linking.ballotId !== 'string')) return fail('lien invalide.');
-  if (typeof d.resolutionId !== 'string' || !Object.values(RULE_MAP).includes(d.rule)) return fail('résolution ou règle invalide.');
+  if (typeof d.resolutionId !== 'string' || !Object.values(VOTING_RULES).includes(d.rule)) return fail('résolution ou règle invalide.');
   if (!isObj(d.key) || typeof d.key.name !== 'string' || typeof d.key.general !== 'boolean') return fail('clé invalide.');
   if (d.round !== 1 && d.round !== 2) return fail('tour invalide.');
   if (d.firstRoundId !== null && typeof d.firstRoundId !== 'string') return fail('premier tour invalide.');

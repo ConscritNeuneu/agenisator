@@ -3,6 +3,7 @@ import {
   startDraft, setChoice, setParticipation, setInCollege, confirmCollege, toutPour,
   calculateDraft, recordBallot, markDiscussed, startSecondRound, startRevote,
 } from './ballots.js';
+import { votingArticleOf } from './rules.js';
 import { passerelleStatus, skipPasserelle, selectForPasserelle, firstRoundOf } from './passerelle.js';
 import {
   correctBallot, overrideOutcome, clearOverride, recordLinkedBallot, recordNoDecision,
@@ -77,7 +78,7 @@ export function initBallotUi(ctx) {
     if (!draft) return;
     renderLinkBox();
     const res = ctx.getDossier().resolutions.items.find((r) => r.id === draft.resolutionId);
-    $('ballot-title').textContent = (res ? res.title : draft.resolutionId) + (draft.candidateName ? ` — candidat : ${draft.candidateName}` : '') + (draft.round === 2 ? ` — second vote (article ${draft.rule === 'art26-1' ? '26-1' : '25-1'})` : '');
+    $('ballot-title').textContent = (res ? res.title : draft.resolutionId) + (draft.candidateName ? ` — candidat : ${draft.candidateName}` : '') + (draft.round === 2 ? ` — second vote (article ${draft.round === 2 && votingArticleOf(draft.rule) === '26-1' ? '26-1' : '25-1'})` : '');
     $('ballot-text').textContent = res ? res.text : '';
     $('ballot-college-box').hidden = !draft.requiresCollegeConfirmation;
     $('ballot-college-confirmed').checked = draft.collegeConfirmed;

@@ -79,3 +79,17 @@ test('a skipped passerelle is stated with its reason; a pending one warns', () =
   assert.ok(!m.warnings.some((w) => /second vote/i.test(w)));
   assert.doesNotMatch(JSON.stringify(m), /overrid|recordedAt/i);
 });
+
+test('the required majority line reads the figures frozen in the calculation thresholds', () => {
+  const d = vote(setup([90, 60, 80, 70], [res('r1', 'art24')]), 'r1', { h1: 'pour', h2: 'pour', h3: 'pour', h4: 'pour' });
+  const snap = d.ballots.items[0];
+  snap.calculation.thresholds.adoption.required = 9999;
+  assert.match(buildMinutes(d).items[0].ballot.requirement, /9999 tantièmes \(article 24\)/);
+});
+
+test('a snapshot recorded before thresholds carried their figures still prints the same requirement', () => {
+  const d = vote(setup([90, 60, 80, 70], [res('r1', 'art26')]), 'r1', { h1: 'pour', h2: 'pour', h3: 'pour', h4: 'pour' });
+  const line = buildMinutes(d).items[0].ballot.requirement;
+  for (const t of Object.values(d.ballots.items[0].calculation.thresholds)) delete t.required;
+  assert.equal(buildMinutes(d).items[0].ballot.requirement, line);
+});

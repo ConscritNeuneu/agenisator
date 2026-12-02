@@ -3,21 +3,17 @@
 import { numberResolutions } from './resolutions.js';
 import { parseText } from './richtext.js';
 import { passerelleAllowedFor } from './passerelle.js';
+import { articleOf, passerelleOf, proceduresOf } from './rules.js';
 
-const PROCEDURES = {
-  unanimite: 'Vote à l\'unanimité de tous les copropriétaires.',
-  information: 'Point d\'information, sans vote.',
-};
-const ARTICLES = { art24: '24', art25: '25', art26: '26' };
-const SECOND = { art25: '25-1', art26: '26-1' };
 
 // Procedure line printed under an agenda item, in the wording of the samples.
 export function procedureFor(resolution, register) {
-  if (PROCEDURES[resolution.rule]) return PROCEDURES[resolution.rule];
-  const article = ARTICLES[resolution.rule];
+  if (proceduresOf(resolution.rule)) return proceduresOf(resolution.rule);
+  const article = articleOf(resolution.rule);
   if (!article) return '';
   let line = `Condition de majorité de l'article ${article}`;
-  if (SECOND[resolution.rule] && passerelleAllowedFor(resolution)) line += `, le cas échéant ${SECOND[resolution.rule]}`;
+  const second = passerelleOf(resolution.rule);
+  if (second && passerelleAllowedFor(resolution)) line += `, le cas échéant ${second.article}`;
   const keys = register?.keys ?? [];
   if (resolution.keyId && keys.length && resolution.keyId !== keys[0] && keys.includes(resolution.keyId)) {
     line += ` - Vote aux tantièmes ${resolution.keyId}`;

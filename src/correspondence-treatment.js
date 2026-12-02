@@ -8,6 +8,7 @@
 // The treatment actually applied is frozen on each recorded ballot entry (entry.correspondence).
 import { formsFor, formLateness } from './correspondence.js';
 import { hasEffectiveProxy } from './attendance.js';
+import { isObj } from './util.js';
 
 export const AMENDMENT_STATUSES = ['correction', 'amendment'];
 // Treatments the secretary may impose. 'set-aside' (present holder) is automatic and not overridable.
@@ -20,7 +21,6 @@ export const candidateKey = (holderId, resolutionId, round, candidateId) => `${h
 export const treatmentKey = (holderId, resolutionId, round) => `${holderId}|${resolutionId}|${round}`;
 
 const frDate = (iso) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso.split('-').reverse().join('/') : iso);
-const isObj = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 // Compares the notified edition item with the working resolution: 'unchanged' | 'modified' | 'unnotified'.
 export function textComparison(dossier, form, resolution) {

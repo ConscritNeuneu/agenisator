@@ -3,6 +3,7 @@
 //   header, items:[{ id, label, title, text, rule, groupId }] }] }
 // An edition holds copies only: later working edits or deletions never touch it.
 import { buildAgenda } from './agenda.js';
+import { isObj } from './util.js';
 
 export function createEmptyPublications() {
   return { nextId: 1, editions: [] };
@@ -114,7 +115,6 @@ export function compareToEdition(dossier, edition) {
   return { items, removed };
 }
 
-const isObj = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 // Returns { ok, errors (French), publications } with a clean copy of known fields.
 export function validatePublications(input) {

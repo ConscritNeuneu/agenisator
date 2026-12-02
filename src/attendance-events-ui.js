@@ -1,6 +1,7 @@
 // Arrivals, departures and proxy changes during the meeting (discreet, rare control).
 // Logic lives in attendance.js; this file only builds the form.
 import { proposeEventChanges, recordAttendanceEvent, describeEvent, EVENT_KINDS } from './attendance.js';
+import { clock } from './util.js';
 
 const el = (tag, props = {}, ...kids) => {
   const e = Object.assign(document.createElement(tag), props);
@@ -9,7 +10,6 @@ const el = (tag, props = {}, ...kids) => {
 };
 const KIND_LABELS = { arrival: 'Arrivée', departure: 'Départ', 'proxy-change': 'Changement de mandataire' };
 const STATUS_LABELS = { present: 'Présent', absent: 'Absent', represented: 'Représenté' };
-const pad = (n) => String(n).padStart(2, '0');
 
 // ctx: { container, getDossier(), commit(next) -> bool }
 export function initAttendanceEventsUi(ctx) {
@@ -117,7 +117,7 @@ export function initAttendanceEventsUi(ctx) {
   function refresh() {
     const d = ctx.getDossier();
     fillSubjects();
-    if (!time.value) { const n = new Date(); time.value = `${pad(n.getHours())}:${pad(n.getMinutes())}`; }
+    if (!time.value) { const n = new Date(); time.value = clock(n); }
     list.replaceChildren();
     for (const e of d.attendance.events) {
       const t = describeEvent(e, d.register);

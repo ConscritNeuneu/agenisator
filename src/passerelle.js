@@ -12,6 +12,8 @@
 // Council candidates are independent: every (resolution, candidate) pair has its own first and second round.
 // Round 2 never chains: an art. 26-1 failure ends the process (voting.js gives no passerelle for it).
 
+import { passerelleOf } from './rules.js';
+
 // Standard models whose regime allows the passerelle, and the one that does not by default.
 const MODEL_DEFAULTS = {
   'fonds-travaux': true, syndic: true, 'conseil-syndical': true, marches: false,
@@ -20,8 +22,8 @@ const MODEL_DEFAULTS = {
 // resolution.passerelle: true/false is the secretary's explicit choice; null/undefined = derived.
 export function passerelleAllowedFor(resolution) {
   if (typeof resolution.passerelle === 'boolean') return resolution.passerelle;
-  if (resolution.templateId && resolution.templateId in MODEL_DEFAULTS) return MODEL_DEFAULTS[resolution.templateId] && ['art25', 'art26'].includes(resolution.rule);
-  return resolution.rule === 'art25' || resolution.rule === 'art26';
+  if (resolution.templateId && resolution.templateId in MODEL_DEFAULTS) return MODEL_DEFAULTS[resolution.templateId] && passerelleOf(resolution.rule) !== null;
+  return passerelleOf(resolution.rule) !== null;
 }
 
 const reasonOf = (s) => (typeof s === 'string' ? s.trim() : '');

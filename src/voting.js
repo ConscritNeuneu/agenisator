@@ -1,14 +1,10 @@
 // Pure voting calculations for copropriété general meetings.
 // No dependency on UI, storage or print code. All comparisons use integers.
 
-export const RULES = Object.freeze({
-  ART24: 'art24',
-  ART25: 'art25',
-  ART26: 'art26',
-  ART26_1: 'art26-1',
-  UNANIMITY: 'unanimity',
-  INFORMATION: 'information',
-});
+import { VOTING_RULES } from './rules.js';
+import { CHOICES } from './util.js';
+
+export const RULES = VOTING_RULES;
 
 export const RULE_BASELINE = '2026-12-01';
 
@@ -32,7 +28,6 @@ const PROVISIONS_BY_RULE = {
   [RULES.INFORMATION]: [],
 };
 
-const CHOICES = ['pour', 'contre', 'abstention'];
 
 function ruleVersion(rule) {
   const provisions = {};
@@ -40,10 +35,15 @@ function ruleVersion(rule) {
   return { baseline: RULE_BASELINE, provisions };
 }
 
-function check(test, lhs, op, rhs) {
+// `required` is the smallest integer that meets the condition, so reports never recompute it.
+function check(test, lhs, op, rhs, required) {
   const met = op === '>' ? lhs > rhs : lhs >= rhs;
-  return { test, lhs, op, rhs, met };
+  return { test, lhs, op, rhs, met, ...(required === undefined ? {} : { required }) };
 }
+
+// Integer figures only: "more than half of n" and "at least two thirds of n".
+const moreThanHalf = (n) => Math.floor(n / 2) + 1;
+const twoThirdsUp = (n) => Math.floor((2 * n + 2) / 3);
 
 function isWeight(n) {
   return Number.isSafeInteger(n) && n >= 0;
@@ -155,12 +155,12 @@ export function calculateBallot(input) {
   const th = result.thresholds;
   switch (rule) {
     case RULES.ART24:
-      th.adoption = check('P > C', P, '>', C);
+      th.adoption = check('P > C', P, '>', C, moreThanHalf(P + C));
       result.adopted = P + C > 0 && th.adoption.met;
       if (P + C === 0) result.outcome = 'no-expressed-votes';
       break;
     case RULES.ART25:
-      th.adoption = check('2P > T', 2 * P, '>', T);
+      th.adoption = check('2P > T', 2 * P, '>', T, moreThanHalf(T));
       result.adopted = th.adoption.met;
       th.passerelle = check('3P >= T', 3 * P, '>=', T);
       if (!result.adopted && passerelleAllowed && th.passerelle.met) {
@@ -169,8 +169,8 @@ export function calculateBallot(input) {
       result.newAssemblyPossible = !result.adopted && !th.passerelle.met;
       break;
     case RULES.ART26: {
-      th.adoptionHeadcount = check('2p > N', 2 * p, '>', N);
-      th.adoptionWeight = check('3P >= 2T', 3 * P, '>=', 2 * T);
+      th.adoptionHeadcount = check('2p > N', 2 * p, '>', N, moreThanHalf(N));
+      th.adoptionWeight = check('3P >= 2T', 3 * P, '>=', 2 * T, twoThirdsUp(T));
       th.adoption = { test: '2p > N et 3P >= 2T', met: th.adoptionHeadcount.met && th.adoptionWeight.met };
       result.adopted = th.adoption.met;
       th.passerelleHeadcount = check('2p >= V', 2 * p, '>=', V);
@@ -181,14 +181,32 @@ export function calculateBallot(input) {
       break;
     }
     case RULES.ART26_1:
-      th.adoption = check('2P > T', 2 * P, '>', T);
+      th.adoption = check('2P > T', 2 * P, '>', T, moreThanHalf(T));
       result.adopted = th.adoption.met;
       break;
     case RULES.UNANIMITY:
-      th.adoption = { test: 'P = T et p = N', lhs: P, rhs: T, met: P === T && p === N };
+      th.adoption = { test: 'P = T et p = N', lhs: P, rhs: T, met: P === T && p === N, required: T };
       result.adopted = th.adoption.met;
       break;
   }
   if (result.adopted) result.outcome = 'adopted';
   return result;
+}
+
+// Snapshots recorded before thresholds carried their `required` figures: fills them from the frozen totals
+// with the same integer helpers. A calculation that already has them is returned as is.
+export function withRequiredFigures(calculation) {
+  const th = calculation.thresholds;
+  if (!th || Object.values(th).some((t) => t.required !== undefined)) return calculation;
+  const { P, C, T, N } = calculation;
+  const required = {
+    [RULES.ART24]: { adoption: moreThanHalf(P + C) },
+    [RULES.ART25]: { adoption: moreThanHalf(T) },
+    [RULES.ART26]: { adoptionWeight: twoThirdsUp(T), adoptionHeadcount: moreThanHalf(N) },
+    [RULES.ART26_1]: { adoption: moreThanHalf(T) },
+    [RULES.UNANIMITY]: { adoption: T },
+  }[calculation.rule] ?? {};
+  const next = structuredClone(calculation);
+  for (const [k, v] of Object.entries(required)) if (next.thresholds[k]) next.thresholds[k].required = v;
+  return next;
 }

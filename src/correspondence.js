@@ -7,6 +7,7 @@
 // existing. The original choice is kept as entered; how a form is counted per ballot
 // (applicable, assimilé à défaillant, set aside...) is a separate treatment (ticket 17).
 import { validateDecisions } from './correspondence-treatment.js';
+import { isObj } from './util.js';
 export const CHOICES = ['pour', 'contre', 'abstention', 'blank', 'ambiguous'];
 export const CHANNELS = ['email', 'post', 'hand', 'other'];
 export const ROUNDS = [1, 2];
@@ -17,7 +18,6 @@ export function createEmptyCorrespondence() {
   return { nextId: 1, forms: [], amendments: {}, treatments: {}, candidateConfirmations: {} };
 }
 
-const isObj = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 function dayNumber(s) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(typeof s === 'string' ? s : '');
