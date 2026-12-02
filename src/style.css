@@ -47,3 +47,5 @@ label[hidden] { display: none; }
 .res-insert-row button { font-size: .8rem; }
 .ev-item { list-style: none; font-size: .9rem; margin: .2rem 0; padding-left: 1rem; }
 .ev-voted-warning { border: 1px solid #b60; background: #ffe; padding: .3rem .6rem; }
+.ballot-result { display: block; margin: 0 0 .3rem 1rem; }
+.ballot-result-line { display: block; }
