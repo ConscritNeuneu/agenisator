@@ -9,6 +9,11 @@ const el = (tag, props = {}, ...kids) => {
   return e;
 };
 const STATUS_LABELS = { present: 'Présent', absent: 'Absent', represented: 'Représenté' };
+const FLAG_HELP = {
+  ineligible: "Art. 22 de la loi de 1965 : le syndic, son conjoint, partenaire de PACS ou concubin, leurs ascendants et descendants, ses préposés et leurs proches de même nature ne peuvent recevoir de mandat. Rappel seulement : le mandat reste compté.",
+  subdelegated: 'Le mandataire a transmis le mandat à une autre personne. Vérifiez que le mandat ne l\'interdit pas. Rappel seulement.',
+  unusual: 'Autre point à vérifier plus tard (libellé, signature manquante…). Rappel seulement.',
+};
 const FLAG_LABELS = { ineligible: 'Mandataire inéligible', subdelegated: 'Substitution', unusual: 'Mandat inhabituel' };
 
 // ctx: { getDossier(), commit(nextDossier) -> bool }
@@ -36,7 +41,7 @@ export function initAttendanceUi(ctx) {
     for (const f of Object.keys(FLAG_LABELS)) {
       const cb = el('input', { type: 'checkbox', checked: entry.flags[f], className: `att-flag-${f}` });
       cb.addEventListener('change', () => save(setEntry(ctx.getDossier().attendance, h.id, { ...fresh(h.id), flags: { ...fresh(h.id).flags, [f]: cb.checked } })));
-      cell.append(el('label', {}, cb, ' ' + FLAG_LABELS[f]));
+      cell.append(el('label', { title: FLAG_HELP[f] }, cb, ' ' + FLAG_LABELS[f]));
     }
     return cell;
   }

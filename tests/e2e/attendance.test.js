@@ -111,3 +111,18 @@ test('event subject list follows the event type and the current attendance', asy
   assert.deepEqual(await subjects(), []);
   assert.equal(await ff.run('return !document.querySelector(".ev-empty").hidden'), true);
 });
+
+test('mandate flags have accessible help and a legend stating they change no count', async () => {
+  await importRegister();
+  await choose('tr[data-holder="h2"] .att-status', 'represented');
+  await choose('tr[data-holder="h2"] .att-proxy', 'external');
+  for (const f of ['ineligible', 'subdelegated', 'unusual']) {
+    const title = await ff.run('return document.querySelector("tr[data-holder=h2] .att-flag-" + arguments[0]).closest("label").title', [f]);
+    assert.ok(title.length > 10, `title for ${f}`);
+    const legend = await ff.text(`[data-flag-help="${f}"]`);
+    assert.ok(legend.length > 10, `legend for ${f}`);
+  }
+  assert.ok((await ff.text('#attendance-flags-note')).length > 10);
+  // the note is outside the collapsed details, so always visible
+  assert.equal(await ff.run('return !!document.querySelector("#attendance-flags-note").closest("details")'), false);
+});
