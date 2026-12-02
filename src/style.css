@@ -18,3 +18,10 @@ fieldset { margin-bottom: 1rem; }
 #register-table { border-collapse: collapse; margin-top: 1rem; }
 #register-table th, #register-table td { border: 1px solid #888; padding: .2rem .5rem; text-align: left; white-space: pre-wrap; }
 #save-problem { border: 2px solid #b00; background: #fee; padding: .5rem 1rem; margin: .5rem 0; }
+
+/* Agenda publication (ticket 10) */
+.pub-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.pub-columns pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.diff { font-family: monospace; white-space: pre-wrap; border-left: 3px solid #999; padding-left: .5rem; margin: .3rem 0; }
+.diff-added { background: #dfd; }
+.diff-removed { background: #fdd; text-decoration: line-through; }
