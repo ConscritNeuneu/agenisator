@@ -94,7 +94,7 @@ export function latestReview(ballots, resolutionId) {
 }
 
 // Explicit operator confirmation of seats and eligibility, then who is elected.
-// input: { seats, electedIds, ineligibleIds, confirmed, noMember?, notes? }
+// input: { seats, electedIds, ineligibleIds, confirmed, noMember?, notes?, acknowledgeSeats? }
 export function recordCouncilReview(dossier, resolutionId, input, { now = new Date() } = {}) {
   const resolution = dossier.resolutions.items.find((r) => r.id === resolutionId);
   if (!resolution) return { ok: false, error: 'Résolution introuvable.' };
@@ -110,7 +110,11 @@ export function recordCouncilReview(dossier, resolutionId, input, { now = new Da
     if (elected.has(r.id) && r.status !== 'adopted') return { ok: false, error: `« ${r.name} » n'a pas obtenu la majorité : il ne peut pas être déclaré élu.` };
     if (elected.has(r.id) && ineligible.has(r.id)) return { ok: false, error: `« ${r.name} » est indiqué non éligible : il ne peut pas être déclaré élu.` };
   }
-  if (elected.size > input.seats) return { ok: false, error: `${elected.size} candidats élus pour ${input.seats} siège(s) : choisissez ceux qui sont retenus ou corrigez le nombre de sièges.` };
+  // More elected than seats is a warning the secretary acknowledges, not a block.
+  const overSeats = elected.size > input.seats;
+  if (overSeats && !input.acknowledgeSeats) {
+    return { ok: false, needsAcknowledgment: true, error: `Attention : ${elected.size} candidats élus pour ${input.seats} siège(s). Corrigez le choix ou le nombre de sièges, ou cochez la prise en compte de cet écart.` };
+  }
   const noMember = Boolean(input.noMember);
   if (elected.size === 0 && !noMember) return { ok: false, error: 'Aucun candidat n\'est élu : constatez explicitement qu\'aucun membre du conseil syndical n\'a pu être désigné.' };
   if (elected.size > 0 && noMember) return { ok: false, error: 'Des candidats sont élus : le constat « aucun membre désigné » est contradictoire.' };
@@ -122,7 +126,7 @@ export function recordCouncilReview(dossier, resolutionId, input, { now = new Da
   };
   return appendItem(dossier, ({ id, position }) => ({
     id, kind: 'council-review', resolutionId, title: resolution.title, text: resolution.text, rule: resolution.rule,
-    seats: input.seats, noMember, notes: String(input.notes ?? ''),
+    seats: input.seats, seatsExceeded: overSeats, noMember, notes: String(input.notes ?? ''),
     entries: rows.map((r) => ({
       candidateId: r.id, candidateName: dossier.ballots.items.find((b) => b.id === r.ballotId).candidateName,
       adopted: r.status === 'adopted', eligible: !ineligible.has(r.id), elected: elected.has(r.id), reason: reasonFor(r),

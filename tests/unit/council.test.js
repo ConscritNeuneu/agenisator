@@ -111,7 +111,13 @@ test('review refuses electing a rejected candidate, an ineligible one, or more c
   assert.equal(recordCouncilReview(dossier, 'r1', ok).ok, true);
   assert.equal(recordCouncilReview(dossier, 'r1', { ...ok, electedIds: [ids[0], ids[1]] }).ok, false);
   assert.equal(recordCouncilReview(dossier, 'r1', { ...ok, ineligibleIds: [ids[0]] }).ok, false);
-  assert.equal(recordCouncilReview(dossier, 'r1', { ...ok, seats: 1 }).ok, false);
+  const over = recordCouncilReview(dossier, 'r1', { ...ok, seats: 1 });
+  assert.equal(over.ok, false);
+  assert.equal(over.needsAcknowledgment, true);
+  const acked = recordCouncilReview(dossier, 'r1', { ...ok, seats: 1, acknowledgeSeats: true });
+  assert.equal(acked.ok, true, 'acknowledged warning lets the secretary proceed');
+  assert.equal(acked.dossier.ballots.items.at(-1).seatsExceeded, true);
+  assert.ok(buildMinutes(acked.dossier).warnings.some((w) => /sièges/.test(w) && /conseil syndical/i.test(w)));
   // Adopted but not seated (more adopted than seats) is allowed: the operator picks.
   const some = recordCouncilReview(dossier, 'r1', { ...ok, seats: 1, electedIds: [ids[0]] });
   assert.equal(some.ok, true);
@@ -221,4 +227,10 @@ test('validateBallots accepts candidate ballots and rejects a non-string candida
   const bad = structuredClone(dossier.ballots);
   bad.items[0].candidateName = 5;
   assert.equal(validateBallots(bad, dossier.register).ok, false);
+});
+
+test('PV warns about a roster candidate who never had a ballot', () => {
+  let { dossier, ids } = withCandidates(setup(), ['Alice', 'Bob']);
+  dossier = vote(dossier, ids[0], 5);
+  assert.ok(buildMinutes(dossier).warnings.some((w) => /Bob/.test(w) && /scrutin/.test(w)));
 });

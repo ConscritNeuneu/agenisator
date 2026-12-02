@@ -100,11 +100,13 @@ export function initCouncilUi(ctx) {
     const seatsText = q('.council-seats').value.trim();
     const res = recordCouncilReview(d, rid, {
       seats: seatsText === '' ? null : Number(seatsText), electedIds: ids('council-elected'), ineligibleIds: ids('council-ineligible'),
-      confirmed: q('.council-confirm').checked, noMember: q('.council-no-member').checked, notes: q('.council-notes').value,
+      confirmed: q('.council-confirm').checked, acknowledgeSeats: q('.council-ack-seats').checked, noMember: q('.council-no-member').checked, notes: q('.council-notes').value,
     });
+    q('.council-ack-box').hidden = !res.needsAcknowledgment && q('.council-ack-box').hidden;
+    if (res.needsAcknowledgment) q('.council-ack-box').hidden = false;
     if (!res.ok) { error(res.error); return; }
     error('');
-    if (ctx.commit(res.dossier)) { q('.council-confirm').checked = false; q('.council-no-member').checked = false; }
+    if (ctx.commit(res.dossier)) { q('.council-ack-box').hidden = true; q('.council-ack-seats').checked = false; q('.council-confirm').checked = false; q('.council-no-member').checked = false; }
   });
 
   function refresh() {

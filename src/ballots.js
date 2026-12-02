@@ -198,6 +198,7 @@ export function markDiscussed(dossier, resolutionId, { now = new Date() } = {}) 
 
 function validateReview(b, bad) {
   if (b.seats !== null && !(Number.isSafeInteger(b.seats) && b.seats >= 1)) bad('nombre de sièges invalide.');
+  if (b.seatsExceeded !== undefined && typeof b.seatsExceeded !== 'boolean') bad('écart de sièges invalide.');
   if (typeof b.noMember !== 'boolean') bad('constat « aucun membre » invalide.');
   if (typeof b.notes !== 'string') bad('notes invalides.');
   if (!Array.isArray(b.entries)) return bad('liste des candidats invalide.');

@@ -130,6 +130,15 @@ export function buildMinutes(dossier) {
   for (const item of items) if (item.kind === 'council' && !item.council.reviewed) {
     warnings.push(`Désignation du conseil syndical (« ${item.title} ») : le nombre de sièges et l'éligibilité n'ont pas été confirmés ; le procès-verbal ne dit pas qui est élu.`);
   }
+  for (const item of items) if (item.kind === 'council') {
+    if (item.council.reviewed && item.council.seats !== null && item.council.elected.length > item.council.seats) {
+      warnings.push(`Désignation du conseil syndical : ${item.council.elected.length} élus pour ${item.council.seats} siège(s) (écart pris en compte par le secrétaire).`);
+    }
+    const voted = new Set(item.council.candidates.map((c) => c.name));
+    for (const c of dossier.council?.candidates ?? []) {
+      if (!voted.has(c.name)) warnings.push(`Candidat « ${c.name} » : aucun scrutin enregistré ; il ne figurera pas dans le procès-verbal.`);
+    }
+  }
   const roles = minutes.roles;
   const signatures = [{ role: 'Le président de séance', name: roles.president }];
   if (roles.syndicIsSecretary) signatures.push({ role: 'Le syndic, secrétaire de séance', name: roles.syndic });
