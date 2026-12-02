@@ -150,8 +150,10 @@ export function parseRegisterCsv(text) {
 }
 
 export function exportRegisterCsv(register) {
-  const rows = [[NAME_HEADER, LOTS_HEADER, COMMENT_HEADER, ...register.keys]];
-  for (const h of register.holders) rows.push([h.name, h.lots.join(','), h.comment ?? '', ...register.keys.map((k) => String(h.weights[k]))]);
+  // An empty register exports the header row only (a template); Tantièmes Généraux is always present.
+  const keys = register.keys.length ? register.keys : [GENERAL_KEY];
+  const rows = [[NAME_HEADER, LOTS_HEADER, COMMENT_HEADER, ...keys]];
+  for (const h of register.holders) rows.push([h.name, h.lots.join(','), h.comment ?? '', ...keys.map((k) => String(h.weights[k]))]);
   return formatCsv(rows);
 }
 

@@ -82,7 +82,6 @@ export function initRegisterUi(ctx) {
   $('register-cancel').addEventListener('click', closePreview);
   $('register-export').addEventListener('click', () => {
     const d = ctx.getDossier();
-    if (!d.register.holders.length) { ctx.notify('Le registre est vide : rien à exporter.'); return; }
     download(exportRegisterCsv(d.register), 'registre-de-vote.csv');
   });
 

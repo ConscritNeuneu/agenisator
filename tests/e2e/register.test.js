@@ -94,3 +94,16 @@ test('comment column is imported, stored and shown in the register table', async
   assert.equal(JSON.parse(await stored()).register.holders[0].comment, 'Syndic bénévole; absent en juin');
   assert.match(await ff.text('#register-table'), /absent en juin/);
 });
+
+test('empty register: export gives the header-only template, hint is visible, re-import is refused', async () => {
+  assert.equal(await ff.run('return !document.getElementById("register-format-hint").hidden && document.getElementById("register-format-hint").offsetHeight > 0'), true);
+  await ff.run(`window.__blob = null; const o = URL.createObjectURL;
+    URL.createObjectURL = (b) => { window.__blob = b; return o.call(URL, b); };`);
+  await ff.click('#register-export');
+  const text = (await ff.run('return window.__blob.text()')).replace(/^﻿/, '');
+  assert.equal(text.trim().replaceAll('"', ''), 'Nom du copropriétaire;Numéro des lots;Commentaire;Tantièmes Généraux');
+  await ff.sendKeys('#register-file', csvFile('tpl.csv', text));
+  await wait();
+  assert.match(await ff.text('#register-error-list'), /Aucun copropriétaire/);
+  assert.equal(await ff.run('return document.getElementById("register-confirm").disabled'), true);
+});
