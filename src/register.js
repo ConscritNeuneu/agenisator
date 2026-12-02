@@ -155,7 +155,7 @@ export function applyRegister(dossier, register) {
     ...structuredClone(dossier), register: structuredClone(register),
     // A freshly imported register was just reviewed in the import preview.
     registerReviewPending: false,
-    attendance: createEmptyAttendance(), ballots: createEmptyBallots(),
+    attendance: createEmptyAttendance(), ballots: createEmptyBallots(), ballotDraft: null,
     correspondence: createEmptyCorrespondence(),
     // Candidate names are kept (templates); links to holders are cleared (ticket 18).
     council: clearHolderLinks(dossier.council ?? createEmptyCouncil()),

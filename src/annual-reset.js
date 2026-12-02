@@ -18,6 +18,7 @@ export function applyAnnualReset(dossier) {
     attendance: createEmptyAttendance(),
     publications: createEmptyPublications(),
     ballots: createEmptyBallots(),
+    ballotDraft: null,
     correspondence: createEmptyCorrespondence(),
     council: createEmptyCouncil(),
     // Meeting-specific minutes fields are cleared; the legal remarks and closing wording are building-specific.

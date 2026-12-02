@@ -2,7 +2,7 @@
 import { emptyResolutionList, validateResolutionList } from './resolutions.js';
 import { createEmptyAttendance, validateAttendance } from './attendance.js';
 import { createEmptyPublications, validatePublications } from './publications.js';
-import { createEmptyBallots, validateBallots } from './ballots.js';
+import { createEmptyBallots, validateBallots, validateBallotDraft } from './ballots.js';
 import { createEmptyMinutes, validateMinutes } from './minutes.js';
 import { createEmptyRegister, validateRegister } from './register.js';
 import { createEmptyCouncil, validateCouncil } from './council.js';
@@ -39,6 +39,8 @@ export function createEmptyDossier() {
     publications: createEmptyPublications(),
     // Recorded ballots and discussed information points (ticket 12): frozen snapshots.
     ballots: createEmptyBallots(),
+    // Vote dialog in progress (null when closed): saved so a reload does not lose entered choices.
+    ballotDraft: null,
     // Received correspondence forms (ticket 16): cleared by register replacement and annual reset.
     correspondence: createEmptyCorrespondence(),
     // Council candidate roster (ticket 18): names kept by register replacement, links cleared; cleared by annual reset.
@@ -153,6 +155,11 @@ export function validateDossier(input) {
     const bv = validateBallots(input.ballots, reg.register);
     if (!bv.ok) errors.push(...bv.errors); else ballots = bv.ballots;
   }
+  let ballotDraft = null;
+  if (reg.ok) {
+    const dv = validateBallotDraft(input.ballotDraft, { resolutions, register: reg.register });
+    if (!dv.ok) errors.push(...dv.errors); else ballotDraft = dv.ballotDraft;
+  }
   let correspondence = createEmptyCorrespondence();
   if (reg.ok && !errors.length && input.correspondence !== undefined) {
     const cv = validateCorrespondence(input.correspondence, { register: reg.register, publications });
@@ -195,6 +202,7 @@ export function validateDossier(input) {
       attendance,
       publications,
       ballots,
+      ballotDraft,
       correspondence,
       council,
       minutes,

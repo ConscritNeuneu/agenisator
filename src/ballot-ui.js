@@ -44,8 +44,19 @@ export function initBallotUi(ctx) {
   let linking = null; // { ballotId } while the dialog records a ballot linked to an earlier one
   const panel = $('ballot-panel');
 
-  function close() { draft = null; linking = null; panel.hidden = true; $('ballot-error').textContent = ''; }
-  function setDraft(next) { draft = next; renderPanel(); }
+  // The dialog state is part of the dossier (ballotDraft), so a reload does not lose entered choices.
+  function saveDraft() {
+    const next = draft ? { draft, linking: linking ? { ballotId: linking.ballotId } : null } : null;
+    if (next || ctx.getDossier().ballotDraft) ctx.commit({ ...ctx.getDossier(), ballotDraft: next });
+  }
+  function hide() { draft = null; linking = null; panel.hidden = true; $('ballot-error').textContent = ''; }
+  function close() { hide(); saveDraft(); }
+  function setDraft(next) { draft = next; renderPanel(); saveDraft(); }
+  function restore() {
+    const saved = ctx.getDossier().ballotDraft;
+    hide();
+    if (saved) { draft = saved.draft; linking = saved.linking ? { ballotId: saved.linking.ballotId, reason: '' } : null; renderPanel(); }
+  }
 
   function renderLinkBox() {
     let box = $('ballot-link-box');
@@ -291,13 +302,14 @@ export function initBallotUi(ctx) {
       const operative = (document.querySelector('input[name="ballot-operative"]:checked') || {}).value;
       const res = recordLinkedBallot(ctx.getDossier(), draft, { linkedTo: linking.ballotId, operative, reason: $('ballot-link-reason').value });
       if (!res.ok) { $('ballot-error').textContent = res.error; return; }
-      if (ctx.commit(res.dossier)) { close(); renderList(); }
+      if (ctx.commit({ ...res.dossier, ballotDraft: null })) { hide(); renderList(); }
       return;
     }
     const res = recordBallot(ctx.getDossier(), draft);
     if (!res.ok) { $('ballot-error').textContent = res.error; return; }
-    if (ctx.commit(res.dossier)) { close(); renderList(); }
+    if (ctx.commit({ ...res.dossier, ballotDraft: null })) { hide(); renderList(); }
   });
+  restore();
   renderList();
   // Opens the dialog for one council candidate. Returns an error message or ''.
   function openCandidate(resolutionId, candidateId) {
@@ -305,5 +317,5 @@ export function initBallotUi(ctx) {
     if (!error) $('ballots-error').textContent = '';
     return error;
   }
-  return { refresh() { close(); renderList(); }, refreshList: renderList, openCandidate };
+  return { refresh() { restore(); renderList(); }, refreshList: renderList, openCandidate };
 }

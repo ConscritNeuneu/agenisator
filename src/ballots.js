@@ -392,3 +392,33 @@ export function validateBallots(input, register) {
   if (errors.length) return { ok: false, errors };
   return { ok: true, errors: [], ballots: structuredClone({ nextId: input.nextId, items: input.items, skips, selections }) };
 }
+
+// ---- In-progress ballot (the vote dialog): dossier.ballotDraft = { draft, linking: { ballotId } | null } or null.
+// Stored so a reload or a crash does not lose the choices entered. Structural errors are refused;
+// a draft that no longer matches the resolutions or the register is silently dropped (it is transient).
+export function validateBallotDraft(input, { resolutions, register }) {
+  if (input === undefined || input === null) return { ok: true, errors: [], ballotDraft: null };
+  const fail = (m) => ({ ok: false, errors: [`Scrutin en cours : ${m}`], ballotDraft: null });
+  if (!isObj(input) || !isObj(input.draft)) return fail('structure invalide.');
+  const d = input.draft;
+  const linking = input.linking ?? null;
+  if (linking !== null && (!isObj(linking) || typeof linking.ballotId !== 'string')) return fail('lien invalide.');
+  if (typeof d.resolutionId !== 'string' || !Object.values(RULE_MAP).includes(d.rule)) return fail('résolution ou règle invalide.');
+  if (!isObj(d.key) || typeof d.key.name !== 'string' || typeof d.key.general !== 'boolean') return fail('clé invalide.');
+  if (d.round !== 1 && d.round !== 2) return fail('tour invalide.');
+  if (d.firstRoundId !== null && typeof d.firstRoundId !== 'string') return fail('premier tour invalide.');
+  for (const f of ['passerelleAllowed', 'requiresCollegeConfirmation', 'collegeConfirmed']) if (typeof d[f] !== 'boolean') return fail(`« ${f} » invalide.`);
+  if (d.candidateId !== undefined && (typeof d.candidateId !== 'string' || typeof d.candidateName !== 'string')) return fail('candidat invalide.');
+  if (d.linkedTo !== undefined && typeof d.linkedTo !== 'string') return fail('lien invalide.');
+  if (!Array.isArray(d.entries)) return fail('liste des votants invalide.');
+  for (const e of d.entries) {
+    if (!isObj(e) || typeof e.holderId !== 'string' || typeof e.name !== 'string' || !Number.isSafeInteger(e.weight) || e.weight < 0
+      || typeof e.inCollege !== 'boolean' || typeof e.participating !== 'boolean' || typeof e.proposedParticipating !== 'boolean'
+      || typeof e.reason !== 'string' || typeof e.overridden !== 'boolean' || (e.choice !== null && !CHOICES.includes(e.choice))
+      || !(e.correspondence === null || e.correspondence === undefined || isObj(e.correspondence))) return fail('votant invalide.');
+  }
+  const stale = !resolutions.items.some((r) => r.id === d.resolutionId)
+    || d.entries.length !== register.holders.length || d.entries.some((e, i) => e.holderId !== register.holders[i].id);
+  if (stale) return { ok: true, errors: [], ballotDraft: null };
+  return { ok: true, errors: [], ballotDraft: structuredClone({ draft: d, linking }) };
+}
