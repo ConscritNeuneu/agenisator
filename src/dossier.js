@@ -4,6 +4,7 @@ import { createEmptyAttendance, validateAttendance } from './attendance.js';
 import { createEmptyPublications, validatePublications } from './publications.js';
 import { createEmptyBallots, validateBallots } from './ballots.js';
 import { createEmptyRegister, validateRegister } from './register.js';
+import { createEmptyCorrespondence, validateCorrespondence } from './correspondence.js';
 
 export const SCHEMA_VERSION = 1;
 
@@ -33,6 +34,8 @@ export function createEmptyDossier() {
     publications: createEmptyPublications(),
     // Recorded ballots and discussed information points (ticket 12): frozen snapshots.
     ballots: createEmptyBallots(),
+    // Received correspondence forms (ticket 16): cleared by register replacement and annual reset.
+    correspondence: createEmptyCorrespondence(),
   };
 }
 
@@ -128,6 +131,11 @@ export function validateDossier(input) {
     const bv = validateBallots(input.ballots, reg.register);
     if (!bv.ok) errors.push(...bv.errors); else ballots = bv.ballots;
   }
+  let correspondence = createEmptyCorrespondence();
+  if (reg.ok && !errors.length && input.correspondence !== undefined) {
+    const cv = validateCorrespondence(input.correspondence, { register: reg.register, publications });
+    if (!cv.ok) errors.push(...cv.errors); else correspondence = cv.correspondence;
+  }
   if (errors.length) return { ok: false, errors };
 
   return {
@@ -151,6 +159,7 @@ export function validateDossier(input) {
       attendance,
       publications,
       ballots,
+      correspondence,
     },
   };
 }

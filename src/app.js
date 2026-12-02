@@ -4,6 +4,7 @@ import { loadDossier } from './storage.js';
 import { initRegisterUi } from './register-ui.js';
 import { exportDossier, parseBackup } from './backup.js';
 import { initAttendanceUi } from './attendance-ui.js';
+import { initCorrespondenceUi } from './correspondence-ui.js';
 import { initBallotUi } from './ballot-ui.js';
 import { mountResolutions } from './resolutions-ui.js';
 import { mountAgendaPreview } from './agenda-ui.js';
@@ -20,6 +21,7 @@ let pendingImport = null;
 let resolutionsView;
 let registerUi;
 let attendanceUi;
+let correspondenceUi;
 let publicationUi;
 let ballotUi;
 let unsaved = null; // edits that could not be saved; still shown in the form
@@ -78,6 +80,7 @@ function persist(next) {
   hideSaveProblem();
   notify([]);
   publicationUi?.refresh();
+  correspondenceUi?.refresh();
   return true;
 }
 
@@ -139,6 +142,7 @@ function confirmImport() {
   resolutionsView.render();
   registerUi.refresh();
   attendanceUi.refresh();
+  correspondenceUi.refresh();
   publicationUi.refresh();
   ballotUi.refresh();
   notify('Dossier restauré.', 'info');
@@ -166,6 +170,7 @@ function reloadStored() {
   resolutionsView.render();
   registerUi.refresh();
   attendanceUi.refresh();
+  correspondenceUi.refresh();
   publicationUi.refresh();
   ballotUi.refresh();
   notify('Dossier rechargé depuis l\'enregistrement.', 'info');
@@ -198,6 +203,7 @@ function init() {
     onChange: () => resolutionsView.render(),
   });
   attendanceUi = initAttendanceUi({ getDossier: () => dossier, commit: (next) => persist(next) });
+  correspondenceUi = initCorrespondenceUi({ container: $('correspondence-section'), getDossier: () => dossier, commit: (next) => persist(next) });
   ballotUi = initBallotUi({ getDossier: () => dossier, commit: (next) => persist(next) });
   registerUi = initRegisterUi({
     getDossier: () => dossier,
@@ -205,6 +211,7 @@ function init() {
       const result = persist(next);
       resolutionsView.render(); // key options follow the register
       attendanceUi.refresh();
+      correspondenceUi.refresh();
       ballotUi.refresh();
       return result;
     },

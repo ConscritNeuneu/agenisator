@@ -50,6 +50,7 @@ Agenda publication (frozen notified editions, comparison): `src/publications.js`
 Ballot recording: `src/ballots.js` (logic, participation provider seam) and `src/ballot-ui.js`; tests in `tests/unit/ballots.test.js` and `tests/e2e/ballots.test.js`.
 Agenda preview/print: "Aperçu de l'ordre du jour" opens a read-only A4 print view (`src/agenda.js` model, `src/agenda-ui.js` DOM, `src/print.css`); tests in `tests/unit/agenda.test.js` and `tests/e2e/agenda.test.js`.
 Opening attendance and mandates: `src/attendance.js` (logic) and `src/attendance-ui.js`; tests in `tests/unit/attendance.test.js` and `tests/e2e/attendance.test.js`.
+Correspondence forms (recording, lateness in jours francs): `src/correspondence.js` and `src/correspondence-ui.js`; tests in `tests/unit/correspondence.test.js` and `tests/e2e/correspondence.test.js`.
 Save failures and stale-tab conflicts are covered by `tests/unit/save.test.js` and `tests/e2e/save-failures.test.js`.
 
 Local-filesystem check (Firefox 153 ESR, headless): loading `index.html` from

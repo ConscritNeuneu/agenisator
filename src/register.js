@@ -1,5 +1,6 @@
 import { createEmptyAttendance } from './attendance.js';
 import { createEmptyBallots } from './ballots.js';
+import { createEmptyCorrespondence } from './correspondence.js';
 // Voting register: CSV import/export and validation. Pure, no DOM.
 import { parseCsv, formatCsv } from './csv.js';
 
@@ -148,10 +149,11 @@ export function exportRegisterCsv(register) {
 // mandates, correspondence, role holders) does not exist in the dossier yet;
 // when it does, clear it here. Resolution text, building and meeting details are kept.
 export function applyRegister(dossier, register) {
-  // Holder-linked data cleared here: attendance and mandates (ticket 11), ballots (ticket 12).
+  // Holder-linked data cleared here: attendance and mandates (ticket 11), ballots (ticket 12), correspondence (ticket 16).
   return {
     ...structuredClone(dossier), register: structuredClone(register),
     attendance: createEmptyAttendance(), ballots: createEmptyBallots(),
+    correspondence: createEmptyCorrespondence(),
   };
 }
 
@@ -162,6 +164,8 @@ export function replacementEffects(dossier) {
   if (n > 0) lines.push(`Le registre actuel (${n} copropriétaire(s)) sera remplacé.`);
   const ballots = dossier.ballots ? dossier.ballots.items.filter((b) => b.kind === 'ballot').length : 0;
   if (ballots > 0) lines.push(`${ballots} scrutin(s) enregistré(s) et leurs résultats seront effacés.`);
+  const forms = dossier.correspondence ? dossier.correspondence.forms.length : 0;
+  if (forms > 0) lines.push(`${forms} formulaire(s) de correspondance enregistré(s) seront effacés.`);
   lines.push('Seront effacés : scrutins et résultats, présences, mandats, correspondance, rôles attribués à des copropriétaires et événements associés.');
   lines.push('Seront conservés : textes et ordre des résolutions, immeuble, détails de la réunion, notes et modèles de candidats.');
   return lines;
