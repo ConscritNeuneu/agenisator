@@ -18,3 +18,24 @@
   body.agenda-previewing { max-width: none; margin: 0; padding: 0; font-family: serif; font-size: 11pt; color: #000; }
   .agenda-actions { display: none; }
 }
+
+/* Procès-verbal (ticket 13): while its preview is open, only it is printed. */
+.pv-page { background: #fff; }
+.pv-warnings { border: 2px solid #b60; background: #ffe; padding: .5rem 1rem; margin: .5rem 0; }
+.pv-item { margin-bottom: 1.2em; }
+.pv-item p { overflow-wrap: anywhere; }
+.pv-item h3 { font-size: 1.05em; margin: 0 0 .3em; break-after: avoid; }
+.pv-ballot { margin-top: .4em; }
+.pv-count, .pv-named { margin: .15em 0; overflow-wrap: anywhere; }
+.pv-requirement { break-after: avoid; text-align: center; margin: .5em 0 0; }
+.pv-outcome { text-align: center; font-weight: bold; margin: .2em 0 0; }
+.pv-section { font-size: 1.1em; margin: 1.2em 0 .4em; break-after: avoid; }
+.pv-signatures { display: grid; grid-template-columns: 1fr 1fr; gap: 1em 2em; margin-top: 1.5em; break-inside: avoid; }
+.pv-signature { break-inside: avoid; }
+.pv-signature-role, .pv-signature-name { margin: 0; }
+.pv-signature-space { height: 28mm; border-bottom: 1px solid #000; margin-top: .3em; }
+@media print {
+  body.pv-previewing > *:not(#pv-preview) { display: none !important; }
+  body.pv-previewing { max-width: none; margin: 0; padding: 0; font-family: serif; font-size: 11pt; color: #000; }
+  .pv-warnings { display: none; }
+}
