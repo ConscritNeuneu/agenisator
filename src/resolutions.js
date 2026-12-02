@@ -28,13 +28,15 @@ export function emptyResolutionList() {
 // Explicit resolution type. RULE: any behaviour tied to a kind of resolution must go through `kind`,
 // never through `templateId` (which is only a hidden marker of the generated model).
 // The card carries a badge for each non-ordinary kind; 'council' also carries the council candidates UI,
-// 'bureau' enables the PV bureau sentence.
+// 'bureau' enables the PV bureau sentence, 'fonds-travaux' the fonds choice menu and nudge.
 // 'ordinary' is stored when the secretary explicitly chooses « ordinaire », so that the load-time migration
 // from templateId does not mark the resolution again.
 export const ORDINARY_KIND = 'ordinary';
+export const FONDS_KIND = 'fonds-travaux';
 export const KINDS = [
   { id: 'bureau', label: 'Élection du bureau (président, scrutateur, secrétaire)' },
   { id: 'council', label: 'Désignation du conseil syndical' },
+  { id: FONDS_KIND, label: 'Cotisation au fonds de travaux' },
 ];
 const KIND_IDS = [...KINDS.map((k) => k.id), ORDINARY_KIND];
 

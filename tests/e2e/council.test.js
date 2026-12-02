@@ -126,7 +126,7 @@ test('council UI lives only in the marked card; the marker is editable', async (
   assert.equal(await ff.run('return document.querySelectorAll(".resolution[data-id=r1] .res-kind-badge").length'), 1);
   // Type is the first setting and lists ordinaire, bureau, conseil syndical.
   assert.equal(await ff.run('return document.querySelector(".resolution[data-id=r1] .res-settings select").classList.contains("res-kind")'), true);
-  assert.deepEqual(await ff.run('return [...document.querySelectorAll(".resolution[data-id=r1] .res-kind option")].map((o) => o.value)'), ['', 'bureau', 'council']);
+  assert.deepEqual(await ff.run('return [...document.querySelectorAll(".resolution[data-id=r1] .res-kind option")].map((o) => o.value)'), ['', 'bureau', 'council', 'fonds-travaux']);
   // Unmark r1, mark r2.
   await choose('.resolution[data-id="r1"] .res-kind', '');
   await choose('.resolution[data-id="r2"] .res-kind', 'council');

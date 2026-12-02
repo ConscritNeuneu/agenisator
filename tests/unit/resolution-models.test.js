@@ -172,3 +172,26 @@ test('generated bureau models carry the bureau kind', async () => {
   assert.equal(bureau.length, 4);
   assert.ok(bureau.every((r) => r.kind === 'bureau'));
 });
+
+test('fonds kind: the generated model carries it; the menu depends on kind, not templateId', () => {
+  const res = generateMissingModels(emptyResolutionList(), {});
+  assert.equal(byTid(res.list, 'fonds-travaux').kind, 'fonds-travaux');
+  assert.ok(validateResolutionList(res.list).ok);
+  // A blank resolution set to the fonds kind is pending; no templateId needed.
+  let l = insertResolution(emptyResolutionList(), 0, { title: 'X', text: 'x', rule: 'information' }).list;
+  assert.equal(pendingFondsChoices(l.items).length, 0);
+  l = updateResolution(l, 'r1', { kind: 'fonds-travaux' });
+  assert.equal(pendingFondsChoices(l.items).length, 1);
+  l = setFondsChoice(l, 'r1', 'increase');
+  assert.equal(pendingFondsChoices(l.items).length, 0);
+  // Back to ordinary: choice, text and rule unchanged; no nudge.
+  const before = l.items[0];
+  l = updateResolution(l, 'r1', { kind: 'ordinary' });
+  assert.equal(l.items[0].fondsChoice, 'increase');
+  assert.equal(l.items[0].text, before.text);
+  assert.equal(l.items[0].rule, before.rule);
+  assert.equal(pendingFondsChoices(l.items).length, 0);
+  // A marked-kind-less resolution with the fonds templateId is not pending until migrated.
+  const old = updateResolution(l, 'r1', { templateId: 'fonds-travaux', kind: null });
+  assert.equal(pendingFondsChoices(old.items).length, 0);
+});

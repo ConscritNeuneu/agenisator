@@ -1,7 +1,7 @@
 // Standard resolution models and their generation. Pure: no DOM, no storage.
 // Each model item has a stable templateId stored on the generated resolution.
 // Placeholders are written in square brackets and are meant to be replaced.
-import { insertResolution, groupWithNext, updateResolution } from './resolutions.js';
+import { insertResolution, groupWithNext, updateResolution, FONDS_KIND } from './resolutions.js';
 
 const SECRETARY_NOTE = 'Le syndic assure le secrétariat de séance, sauf décision contraire de l\'assemblée.';
 
@@ -33,13 +33,12 @@ const variant = (choice) => FONDS_VARIANTS[FONDS_CHOICES.some((c) => c.id === ch
 
 export const isFondsChoice = (v) => v === null || FONDS_CHOICES.some((c) => c.id === v);
 export const FONDS_NUDGE = 'Choisissez la nature de la cotisation au fonds de travaux (information ou décision d\'augmenter) : tant que ce choix manque, le point est traité comme une simple information.';
-export const FONDS_TEMPLATE_ID = 'fonds-travaux';
 
 // True when the text is still one of the untouched model texts.
 export const isUntouchedFondsText = (text) => Object.values(FONDS_VARIANTS).some((v) => v.text === text);
 
 // The fonds resolution items whose choice is still « à choisir ».
-export const pendingFondsChoices = (items) => items.filter((r) => r.templateId === FONDS_TEMPLATE_ID && (r.fondsChoice ?? null) === null);
+export const pendingFondsChoices = (items) => items.filter((r) => r.kind === FONDS_KIND && (r.fondsChoice ?? null) === null);
 
 // Sets the choice and the matching rule. The text is replaced only when
 // replaceText is true; the caller decides after checking isUntouchedFondsText.
@@ -75,7 +74,7 @@ export const MODELS = [
       text: 'L\'assemblée générale approuve la répartition des comptes de l\'exercice [EXERCICE] selon les clés de répartition existantes.' },
   ] },
   { id: 'fonds', items: [
-    { templateId: 'fonds-travaux', title: 'Cotisation au fonds de travaux', rule: 'information', text: FONDS_PENDING_TEXT },
+    { templateId: 'fonds-travaux', kind: 'fonds-travaux', title: 'Cotisation au fonds de travaux', rule: 'information', text: FONDS_PENDING_TEXT },
   ] },
   { id: 'budget', items: [
     { templateId: 'budget-revision', title: 'Révision du budget prévisionnel', rule: 'art24',
@@ -137,7 +136,7 @@ export function generateMissingModels(list, { defaultKeyId = null } = {}) {
     const at = positionFor(cur.items, FLAT.indexOf(FLAT.find((x) => x.templateId === m.templateId)));
     const res = insertResolution(cur, at, { templateId: m.templateId, title: m.title, text: m.text, rule: m.rule, recurrent: true,
       ...(m.kind ? { kind: m.kind } : {}),
-      ...(m.templateId === FONDS_TEMPLATE_ID ? { fondsChoice: null } : {}) }, defaultKeyId);
+      ...(m.kind === FONDS_KIND ? { fondsChoice: null } : {}) }, defaultKeyId);
     cur = res.list;
     added.push(res.id);
     if (m.group) {
