@@ -1,7 +1,7 @@
 // Standard resolution models and their generation. Pure: no DOM, no storage.
 // Each model item has a stable templateId stored on the generated resolution.
 // Placeholders are written in square brackets and are meant to be replaced.
-import { insertResolution, groupWithNext } from './resolutions.js';
+import { insertResolution, groupWithNext, updateResolution } from './resolutions.js';
 
 const SECRETARY_NOTE = 'Le syndic assure le secrétariat de séance, sauf décision contraire de l\'assemblée.';
 
@@ -11,6 +11,45 @@ export const FONDS_CHOICES = [
   { id: 'information', label: 'Information sur la cotisation minimale' },
   { id: 'increase', label: 'Décision d\'augmenter la cotisation' },
 ];
+
+// Model text and rule of the « Cotisation au fonds de travaux » resolution, per choice.
+// null = « à choisir » (nothing decided yet): the neutral text and no vote.
+const FONDS_PENDING_TEXT = 'Cotisation annuelle au fonds de travaux pour l\'exercice [EXERCICE] : [PRÉCISER L\'INFORMATION OU LA DÉCISION ET LE TAUX OU MONTANT].';
+const FONDS_VARIANTS = {
+  null: { rule: 'information', text: FONDS_PENDING_TEXT },
+  information: { rule: 'information',
+    text: 'Le syndic informe l\'assemblée générale que la cotisation annuelle au fonds de travaux pour l\'exercice [EXERCICE] est fixée au minimum légal de [TAUX OU MONTANT]. Cette information n\'est pas soumise au vote.' },
+  increase: { rule: 'art25',
+    text: 'L\'assemblée générale décide de porter la cotisation annuelle au fonds de travaux pour l\'exercice [EXERCICE] à [TAUX OU MONTANT], en application de l\'article 14-2-1 de la loi du 10 juillet 1965.' },
+};
+const FONDS_TITLES = {
+  null: 'Cotisation au fonds de travaux',
+  information: 'Information sur la cotisation au fonds de travaux',
+  increase: 'Augmentation de la cotisation au fonds de travaux',
+};
+const fondsTitle = (choice) => FONDS_TITLES[FONDS_CHOICES.some((c) => c.id === choice) ? choice : null];
+export const isUntouchedFondsTitle = (title) => Object.values(FONDS_TITLES).includes(title);
+const variant = (choice) => FONDS_VARIANTS[FONDS_CHOICES.some((c) => c.id === choice) ? choice : null];
+
+export const isFondsChoice = (v) => v === null || FONDS_CHOICES.some((c) => c.id === v);
+export const FONDS_NUDGE = 'Choisissez la nature de la cotisation au fonds de travaux (information ou décision d\'augmenter) : tant que ce choix manque, le point est traité comme une simple information.';
+export const FONDS_TEMPLATE_ID = 'fonds-travaux';
+
+// True when the text is still one of the untouched model texts.
+export const isUntouchedFondsText = (text) => Object.values(FONDS_VARIANTS).some((v) => v.text === text);
+
+// The fonds resolution items whose choice is still « à choisir ».
+export const pendingFondsChoices = (items) => items.filter((r) => r.templateId === FONDS_TEMPLATE_ID && (r.fondsChoice ?? null) === null);
+
+// Sets the choice and the matching rule. The text is replaced only when
+// replaceText is true; the caller decides after checking isUntouchedFondsText.
+export function setFondsChoice(list, id, choice, { replaceText = false } = {}) {
+  const c = choice === '' || choice === undefined ? null : choice;
+  const v = variant(c);
+  const item = list.items.find((r) => r.id === id);
+  const title = item && isUntouchedFondsTitle(item.title) ? { title: fondsTitle(c) } : {};
+  return updateResolution(list, id, { fondsChoice: c, rule: v.rule, ...title, ...(replaceText ? { text: v.text } : {}) });
+}
 
 export const MODELS = [
   { id: 'bureau', items: [
@@ -36,8 +75,7 @@ export const MODELS = [
       text: 'L\'assemblée générale approuve la répartition des comptes de l\'exercice [EXERCICE] selon les clés de répartition existantes.' },
   ] },
   { id: 'fonds', items: [
-    { templateId: 'fonds-travaux', title: 'Cotisation au fonds de travaux', rule: null,
-      text: 'Cotisation annuelle au fonds de travaux pour l\'exercice [EXERCICE] : [PRÉCISER L\'INFORMATION OU LA DÉCISION ET LE TAUX OU MONTANT].' },
+    { templateId: 'fonds-travaux', title: 'Cotisation au fonds de travaux', rule: 'information', text: FONDS_PENDING_TEXT },
   ] },
   { id: 'budget', items: [
     { templateId: 'budget-revision', title: 'Révision du budget prévisionnel', rule: 'art24',
@@ -88,23 +126,17 @@ function positionFor(items, c) {
 }
 
 // Adds the models missing from the list. Never edits or reorders existing items.
-// options: { fondsChoice: 'information'|'increase', defaultKeyId }.
-// Returns { ok, list, added: [ids] } or { ok:false, error, needsFondsChoice?, list }.
-export function generateMissingModels(list, { fondsChoice, defaultKeyId = null } = {}) {
+// The fonds resolution is created with fondsChoice null (« à choisir »); the choice is made on its card.
+// options: { defaultKeyId }. Returns { ok, list, added: [ids] }.
+export function generateMissingModels(list, { defaultKeyId = null } = {}) {
   const present = new Set(list.items.map((r) => r.templateId).filter(Boolean));
-  const missing = FLAT.filter((m) => !present.has(m.templateId));
-  if (missing.some((m) => m.templateId === 'fonds-travaux') && !FONDS_CHOICES.some((c) => c.id === fondsChoice)) {
-    return { ok: false, needsFondsChoice: true, list,
-      error: 'Choisissez d\'abord la nature du point sur le fonds de travaux : information ou augmentation de la cotisation.' };
-  }
   let cur = list;
   const added = [];
   for (const m of FLAT) {
     if (present.has(m.templateId)) continue;
-    const rule = m.templateId === 'fonds-travaux' ? (fondsChoice === 'increase' ? 'art25' : 'information') : m.rule;
-    const title = m.templateId === 'fonds-travaux' && fondsChoice === 'increase' ? 'Augmentation de la cotisation au fonds de travaux' : m.title;
     const at = positionFor(cur.items, FLAT.indexOf(FLAT.find((x) => x.templateId === m.templateId)));
-    const res = insertResolution(cur, at, { templateId: m.templateId, title, text: m.text, rule, recurrent: true }, defaultKeyId);
+    const res = insertResolution(cur, at, { templateId: m.templateId, title: m.title, text: m.text, rule: m.rule, recurrent: true,
+      ...(m.templateId === FONDS_TEMPLATE_ID ? { fondsChoice: null } : {}) }, defaultKeyId);
     cur = res.list;
     added.push(res.id);
     if (m.group) {

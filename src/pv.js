@@ -7,6 +7,7 @@ import { parseText } from './richtext.js';
 import { passerelleStatus } from './passerelle.js';
 import { withRequiredFigures } from './voting.js';
 import { passerelleOf, articleOf } from './rules.js';
+import { FONDS_NUDGE, pendingFondsChoices } from './resolution-models.js';
 
 const lines = (s) => s.split('\n').map((l) => l.trim()).filter(Boolean);
 
@@ -236,6 +237,9 @@ export function buildMinutes(dossier) {
     }
   }
 
+  for (const r of pendingFondsChoices(resolutions.filter((x) => x.completion !== 'draft' && x.completion !== 'dismissed'))) {
+    warnings.push(`« ${r.title} » : ${FONDS_NUDGE}`);
+  }
   for (const title of bureauMismatches) {
     warnings.push(`« ${title} » : la mention « réputés ne pas avoir participé » est cochée alors que des votes par correspondance sont comptés ; la mention est imprimée sans modifier le décompte.`);
   }

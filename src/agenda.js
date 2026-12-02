@@ -4,6 +4,7 @@
 import { numberResolutions } from './resolutions.js';
 import { parseText } from './richtext.js';
 import { passerelleAllowedFor } from './passerelle.js';
+import { FONDS_NUDGE, pendingFondsChoices } from './resolution-models.js';
 import { articleOf, passerelleOf, proceduresOf } from './rules.js';
 
 
@@ -47,6 +48,7 @@ export function buildAgenda(dossier) {
       budgetYear: m.budgetYear,
     },
     omittedDrafts: draftsOmitted(dossier),
+    warnings: pendingFondsChoices(dossier.resolutions.items.filter(isOnAgenda)).map((r) => FONDS_NUDGE),
     items: dossier.resolutions.items.filter(isOnAgenda).map((r) => ({
       id: r.id,
       label: labels.get(r.id),

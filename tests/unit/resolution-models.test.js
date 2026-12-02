@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyResolutionList, deleteResolution, updateResolution, moveResolution, insertResolution, validateResolutionList } from '../../src/resolutions.js';
-import { MODELS, generateMissingModels } from '../../src/resolution-models.js';
+import { buildAgenda } from '../../src/agenda.js';
+import { MODELS, generateMissingModels, setFondsChoice, isUntouchedFondsText, pendingFondsChoices } from '../../src/resolution-models.js';
 
-const gen = (list, o = {}) => generateMissingModels(list, { fondsChoice: 'information', ...o });
+const gen = (list, o = {}) => generateMissingModels(list, o);
 const tids = (l) => l.items.map((r) => r.templateId);
 const byTid = (l, t) => l.items.find((r) => r.templateId === t);
 
@@ -29,21 +30,61 @@ test('first generation creates every model in canonical order with initial setti
   assert.ok(validateResolutionList(l).ok);
 });
 
-test('fonds de travaux requires an explicit choice and applies its rule', () => {
-  const none = generateMissingModels(emptyResolutionList(), {});
-  assert.equal(none.ok, false);
-  assert.equal(none.needsFondsChoice, true);
-  assert.equal(generateMissingModels(emptyResolutionList(), { fondsChoice: 'bogus' }).ok, false);
-  assert.equal(byTid(gen(emptyResolutionList()).list, 'fonds-travaux').rule, 'information');
-  assert.equal(byTid(gen(emptyResolutionList(), { fondsChoice: 'increase' }).list, 'fonds-travaux').rule, 'art25');
+test('generation needs no fonds choice: the item starts as à choisir with the information rule', () => {
+  const res = generateMissingModels(emptyResolutionList(), {});
+  assert.ok(res.ok);
+  const f = byTid(res.list, 'fonds-travaux');
+  assert.equal(f.rule, 'information');
+  assert.equal(f.fondsChoice, undefined);
+  assert.equal(pendingFondsChoices(res.list.items).length, 1);
+  assert.ok(validateResolutionList(res.list).ok);
 });
 
-test('no choice is needed when the fonds item already exists', () => {
+test('setFondsChoice switches rule and replaces untouched text only when asked', () => {
   const l = gen(emptyResolutionList()).list;
-  const again = generateMissingModels(l, {});
-  assert.ok(again.ok);
-  assert.deepEqual(again.added, []);
-  assert.deepEqual(again.list, l);
+  const id = byTid(l, 'fonds-travaux').id;
+  const inc = setFondsChoice(l, id, 'increase', { replaceText: true });
+  const r = byTid(inc, 'fonds-travaux');
+  assert.equal(r.rule, 'art25');
+  assert.equal(r.fondsChoice, 'increase');
+  assert.ok(!r.text.includes('[PRÉCISER'));
+  assert.ok(isUntouchedFondsText(r.text));
+  assert.equal(pendingFondsChoices(inc.items).length, 0);
+  const kept = byTid(setFondsChoice(updateResolution(l, id, { text: 'Mon texte' }), id, 'information'), 'fonds-travaux');
+  assert.equal(kept.text, 'Mon texte');
+  assert.equal(kept.rule, 'information');
+  assert.equal(isUntouchedFondsText('Mon texte'), false);
+  assert.equal(r.title, 'Augmentation de la cotisation au fonds de travaux');
+  assert.ok(r.text.includes('14-2-1'));
+  assert.equal(byTid(setFondsChoice(l, id, 'information'), 'fonds-travaux').title, 'Information sur la cotisation au fonds de travaux');
+  const own = updateResolution(l, id, { title: 'Mon titre' });
+  assert.equal(byTid(setFondsChoice(own, id, 'increase'), 'fonds-travaux').title, 'Mon titre');
+  const back = byTid(setFondsChoice(inc, id, '', { replaceText: true }), 'fonds-travaux');
+  assert.equal(back.fondsChoice, undefined);
+  assert.equal(back.rule, 'information');
+  assert.equal(back.title, 'Cotisation au fonds de travaux');
+});
+
+test('the fonds choice survives validation (JSON round trip) and bad values are refused', () => {
+  const l = gen(emptyResolutionList()).list;
+  const id = byTid(l, 'fonds-travaux').id;
+  const inc = setFondsChoice(l, id, 'increase', { replaceText: true });
+  const back = validateResolutionList(JSON.parse(JSON.stringify(inc)));
+  assert.ok(back.ok);
+  assert.equal(byTid(back.list, 'fonds-travaux').fondsChoice, 'increase');
+  const bad = JSON.parse(JSON.stringify(inc));
+  bad.items.find((r) => r.templateId === 'fonds-travaux').fondsChoice = 'bogus';
+  assert.equal(validateResolutionList(bad).ok, false);
+});
+
+test('agenda and minutes warn about a pending fonds choice, not for drafts', () => {
+  const l = gen(emptyResolutionList()).list;
+  const id = byTid(l, 'fonds-travaux').id;
+  const dossier = (list) => ({ resolutions: list, building: {}, meeting: {}, register: { holders: [], keys: [] } });
+  assert.deepEqual(buildAgenda(dossier(l)).warnings, []);
+  const ready = updateResolution(l, id, { completion: 'ready' });
+  assert.equal(buildAgenda(dossier(ready)).warnings.length, 1);
+  assert.deepEqual(buildAgenda(dossier(setFondsChoice(ready, id, 'information'))).warnings, []);
 });
 
 test('regeneration restores only deleted models, in place, keeping edits and order', () => {
@@ -58,7 +99,7 @@ test('regeneration restores only deleted models, in place, keeping edits and ord
   l = deleteResolution(l, idOf('comptes-fonds'));
   l = deleteResolution(l, idOf('marches'));
   const edited = JSON.stringify(l.items.map((r) => [r.id, r.title, r.rule]));
-  const res = gen(l, { fondsChoice: 'increase' });
+  const res = gen(l);
   assert.deepEqual(res.added.length, 3);
   const out = res.list;
   assert.deepEqual(out.items.map((r) => r.templateId ?? 'custom'), before.map((t) => t ?? 'custom'));

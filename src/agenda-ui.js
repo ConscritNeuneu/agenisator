@@ -82,6 +82,10 @@ export function mountAgendaPreview({ container, openButton, closeButton, printBu
     const omitted = agenda.omittedDrafts ?? [];
     note.hidden = !omitted.length;
     note.textContent = omitted.length ? draftsNote(omitted) : '';
+    const warns = agenda.warnings ?? [];
+    const list = container.querySelector('.agenda-warnings');
+    list.hidden = !warns.length;
+    list.replaceChildren(...warns.map((w) => el('li', '', w)));
     setOpen(true);
   };
   openButton.addEventListener('click', () => show(buildAgenda(getDossier())));

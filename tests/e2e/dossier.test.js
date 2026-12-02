@@ -98,7 +98,6 @@ test('dossier workflow: register, resolutions, publication, correspondence, atte
   assert.equal(reg.holders.reduce((s, h) => s + h.weights['Tantièmes Généraux'], 0), 3900);
 
   // Resolutions: models, then keep only some as non-draft
-  await choose('#fonds-choice', 'information');
   await ff.click('#generate-models');
   await waitFor(async () => (await stored()).resolutions.items.length === 14, 'models');
   const ready = { r1: 'ready', r5: 'ready', r6: 'ready', r7: 'ready', r10: 'ready', r11: 'ready', r13: 'ready', r14: 'ready' };
