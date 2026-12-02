@@ -163,3 +163,12 @@ test('the council model sets the council kind and no other model does', () => {
   const r = generateMissingModels(emptyResolutionList());
   assert.deepEqual(r.list.items.filter((x) => x.kind === 'council').map((x) => x.templateId), ['conseil-syndical']);
 });
+
+test('generated bureau models carry the bureau kind', async () => {
+  const { generateMissingModels } = await import('../../src/resolution-models.js');
+  const { emptyResolutionList } = await import('../../src/resolutions.js');
+  const { list } = generateMissingModels(emptyResolutionList());
+  const bureau = list.items.filter((r) => ['president', 'scrutateur-1', 'scrutateur-2', 'secretaire'].includes(r.templateId));
+  assert.equal(bureau.length, 4);
+  assert.ok(bureau.every((r) => r.kind === 'bureau'));
+});

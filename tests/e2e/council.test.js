@@ -124,11 +124,14 @@ test('council UI lives only in the marked card; the marker is editable', async (
   assert.equal(await ff.run('return document.querySelectorAll(".resolution[data-id=r2] .council-panel, .resolution[data-id=r2] .ballot-open").length'), 1); // r2 only has its normal Voter
   assert.equal(await ff.run('return document.querySelectorAll(".resolution[data-id=r1] .ballot-open").length'), 0);
   assert.equal(await ff.run('return document.querySelectorAll(".resolution[data-id=r1] .res-kind-badge").length'), 1);
+  // Type is the first setting and lists ordinaire, bureau, conseil syndical.
+  assert.equal(await ff.run('return document.querySelector(".resolution[data-id=r1] .res-settings select").classList.contains("res-kind")'), true);
+  assert.deepEqual(await ff.run('return [...document.querySelectorAll(".resolution[data-id=r1] .res-kind option")].map((o) => o.value)'), ['', 'bureau', 'council']);
   // Unmark r1, mark r2.
   await choose('.resolution[data-id="r1"] .res-kind', '');
   await choose('.resolution[data-id="r2"] .res-kind', 'council');
   const d = await stored();
-  assert.deepEqual(d.resolutions.items.map((r) => r.kind ?? null), [null, 'council']);
+  assert.deepEqual(d.resolutions.items.map((r) => r.kind ?? null), ['ordinary', 'council']);
   assert.equal(await ff.run('return document.querySelectorAll(".council-panel").length'), 1);
   assert.equal(await ff.run('return document.querySelectorAll(".resolution[data-id=r2] .council-panel").length'), 1);
 });
