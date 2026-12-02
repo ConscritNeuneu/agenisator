@@ -1,6 +1,7 @@
 // DOM for the agenda preview/print. Read-only: never commits or saves anything.
 // Entered content is only put into the page with textContent.
 import { buildAgenda } from './agenda.js';
+import { setPrintPreview } from './print-preview.js';
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -72,8 +73,7 @@ export function renderAgenda(target, agenda) {
 export function mountAgendaPreview({ container, openButton, closeButton, printButton, getDossier }) {
   const page = container.querySelector('.agenda-page');
   const setOpen = (open) => {
-    container.hidden = !open;
-    document.body.classList.toggle('agenda-previewing', open);
+    setPrintPreview('agenda', open);
   };
   const show = (agenda) => {
     renderAgenda(page, agenda);

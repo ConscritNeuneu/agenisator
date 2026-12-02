@@ -1,6 +1,7 @@
 // DOM for the minutes (PV): editing form and read-only print preview.
 // Entered content is only put into the page with textContent. Preview never saves anything.
 import { buildMinutes } from './pv.js';
+import { setPrintPreview } from './print-preview.js';
 import { renderBlocks } from './agenda-ui.js';
 import { createEmptyMinutes } from './minutes.js';
 
@@ -209,8 +210,7 @@ export function initMinutesUi({ getDossier, commit }) {
   const container = $('pv-preview');
   const page = container.querySelector('.pv-page');
   const setOpen = (open) => {
-    container.hidden = !open;
-    document.body.classList.toggle('pv-previewing', open);
+    setPrintPreview('pv', open);
   };
   $('pv-open').addEventListener('click', () => {
     const pv = buildMinutes(getDossier());

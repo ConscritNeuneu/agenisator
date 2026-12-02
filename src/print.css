@@ -14,8 +14,8 @@
 
 @page { size: A4; margin: 18mm; }
 @media print {
-  body.agenda-previewing > *:not(#agenda-preview) { display: none !important; }
-  body.agenda-previewing { max-width: none; margin: 0; padding: 0; font-family: serif; font-size: 11pt; color: #000; }
+  body[data-print-preview="agenda"] > *:not(#agenda-preview) { display: none !important; }
+  body[data-print-preview="agenda"] { max-width: none; margin: 0; padding: 0; font-family: serif; font-size: 11pt; color: #000; }
   .agenda-actions { display: none; }
 }
 
@@ -38,8 +38,8 @@
 .pv-signature-role, .pv-signature-name { margin: 0; }
 .pv-signature-space { height: 28mm; border-bottom: 1px solid #000; margin-top: .3em; }
 @media print {
-  body.pv-previewing > *:not(#pv-preview) { display: none !important; }
-  body.pv-previewing { max-width: none; margin: 0; padding: 0; font-family: serif; font-size: 11pt; color: #000; }
+  body[data-print-preview="pv"] > *:not(#pv-preview) { display: none !important; }
+  body[data-print-preview="pv"] { max-width: none; margin: 0; padding: 0; font-family: serif; font-size: 11pt; color: #000; }
   .pv-warnings { display: none; }
 }
 .pv-event-headline { font-weight: bold; margin: 0 0 .2em; }
