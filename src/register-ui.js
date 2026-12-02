@@ -20,13 +20,14 @@ export function initRegisterUi(ctx) {
     table.hidden = reg.holders.length === 0;
     if (!reg.holders.length) return;
     const head = table.createTHead().insertRow();
-    for (const h of ['Nom du copropriétaire', 'Numéro des lots', ...reg.keys]) {
+    for (const h of ['Nom du copropriétaire', 'Numéro des lots', 'Commentaire', ...reg.keys]) {
       const th = document.createElement('th'); th.textContent = h; head.appendChild(th);
     }
     const body = table.createTBody();
     for (const h of reg.holders) {
       const tr = body.insertRow();
-      for (const v of [h.name, h.lots.join(','), ...reg.keys.map((k) => String(h.weights[k]))]) {
+      tr.dataset.holderId = h.id;
+      for (const v of [h.name, h.lots.join(','), h.comment ?? '', ...reg.keys.map((k) => String(h.weights[k]))]) {
         tr.insertCell().textContent = v; // textContent: formula-like text stays literal
       }
     }

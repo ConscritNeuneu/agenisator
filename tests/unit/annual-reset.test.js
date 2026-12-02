@@ -121,3 +121,9 @@ test('the preferred venue is kept by the reset and prefilled into the cleared me
   assert.equal(n.meeting.date, '');
   assert.equal(validateDossier(n).ok, true);
 });
+
+test('annual reset keeps register holder comments', () => {
+  const d = createEmptyDossier();
+  d.register = { keys: ['Tantièmes Généraux'], holders: [{ id: 'h1', name: 'A', lots: ['1'], comment: 'à relire', weights: { 'Tantièmes Généraux': 1 } }] };
+  assert.equal(applyAnnualReset(d).register.holders[0].comment, 'à relire');
+});

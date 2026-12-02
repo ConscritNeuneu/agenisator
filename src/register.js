@@ -8,6 +8,7 @@ import { isObj } from './util.js';
 
 export const NAME_HEADER = 'Nom du copropriétaire';
 export const LOTS_HEADER = 'Numéro des lots';
+export const COMMENT_HEADER = 'Commentaire';
 export const GENERAL_KEY = 'Tantièmes Généraux';
 export const MAX_WEIGHT = 10_000_000;
 
@@ -40,6 +41,8 @@ export function validateRegister(input) {
     if (!Array.isArray(h.lots) || h.lots.length === 0 || h.lots.some((l) => typeof l !== 'string' || l === '')) {
       return bad(`Copropriétaire ${h.id} : lots invalides.`);
     }
+    // The comment is optional in older data.
+    if (h.comment !== undefined && typeof h.comment !== 'string') return bad(`Copropriétaire ${h.id} : commentaire invalide.`);
     if (!isObj(h.weights)) return bad(`Copropriétaire ${h.id} : tantièmes invalides.`);
     const weights = {};
     for (const k of keys) {
@@ -47,7 +50,7 @@ export function validateRegister(input) {
       if (!Number.isInteger(w) || w < 0 || w > MAX_WEIGHT) return bad(`Copropriétaire ${h.id} : tantièmes « ${k} » invalides.`);
       weights[k] = w;
     }
-    out.push({ id: h.id, name: h.name, lots: [...h.lots], weights });
+    out.push({ id: h.id, name: h.name, lots: [...h.lots], comment: h.comment ?? '', weights });
   }
   return { ok: true, errors: [], register: { keys: [...keys], holders: out } };
 }
@@ -70,7 +73,12 @@ export function parseRegisterCsv(text) {
   const headerRow = records[0].row;
   if (header[0] !== NAME_HEADER) err(headerRow, 'A', 'bad-header', `La première colonne doit s'intituler « ${NAME_HEADER} ».`);
   if (header[1] !== LOTS_HEADER) err(headerRow, 'B', 'bad-header', `La deuxième colonne doit s'intituler « ${LOTS_HEADER} ».`);
-  if (header[2] !== GENERAL_KEY) err(headerRow, 'C', 'bad-header', `La troisième colonne doit s'intituler « ${GENERAL_KEY} ».`);
+  // Optional comment column between the lots and the tantièmes keys.
+  const hasComment = header[2] === COMMENT_HEADER;
+  const keyStart = hasComment ? 3 : 2;
+  if (header[keyStart] !== GENERAL_KEY) {
+    err(headerRow, hasComment ? 'D' : 'C', 'bad-header', `La ${hasComment ? 'quatrième' : 'troisième'} colonne doit s'intituler « ${GENERAL_KEY} ».`);
+  }
   const seen = new Set();
   header.forEach((h, i) => {
     const col = String.fromCharCode(65 + (i % 26));
@@ -80,7 +88,7 @@ export function parseRegisterCsv(text) {
   });
   if (errors.length) return { ok: false, errors, warnings };
 
-  const keys = header.slice(2);
+  const keys = header.slice(keyStart);
   const holders = [];
   const lotOwner = new Map();
   const rowSignatures = new Map();
@@ -94,9 +102,10 @@ export function parseRegisterCsv(text) {
     const lots = cells[1].split(',').map((l) => l.trim());
     if (name === '') err(row, NAME_HEADER, 'missing-name', 'Nom du copropriétaire manquant.');
     if (cells[1].trim() === '' || lots.some((l) => l === '')) err(row, LOTS_HEADER, 'missing-lots', 'Numéro de lot manquant.');
+    const comment = hasComment ? cells[2].trim() : '';
     const weights = {};
     keys.forEach((k, i) => {
-      const raw = cells[2 + i].trim();
+      const raw = cells[keyStart + i].trim();
       if (raw === '') {
         err(row, k, 'blank-weight', 'Tantièmes vides : saisir 0 explicitement pour un poids nul.');
       } else if (!/^\d+$/.test(raw)) {
@@ -127,7 +136,7 @@ export function parseRegisterCsv(text) {
     if (errors.length > before) continue;
 
     rowSignatures.set(signature, row);
-    holders.push({ id: `h${holders.length + 1}`, name, lots, weights });
+    holders.push({ id: `h${holders.length + 1}`, name, lots, comment, weights });
     if (weights[GENERAL_KEY] === 0) {
       warnings.push({ row, column: GENERAL_KEY, code: 'general-zero', message: `${name} : tantièmes généraux à 0, à vérifier avant tout scrutin.` });
     }
@@ -141,8 +150,8 @@ export function parseRegisterCsv(text) {
 }
 
 export function exportRegisterCsv(register) {
-  const rows = [[NAME_HEADER, LOTS_HEADER, ...register.keys]];
-  for (const h of register.holders) rows.push([h.name, h.lots.join(','), ...register.keys.map((k) => String(h.weights[k]))]);
+  const rows = [[NAME_HEADER, LOTS_HEADER, COMMENT_HEADER, ...register.keys]];
+  for (const h of register.holders) rows.push([h.name, h.lots.join(','), h.comment ?? '', ...register.keys.map((k) => String(h.weights[k]))]);
   return formatCsv(rows);
 }
 

@@ -85,3 +85,12 @@ test('export gives a CSV that re-imports identically', async () => {
   await ff.click('#register-confirm');
   assert.deepEqual(JSON.parse(await stored()).register, first);
 });
+
+test('comment column is imported, stored and shown in the register table', async () => {
+  const csv = `${'Nom du copropriétaire;Numéro des lots;Commentaire;Tantièmes Généraux'}\r\nDupont;1;"Syndic bénévole; absent en juin";150\r\n`;
+  await ff.sendKeys('#register-file', csvFile('c.csv', csv));
+  await wait();
+  await ff.click('#register-confirm');
+  assert.equal(JSON.parse(await stored()).register.holders[0].comment, 'Syndic bénévole; absent en juin');
+  assert.match(await ff.text('#register-table'), /absent en juin/);
+});
