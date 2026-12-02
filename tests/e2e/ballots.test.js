@@ -278,3 +278,29 @@ test('vote time: edit before recording, nudge, PV shows it, edit afterwards keep
   await ff.click('#info-confirm');
   assert.equal((await stored()).ballots.items[1].time, '11:15');
 });
+
+test('card shows the result lines from the snapshot (one contre, named), not for replaced ballots, unchanged by later attendance', async () => {
+  await prepare();
+  await ff.click('.ballot-row[data-resolution="r1"] .ballot-open');
+  await choose('tr[data-holder="h1"] .ballot-choice', 'pour');
+  await choose('tr[data-holder="h2"] .ballot-choice', 'contre');
+  await ff.click('#ballot-record');
+  const sel = '.ballot-row[data-resolution="r1"] .ballot-result';
+  const before = await ff.text(sel);
+  assert.match(before, /Vote POUR : 1 copropriétaire sur 3, représentant 100\/600 tantièmes\./);
+  assert.match(before, /Vote CONTRE : 1 copropriétaire sur 3, représentant 200\/600 tantièmes : Beta \(200\)\./);
+  assert.match(before, /Ne participe pas au vote : 1 copropriétaire sur 3, représentant 300\/600 tantièmes\./);
+  assert.doesNotMatch(before, /S'abstien/);
+  // later attendance change does not rewrite the card
+  await choose('tr[data-holder="h2"] .att-status', 'absent');
+  await wait();
+  assert.equal(await ff.text(sel), before);
+  // a revote replacing the first ballot: only the operative one shows the lines
+  await ff.click('.ballot-row[data-resolution="r1"] .ballot-open');
+  await choose('tr[data-holder="h1"] .ballot-choice', 'pour');
+  await ff.type('#ballot-link-reason', 'Erreur de décompte');
+  await ff.click('input[name="ballot-operative"][value="new"]');
+  await ff.click('#ballot-record');
+  const count = await ff.run('return document.querySelectorAll(arguments[0]).length', ['.ballot-row[data-resolution="r1"] .ballot-result']);
+  assert.equal(count, 1);
+});

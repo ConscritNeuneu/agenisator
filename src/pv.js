@@ -37,7 +37,7 @@ function agendaReference(dossier, snapshot) {
   return `Texte soumis au vote différent du texte notifié : point ${item.label} de l'ordre du jour (${when}).`;
 }
 
-function summarize(snapshot) {
+export function summarize(snapshot) {
   const c = snapshot.calculation;
   const inCollege = snapshot.entries.filter((e) => e.inCollege && c.holders.find((h) => h.holderId === e.holderId)?.counted);
   const named = (choice) => inCollege.filter((e) => e.participating && e.choice === choice).map((e) => ({ name: e.name, weight: e.effectiveWeight }));
@@ -64,6 +64,8 @@ function summarize(snapshot) {
     // Opponents are named: on adoption the contre voters; on rejection those who voted in favour.
     namedOpposition: adopted ? { kind: 'contre', holders: contre } : { kind: 'favorable', holders: pour },
     abstainers,
+    // Named lists per choice, for wording that lets the caller choose which lines carry names.
+    holders: { pour, contre, abstention: abstainers },
     requirement: (REQUIREMENTS[snapshot.votingRule] ?? (() => ''))(withRequiredFigures(c)),
   };
 }

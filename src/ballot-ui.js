@@ -6,6 +6,8 @@ import {
 import { votingArticleOf } from './rules.js';
 import { numberResolutions } from './resolutions.js';
 import { createDialog } from './dialog.js';
+import { summarize } from './pv.js';
+import { cardVoteLines } from './vote-wording.js';
 import { clock } from './util.js';
 import { passerelleStatus, skipPasserelle, selectForPasserelle, firstRoundOf } from './passerelle.js';
 import {
@@ -366,6 +368,12 @@ export function initBallotUi(ctx) {
         if (r.completion === 'dismissed') { row.classList.add('ballot-dismissed'); line.append(el('span', { className: 'ballot-dismissed-flag', textContent: ' [scrutin écarté]' })); }
         if (b.operative === false) line.append(el('span', { className: 'not-operative', textContent: ' [non retenu]' }));
         row.append(line);
+        // Result wording under operative ballots only, from the recorded snapshot.
+        if (b.operative !== false) {
+          const box = el('span', { className: 'ballot-result' });
+          for (const l of cardVoteLines(summarize(b))) box.append(el('span', { className: `ballot-result-line ballot-result-${l.key}`, textContent: l.text }));
+          row.append(box);
+        }
       } else if (b.kind === 'no-decision') {
         row.append(el('span', { className: 'ballot-recorded no-decision', textContent: ` ${b.time} — sans décision : ${b.reason}` }));
       } else row.append(el('span', { className: 'ballot-recorded', textContent: ` ${b.time} — discuté` }));
