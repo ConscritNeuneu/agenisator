@@ -1,0 +1,146 @@
+// DOM for the resolution working list. All logic is in resolutions.js and richtext.js.
+// Entered content is only ever put into the page with textContent.
+import {
+  RULES, COMPLETIONS, insertResolution, moveResolution, updateResolution, deleteResolution,
+} from './resolutions.js';
+import { parseText } from './richtext.js';
+
+function el(tag, props = {}, ...children) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'class') e.className = v;
+    else if (k in e) e[k] = v;
+    else e.setAttribute(k, v);
+  }
+  for (const c of children) e.append(c);
+  return e;
+}
+
+function renderDisplay(target, text) {
+  target.replaceChildren();
+  for (const block of parseText(text)) {
+    if (block.type === 'paragraph') {
+      const p = el('p');
+      block.lines.forEach((line, i) => {
+        if (i) p.append(document.createElement('br'));
+        p.append(document.createTextNode(line));
+      });
+      target.append(p);
+    } else {
+      const table = el('table', { class: 'res-table' });
+      const head = el('tr');
+      for (const c of block.header) head.append(el('th', { textContent: c }));
+      table.append(el('thead', {}, head));
+      const body = el('tbody');
+      for (const row of block.rows) {
+        const tr = el('tr');
+        for (const c of row) tr.append(el('td', { textContent: c }));
+        body.append(tr);
+      }
+      table.append(body);
+      target.append(table);
+    }
+  }
+}
+
+function select(cls, options, value, label) {
+  const s = el('select', { class: cls, ariaLabel: label });
+  for (const o of options) s.append(el('option', { value: o.id, textContent: o.label }));
+  s.value = value;
+  return s;
+}
+
+// getList(): current list. commit(list): validates and saves, returns true on success.
+// getKeys(): [{id, label}] from the voting register (may be empty before it exists).
+export function mountResolutions({ container, getList, commit, getKeys = () => [] }) {
+  let pendingDelete = null;
+
+  const firstKeyId = () => getKeys()[0]?.id ?? null;
+
+  function change(list, rerender = true) {
+    if (commit(list) && rerender) render();
+  }
+
+  function itemView(r, index) {
+    const list = getList();
+    const keys = getKeys();
+    const keyOptions = keys.length ? keys : [{ id: '', label: 'Première clé du registre' }];
+    const display = el('div', { class: 'res-display' });
+    renderDisplay(display, r.text);
+
+    const title = el('input', { class: 'res-title', type: 'text', value: r.title, ariaLabel: 'Titre' });
+    title.addEventListener('input', () => change(updateResolution(getList(), r.id, { title: title.value }), false));
+    const text = el('textarea', { class: 'res-text', rows: 6, wrap: 'soft', value: r.text, ariaLabel: 'Texte' });
+    text.addEventListener('input', () => {
+      change(updateResolution(getList(), r.id, { text: text.value }), false);
+      renderDisplay(display, text.value);
+    });
+
+    const rule = select('res-rule', RULES, r.rule, 'Règle');
+    rule.addEventListener('change', () => change(updateResolution(getList(), r.id, { rule: rule.value })));
+    const key = select('res-key', keyOptions, r.keyId ?? keyOptions[0].id, 'Clé de tantièmes');
+    key.addEventListener('change', () => change(updateResolution(getList(), r.id, { keyId: key.value || null })));
+    const recurrent = el('input', { class: 'res-recurrent', type: 'checkbox', checked: r.recurrent });
+    recurrent.addEventListener('change', () => change(updateResolution(getList(), r.id, { recurrent: recurrent.checked }), false));
+    const completion = select('res-completion', COMPLETIONS, r.completion, 'Avancement');
+    completion.addEventListener('change', () => change(updateResolution(getList(), r.id, { completion: completion.value }), false));
+
+    const button = (cls, label, fn, disabled = false) => {
+      const b = el('button', { class: cls, type: 'button', textContent: label, disabled });
+      b.addEventListener('click', fn);
+      return b;
+    };
+    const controls = el('div', { class: 'res-controls' },
+      button('res-up', 'Monter', () => change(moveResolution(getList(), r.id, index - 1)), index === 0),
+      button('res-down', 'Descendre', () => change(moveResolution(getList(), r.id, index + 1)), index === list.items.length - 1),
+      button('res-insert-before', 'Insérer avant', () => insertAt(index)),
+    );
+    if (pendingDelete === r.id) {
+      controls.append(
+        el('span', { class: 'res-delete-prompt', textContent: 'Supprimer cette résolution ?' }),
+        button('res-delete-confirm', 'Confirmer la suppression', () => {
+          pendingDelete = null;
+          change(deleteResolution(getList(), r.id));
+        }),
+        button('res-delete-cancel', 'Annuler', () => { pendingDelete = null; render(); }),
+      );
+    } else {
+      controls.append(button('res-delete', 'Supprimer', () => { pendingDelete = r.id; render(); }));
+    }
+
+    return el('li', { class: 'resolution', 'data-id': r.id },
+      el('h3', { class: 'res-number', textContent: `Résolution ${index + 1} (numéro provisoire)` }),
+      el('label', {}, 'Titre ', title),
+      el('label', {}, 'Texte ', text),
+      el('div', { class: 'res-settings' },
+        el('label', {}, 'Règle ', rule),
+        el('label', {}, 'Clé ', key),
+        el('label', {}, recurrent, ' Récurrente'),
+        el('label', {}, 'Avancement ', completion)),
+      el('div', { class: 'res-preview' }, el('strong', { textContent: 'Aperçu' }), display),
+      controls);
+  }
+
+  function insertAt(index) {
+    const { list, id } = insertResolution(getList(), index, {}, firstKeyId());
+    if (commit(list)) {
+      render();
+      container.querySelector(`[data-id="${id}"] .res-title`)?.focus();
+    }
+  }
+
+  function render() {
+    const list = getList();
+    container.replaceChildren();
+    if (!list.items.length) container.append(el('p', { class: 'res-empty', textContent: 'Aucune résolution pour le moment.' }));
+    const ol = el('ol', { class: 'res-list' });
+    list.items.forEach((r, i) => ol.append(itemView(r, i)));
+    container.append(ol);
+    const add = el('button', { id: 'add-resolution', type: 'button', textContent: 'Ajouter une résolution à la fin' });
+    add.addEventListener('click', () => insertAt(getList().items.length));
+    container.append(add);
+  }
+
+  render();
+  return { render };
+}

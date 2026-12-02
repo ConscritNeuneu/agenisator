@@ -3,6 +3,7 @@ import { createEmptyDossier, validateDossier } from './dossier.js';
 import { loadDossier } from './storage.js';
 import { initRegisterUi } from './register-ui.js';
 import { exportDossier, parseBackup } from './backup.js';
+import { mountResolutions } from './resolutions-ui.js';
 import { commitDossier } from './save.js';
 import { showSaveProblem, hideSaveProblem, wireSaveProblem } from './save-ui.js';
 
@@ -11,6 +12,7 @@ const storage = window.localStorage;
 
 let dossier;
 let pendingImport = null;
+let resolutionsView;
 let registerUi;
 let unsaved = null; // edits that could not be saved; still shown in the form
 
@@ -125,12 +127,13 @@ function confirmImport() {
   dossier = replacement;
   closePreview();
   render();
+  resolutionsView.render();
   registerUi.refresh();
   notify('Dossier restauré.', 'info');
 }
 
 function retrySave() {
-  persist(readForm());
+  persist({ ...readForm(), resolutions: (unsaved || dossier).resolutions });
 }
 
 function exportUnsaved() {
@@ -148,6 +151,8 @@ function reloadStored() {
   unsaved = null;
   hideSaveProblem();
   render();
+  resolutionsView.render();
+  registerUi.refresh();
   notify('Dossier rechargé depuis l\'enregistrement.', 'info');
 }
 
@@ -163,7 +168,21 @@ function init() {
     }
   }
   render();
-  registerUi = initRegisterUi({ getDossier: () => dossier, commit: persist, notify });
+  resolutionsView = mountResolutions({
+    container: $('resolutions'),
+    getList: () => dossier.resolutions,
+    commit: (list) => persist({ ...dossier, resolutions: list }),
+    getKeys: () => (dossier.register?.keys ?? []).map((k) => ({ id: k, label: k })),
+  });
+  registerUi = initRegisterUi({
+    getDossier: () => dossier,
+    commit: (next) => {
+      const result = persist(next);
+      resolutionsView.render(); // key options follow the register
+      return result;
+    },
+    notify,
+  });
   $('dossier-form').addEventListener('input', onEdit);
   wireSaveProblem({ onRetry: retrySave, onExport: exportUnsaved, onReload: reloadStored });
   $('export-button').addEventListener('click', exportCurrent);

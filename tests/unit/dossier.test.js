@@ -81,3 +81,20 @@ test('validation does not mutate input and returns a copy', () => {
   r.dossier.building.name = 'Autre';
   assert.equal(d.building.name, 'Résidence Test');
 });
+
+test('resolutions survive validation and old dossiers without them get an empty list', async () => {
+  const { createEmptyDossier, validateDossier } = await import('../../src/dossier.js');
+  const { insertResolution } = await import('../../src/resolutions.js');
+  const d = createEmptyDossier();
+  d.resolutions = insertResolution(d.resolutions, 0, { title: 'A', text: 'x' }).list;
+  const v = validateDossier(JSON.parse(JSON.stringify(d)));
+  assert.equal(v.ok, true);
+  assert.deepEqual(v.dossier.resolutions, d.resolutions);
+  const old = JSON.parse(JSON.stringify(createEmptyDossier()));
+  delete old.resolutions;
+  const vo = validateDossier(old);
+  assert.equal(vo.ok, true);
+  assert.deepEqual(vo.dossier.resolutions.items, []);
+  d.resolutions.items[0].rule = 'bogus';
+  assert.equal(validateDossier(JSON.parse(JSON.stringify(d))).ok, false);
+});
