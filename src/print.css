@@ -39,3 +39,5 @@
   body.pv-previewing { max-width: none; margin: 0; padding: 0; font-family: serif; font-size: 11pt; color: #000; }
   .pv-warnings { display: none; }
 }
+.pv-event-headline { font-weight: bold; margin: 0 0 .2em; }
+.pv-event-lines { margin: 0 0 .8em; }

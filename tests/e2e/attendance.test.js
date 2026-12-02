@@ -63,3 +63,25 @@ test('unusual mandate prompts and is acknowledged with an explanation', async ()
   const d = await stored();
   assert.equal(d.attendance.acknowledgments['unusual-mandate:h2'].explanation, 'Mandat manuscrit vérifié');
 });
+
+test('record an arrival event in the interface, with proposal, confirmation and persistence', async () => {
+  await importRegister();
+  await choose('tr[data-holder="h2"] .att-status', 'represented');
+  await choose('tr[data-holder="h2"] .att-proxy', 'external');
+  await ff.type('.att-external', 'Tiers');
+  await ff.click('#attendance-allocator');
+  await ff.run('document.querySelector(".att-events").open = true');
+  await choose('.ev-kind', 'arrival');
+  await choose('.ev-subject', 'holder:h2');
+  await ff.run('const t = document.querySelector(".ev-time"); t.value = "09:30";');
+  await ff.click('.ev-propose');
+  assert.match(await ff.text('.ev-proposal'), /Beta/);
+  await ff.click('.ev-confirm');
+  const d = await stored();
+  assert.equal(d.attendance.entries.h2.status, 'present');
+  assert.equal(d.attendance.events.length, 1);
+  assert.equal(d.attendance.events[0].time, '09:30');
+  assert.match(await ff.text('.ev-list'), /Arrivée de Beta à 09 h 30/);
+  await ff.reload();
+  assert.match(await ff.text('.ev-list'), /Arrivée de Beta/);
+});

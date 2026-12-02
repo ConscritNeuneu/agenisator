@@ -2,7 +2,7 @@
 // edits to the working resolutions or later attendance changes never rewrite a recorded ballot.
 // Deliberately carries no override data: that stays in the interface and the JSON.
 import { numberResolutions, RULES } from './resolutions.js';
-import { openingTotals } from './attendance.js';
+import { openingTotals, openingEntries, describeEvent } from './attendance.js';
 import { parseText } from './richtext.js';
 import { passerelleStatus } from './passerelle.js';
 
@@ -70,10 +70,19 @@ export function buildMinutes(dossier) {
   const printed = (r) => recorded.has(r.id) && r.completion !== 'draft';
   const labels = new Map(numberResolutions(dossier.resolutions, printed).map((n) => [n.id, n.label]));
 
+  // Attendance events go where they happened: after the afterBallots-th recorded item (omitted drafts keep their slot).
+  const eventItem = (e) => ({ kind: 'event', time: e.time, ...describeEvent(e, register) });
+  const pending = [...dossier.attendance.events];
+  const items = [];
+  const flushEvents = (before) => {
+    while (pending.length && pending[0].afterBallots < before) items.push(eventItem(pending.shift()));
+  };
   const skips = new Map((dossier.ballots.skips ?? []).map((k) => [k.resolutionId, k.reason]));
   const hasSecond = new Set(snapshots.filter((s) => s.round === 2).map((s) => s.firstRoundId));
   const bureauMismatches = [];
-  const items = snapshots.filter((s) => labels.has(s.resolutionId)).map((s) => {
+  for (const s of snapshots) {
+    flushEvents(s.position);
+    if (!labels.has(s.resolutionId)) continue;
     const article = PASSERELLE_ARTICLE[s.rule];
     const second = s.round === 2;
     const first = !second && s.kind === 'ballot' && hasSecond.has(s.id);
@@ -82,7 +91,7 @@ export function buildMinutes(dossier) {
     const summary = s.kind === 'ballot' ? summarize(s) : null;
     const mismatch = Boolean(sentence && summary.correspondence.voters.count > 0);
     if (mismatch) bureauMismatches.push(s.title);
-    return {
+    items.push({
       bureauSentence: sentence ? BUREAU_SENTENCE : null,
       bureauMismatch: mismatch,
       label: labels.get(s.resolutionId),
@@ -100,18 +109,21 @@ export function buildMinutes(dossier) {
       noDecision: s.kind === 'no-decision'
         ? { reason: s.reason, firstRound: s.firstRoundId ? summarize(byBallotId.get(s.firstRoundId)) : null }
         : null,
-    };
-  });
+    });
+  }
+  flushEvents(Infinity);
 
-  const totals = openingTotals(dossier.attendance, register);
+  // The attendance list is the opening attendance: later events are printed in the proceedings.
+  const opening = { ...dossier.attendance, entries: openingEntries(dossier.attendance) };
+  const totals = openingTotals(opening, register);
   const weight = (b) => b.weights[generalKey] ?? 0;
   const groupDefs = [['present', 'Copropriétaires présents'], ['represented', 'Copropriétaires représentés'], ['absent', 'Copropriétaires absents et non représentés']];
   const holderName = (id) => register.holders.find((h) => h.id === id)?.name ?? id;
   const groups = groupDefs.map(([kind, label]) => {
     const holders = register.holders
-      .filter((h) => (dossier.attendance.entries[h.id]?.status ?? 'absent') === kind)
+      .filter((h) => (opening.entries[h.id]?.status ?? 'absent') === kind)
       .map((h) => {
-        const e = dossier.attendance.entries[h.id];
+        const e = opening.entries[h.id];
         const proxy = kind === 'represented' && e?.proxy ? (e.proxy.type === 'holder' ? holderName(e.proxy.holderId) : e.proxy.name) : null;
         return { name: h.name, weight: h.weights[generalKey] ?? 0, proxy };
       });
