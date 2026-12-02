@@ -138,6 +138,6 @@ for (const [first, second, title] of [['#pv-open', '#agenda-open', /Ordre du jou
     assert.match(text, title);
     assert.ok(text.trim().length > 200);
     await ff.click(kind === 'pv' ? '#pv-close' : '#agenda-close');
-    assert.equal(await ff.run('return document.body.dataset.printPreview'), undefined);
+    assert.equal(await ff.run('return document.body.dataset.printPreview ?? null'), null);
   });
 }
