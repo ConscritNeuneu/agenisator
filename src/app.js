@@ -1,5 +1,5 @@
 // Browser UI. Voting and validation logic live in other modules.
-import { createEmptyDossier, validateDossier } from './dossier.js';
+import { createEmptyDossier, validateDossier, prefillVenue } from './dossier.js';
 import { loadDossier } from './storage.js';
 import { initRegisterUi } from './register-ui.js';
 import { exportDossier, parseBackup } from './backup.js';
@@ -35,6 +35,8 @@ let unsaved = null; // edits that could not be saved; still shown in the form
 const FIELDS = [
   ['building-name', 'building', 'name', 'text'],
   ['building-address', 'building', 'address', 'text'],
+  ['building-preferred-place', 'building', 'preferredPlace', 'text'],
+  ['building-preferred-host', 'building', 'preferredHost', 'text'],
   ['meeting-date', 'meeting', 'date', 'text'],
   ['meeting-place', 'meeting', 'place', 'text'],
   ['meeting-host', 'meeting', 'host', 'text'],
@@ -92,8 +94,11 @@ function persist(next) {
   return true;
 }
 
-function onEdit() {
-  persist(readForm());
+function onEdit(ev) {
+  // Typing a usual venue prefills an empty meeting place/host; typed meeting text is never overwritten.
+  const venue = ev?.target?.id?.startsWith('building-preferred');
+  const saved = persist(venue ? prefillVenue(readForm()) : readForm());
+  if (venue && saved) render();
 }
 
 function download(text, filename) {

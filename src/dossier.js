@@ -15,7 +15,8 @@ export function createEmptyDossier() {
     schemaVersion: SCHEMA_VERSION,
     revision: 0,
     // Building identity: reused from year to year.
-    building: { name: '', address: '' },
+    // preferredPlace/preferredHost: the usual venue, prefilled into an empty meeting place/host.
+    building: { name: '', address: '', preferredPlace: '', preferredHost: '' },
     // Voting register (holders and tantièmes keys). Reviewed each year.
     register: createEmptyRegister(),
     // Set by the annual reset: the retained register must be reviewed before use (ticket 20).
@@ -45,6 +46,15 @@ export function createEmptyDossier() {
     // Procès-verbal fields typed by the secretary (ticket 13); cleared by the annual reset.
     minutes: createEmptyMinutes(),
   };
+}
+
+// Fills an empty meeting place/host from the building's preferred venue. Never overwrites typed text.
+export function prefillVenue(dossier) {
+  const { preferredPlace = '', preferredHost = '' } = dossier.building;
+  const meeting = { ...dossier.meeting };
+  if (meeting.place === '' && preferredPlace) meeting.place = preferredPlace;
+  if (meeting.host === '' && preferredHost) meeting.host = preferredHost;
+  return meeting.place === dossier.meeting.place && meeting.host === dossier.meeting.host ? dossier : { ...dossier, meeting };
 }
 
 const MIN_YEAR = 1900;
@@ -104,6 +114,10 @@ export function validateDossier(input) {
   const { building, meeting } = input;
   for (const f of ['name', 'address']) {
     if (typeof building[f] !== 'string') errors.push(`Immeuble : le champ « ${f} » doit être du texte.`);
+  }
+  // Added after the first version: absent in older backups.
+  for (const f of ['preferredPlace', 'preferredHost']) {
+    if (building[f] !== undefined && typeof building[f] !== 'string') errors.push(`Immeuble : le champ « ${f} » doit être du texte.`);
   }
   for (const f of ['place', 'host']) {
     if (typeof meeting[f] !== 'string') errors.push(`Réunion : le champ « ${f} » doit être du texte.`);
@@ -165,7 +179,7 @@ export function validateDossier(input) {
     dossier: {
       schemaVersion: SCHEMA_VERSION,
       revision: input.revision,
-      building: { name: building.name, address: building.address },
+      building: { name: building.name, address: building.address, preferredPlace: building.preferredPlace ?? '', preferredHost: building.preferredHost ?? '' },
       register: reg.register,
       registerReviewPending: input.registerReviewPending === true,
       meeting: {
