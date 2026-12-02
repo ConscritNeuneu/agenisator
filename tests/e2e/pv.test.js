@@ -117,3 +117,27 @@ test('long PV prints to a multi-page A4 PDF with every section and signature spa
   const nums = [...text.matchAll(/Résolution n° (\d+)(?:-[A-Z])? — /g)].map((m) => Number(m[1]));
   assert.deepEqual([...new Set(nums)], [1, 2, 3, 4, 5, 6, 7]);
 });
+
+// Ticket 27: only one print preview at a time, so the PDF is never blank.
+async function printedText() {
+  const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'pp-')), 'p.pdf');
+  fs.writeFileSync(out, await ff.printPdf());
+  return execFileSync('pdftotext', ['-layout', out, '-'], { encoding: 'utf8' });
+}
+
+for (const [first, second, title] of [['#pv-open', '#agenda-open', /Ordre du jour/], ['#agenda-open', '#pv-open', /Procès-verbal/]]) {
+  test(`opening ${second} after ${first} closes the other preview and prints it`, async () => {
+    await load(longDossier());
+    await ff.click(first);
+    await ff.click(second);
+    const kind = second === '#pv-open' ? 'pv' : 'agenda';
+    assert.equal(await ff.run('return document.body.dataset.printPreview'), kind);
+    assert.equal(await ff.isVisible('#pv-preview'), kind === 'pv');
+    assert.equal(await ff.isVisible('#agenda-preview'), kind === 'agenda');
+    const text = await printedText();
+    assert.match(text, title);
+    assert.ok(text.trim().length > 200);
+    await ff.click(kind === 'pv' ? '#pv-close' : '#agenda-close');
+    assert.equal(await ff.run('return document.body.dataset.printPreview'), undefined);
+  });
+}
