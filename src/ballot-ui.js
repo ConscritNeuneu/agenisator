@@ -46,7 +46,7 @@ export function initBallotUi(ctx) {
     panel.hidden = !draft;
     if (!draft) return;
     const res = ctx.getDossier().resolutions.items.find((r) => r.id === draft.resolutionId);
-    $('ballot-title').textContent = res ? res.title : draft.resolutionId;
+    $('ballot-title').textContent = (res ? res.title : draft.resolutionId) + (draft.candidateName ? ` — candidat : ${draft.candidateName}` : '');
     $('ballot-text').textContent = res ? res.text : '';
     $('ballot-college-box').hidden = !draft.requiresCollegeConfirmation;
     $('ballot-college-confirmed').checked = draft.collegeConfirmed;
@@ -96,6 +96,8 @@ export function initBallotUi(ctx) {
           ctx.commit(res.dossier); renderList();
         });
         li.append(btn);
+      } else if (r.templateId === 'conseil-syndical') {
+        li.append(el('em', { textContent: 'Voter candidat par candidat dans « Conseil syndical : candidats » ci-dessous.' }));
       } else {
         const btn = el('button', { type: 'button', className: 'ballot-open', textContent: 'Ouvrir le vote' });
         btn.addEventListener('click', () => {
@@ -107,7 +109,8 @@ export function initBallotUi(ctx) {
         li.append(btn);
       }
       for (const b of recorded) {
-        if (b.kind === 'ballot') li.append(el('span', { className: 'ballot-recorded', textContent: ` ${b.time} — ${OUTCOME_LABELS[b.outcome] ?? b.outcome} (P = ${b.calculation.P}, C = ${b.calculation.C}, T = ${b.calculation.T})` }));
+        if (b.kind === 'council-review') li.append(el('span', { className: 'ballot-recorded', textContent: ` ${b.time} — revue des sièges (${b.entries.filter((e) => e.elected).length} élu(s))` }));
+        else if (b.kind === 'ballot') li.append(el('span', { className: 'ballot-recorded', textContent: ` ${b.time}${b.candidateName ? ` — ${b.candidateName}` : ''} — ${OUTCOME_LABELS[b.outcome] ?? b.outcome} (P = ${b.calculation.P}, C = ${b.calculation.C}, T = ${b.calculation.T})` }));
         else li.append(el('span', { className: 'ballot-recorded', textContent: ` ${b.time} — discuté` }));
       }
       list.append(li);
@@ -127,5 +130,13 @@ export function initBallotUi(ctx) {
     if (ctx.commit(res.dossier)) { close(); renderList(); }
   });
   renderList();
-  return { refresh() { close(); renderList(); }, refreshList: renderList };
+  // Opens the dialog for one council candidate. Returns an error message or ''.
+  function openCandidate(resolutionId, candidateId) {
+    const s = startDraft(ctx.getDossier(), resolutionId, { candidateId, ...(ctx.providers ? { providers: ctx.providers } : {}) });
+    if (!s.ok) return s.error;
+    $('ballots-error').textContent = '';
+    setDraft(s.draft);
+    return '';
+  }
+  return { refresh() { close(); renderList(); }, refreshList: renderList, openCandidate };
 }

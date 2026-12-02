@@ -39,6 +39,28 @@ function summarize(snapshot) {
   };
 }
 
+// Candidate results. Elected / not elected come from the confirmed review (the latest one);
+// without a review each candidate shows the ballot result only ('adopted' / 'rejected').
+function summarizeCouncil(ballots, review) {
+  const byCandidate = new Map((review?.entries ?? []).map((e) => [e.candidateId, e]));
+  const candidates = ballots.map((b) => {
+    const r = byCandidate.get(b.candidateId);
+    const status = r ? (r.elected ? 'elected' : 'not-elected') : (b.adopted ? 'adopted' : 'rejected');
+    const ballot = summarize(b);
+    ballot.outcomeLabel = b.adopted ? 'Majorité requise atteinte pour cette candidature' : 'Majorité requise non atteinte pour cette candidature';
+    return { name: b.candidateName, status, reason: r ? r.reason : '', ballot };
+  });
+  return {
+    candidates,
+    reviewed: Boolean(review),
+    seats: review ? review.seats : null,
+    noMember: review ? review.noMember : false,
+    notes: review ? review.notes : '',
+    elected: candidates.filter((c) => c.status === 'elected').map((c) => c.name),
+    notElected: review ? candidates.filter((c) => c.status === 'not-elected').map((c) => c.name) : [],
+  };
+}
+
 export function buildMinutes(dossier) {
   const m = dossier.meeting;
   const minutes = dossier.minutes;
@@ -52,15 +74,31 @@ export function buildMinutes(dossier) {
   const printed = (r) => recorded.has(r.id) && r.completion !== 'draft';
   const labels = new Map(numberResolutions(dossier.resolutions, printed).map((n) => [n.id, n.label]));
 
-  const items = snapshots.filter((s) => labels.has(s.resolutionId)).map((s) => ({
-    label: labels.get(s.resolutionId),
-    title: s.title,
-    kind: s.kind,
-    blocks: parseText(s.text),
-    rule: s.rule,
-    time: s.time,
-    ballot: s.kind === 'ballot' ? summarize(s) : null,
-  }));
+  // Candidate ballots and the council review of one resolution print as a single item.
+  const items = [];
+  const councilItems = new Map();
+  for (const s of snapshots) {
+    if (!labels.has(s.resolutionId)) continue;
+    if (s.kind === 'council-review' || (s.kind === 'ballot' && s.candidateId)) {
+      let item = councilItems.get(s.resolutionId);
+      if (!item) {
+        item = { label: labels.get(s.resolutionId), title: s.title, kind: 'council', blocks: parseText(s.text), rule: s.rule, time: s.time, ballot: null, ballots: [], review: null };
+        councilItems.set(s.resolutionId, item);
+        items.push(item);
+      }
+      if (s.kind === 'ballot') item.ballots.push(s); else item.review = s;
+      continue;
+    }
+    items.push({
+      label: labels.get(s.resolutionId), title: s.title, kind: s.kind, blocks: parseText(s.text),
+      rule: s.rule, time: s.time, ballot: s.kind === 'ballot' ? summarize(s) : null,
+    });
+  }
+  for (const item of items) if (item.kind === 'council') {
+    const { ballots, review } = item;
+    delete item.ballots; delete item.review;
+    item.council = summarizeCouncil(ballots, review);
+  }
 
   const totals = openingTotals(dossier.attendance, register);
   const weight = (b) => b.weights[generalKey] ?? 0;
@@ -89,6 +127,9 @@ export function buildMinutes(dossier) {
     }
   }
 
+  for (const item of items) if (item.kind === 'council' && !item.council.reviewed) {
+    warnings.push(`Désignation du conseil syndical (« ${item.title} ») : le nombre de sièges et l'éligibilité n'ont pas été confirmés ; le procès-verbal ne dit pas qui est élu.`);
+  }
   const roles = minutes.roles;
   const signatures = [{ role: 'Le président de séance', name: roles.president }];
   if (roles.syndicIsSecretary) signatures.push({ role: 'Le syndic, secrétaire de séance', name: roles.syndic });

@@ -107,6 +107,29 @@
     </section>
   </section>
 
+  <section id="council-section">
+    <h2>Conseil syndical : candidats</h2>
+    <p>Un scrutin par candidat, avec un résultat indépendant. Le nombre de sièges et l'éligibilité sont confirmés explicitement ensuite.</p>
+    <label>Résolution <select class="council-resolution"></select></label>
+    <label>Nombre de sièges <input class="council-seats" type="number" min="1" step="1"></label>
+    <p>
+      <label>Nouveau candidat <input class="council-new-name" type="text"></label>
+      <label>Copropriétaire <select class="council-new-holder"></select></label>
+      <button class="council-add" type="button">Ajouter</button>
+    </p>
+    <p class="council-error" role="alert"></p>
+    <table><thead><tr><th>Candidat</th><th>Copropriétaire</th><th>Scrutin</th><th></th></tr></thead><tbody class="council-list"></tbody></table>
+    <div class="council-review" hidden>
+      <h3>Revue des sièges et de l'éligibilité</h3>
+      <table><thead><tr><th>Candidat</th><th>Scrutin</th><th>Non éligible</th><th>Élu</th></tr></thead><tbody class="council-review-rows"></tbody></table>
+      <p><label><input class="council-no-member" type="checkbox"> Constater qu'aucun membre du conseil syndical n'a pu être désigné</label></p>
+      <label>Notes pour le procès-verbal <input class="council-notes" type="text"></label>
+      <p><label><input class="council-confirm" type="checkbox"> Je confirme avoir vérifié le nombre de sièges et l'éligibilité des candidats</label></p>
+      <button class="council-record-review" type="button">Enregistrer la revue</button>
+      <p class="council-last"></p>
+    </div>
+  </section>
+
   <section>
     <h2>Résolutions</h2>
     <div id="resolution-models"></div>

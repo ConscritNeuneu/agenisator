@@ -6,6 +6,7 @@ import { exportDossier, parseBackup } from './backup.js';
 import { initAttendanceUi } from './attendance-ui.js';
 import { initCorrespondenceUi } from './correspondence-ui.js';
 import { initBallotUi } from './ballot-ui.js';
+import { initCouncilUi } from './council-ui.js';
 import { initMinutesUi } from './pv-ui.js';
 import { mountResolutions } from './resolutions-ui.js';
 import { mountAgendaPreview } from './agenda-ui.js';
@@ -25,6 +26,7 @@ let attendanceUi;
 let correspondenceUi;
 let publicationUi;
 let ballotUi;
+let councilUi;
 let minutesUi;
 let unsaved = null; // edits that could not be saved; still shown in the form
 
@@ -83,6 +85,7 @@ function persist(next) {
   notify([]);
   publicationUi?.refresh();
   correspondenceUi?.refresh();
+  councilUi?.refresh();
   return true;
 }
 
@@ -147,6 +150,7 @@ function confirmImport() {
   correspondenceUi.refresh();
   publicationUi.refresh();
   ballotUi.refresh();
+  councilUi.refresh();
   minutesUi.refresh();
   notify('Dossier restauré.', 'info');
 }
@@ -176,6 +180,7 @@ function reloadStored() {
   correspondenceUi.refresh();
   publicationUi.refresh();
   ballotUi.refresh();
+  councilUi.refresh();
   minutesUi.refresh();
   notify('Dossier rechargé depuis l\'enregistrement.', 'info');
 }
@@ -209,6 +214,11 @@ function init() {
   attendanceUi = initAttendanceUi({ getDossier: () => dossier, commit: (next) => persist(next) });
   correspondenceUi = initCorrespondenceUi({ container: $('correspondence-section'), getDossier: () => dossier, commit: (next) => persist(next) });
   ballotUi = initBallotUi({ getDossier: () => dossier, commit: (next) => persist(next) });
+  councilUi = initCouncilUi({
+    container: $('council-section'), getDossier: () => dossier,
+    commit: (next) => { const ok = persist(next); ballotUi.refreshList(); return ok; },
+    openBallot: (rid, cid) => ballotUi.openCandidate(rid, cid),
+  });
   registerUi = initRegisterUi({
     getDossier: () => dossier,
     commit: (next) => {
@@ -217,6 +227,7 @@ function init() {
       attendanceUi.refresh();
       correspondenceUi.refresh();
       ballotUi.refresh();
+      councilUi.refresh();
       return result;
     },
     notify,
