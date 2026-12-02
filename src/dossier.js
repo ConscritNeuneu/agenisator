@@ -1,5 +1,6 @@
 // Pure dossier model: shape, defaults and validation. No DOM, no storage.
 import { emptyResolutionList, validateResolutionList } from './resolutions.js';
+import { createEmptyRegister, validateRegister } from './register.js';
 
 export const SCHEMA_VERSION = 1;
 
@@ -9,6 +10,8 @@ export function createEmptyDossier() {
     revision: 0,
     // Building identity: reused from year to year.
     building: { name: '', address: '' },
+    // Voting register (holders and tantièmes keys). Reviewed each year.
+    register: createEmptyRegister(),
     // Meeting details: cleared by the annual reset.
     meeting: {
       date: '',
@@ -98,6 +101,9 @@ export function validateDossier(input) {
       errors.push(`Réunion : « ${f} » doit être une année entière entre ${MIN_YEAR} et ${MAX_YEAR}.`);
     }
   }
+  // Dossiers saved before the register existed have no register: use an empty one.
+  const reg = input.register === undefined ? validateRegister(createEmptyRegister()) : validateRegister(input.register);
+  if (!reg.ok) errors.push(...reg.errors);
   if (errors.length) return { ok: false, errors };
 
   return {
@@ -107,6 +113,7 @@ export function validateDossier(input) {
       schemaVersion: SCHEMA_VERSION,
       revision: input.revision,
       building: { name: building.name, address: building.address },
+      register: reg.register,
       meeting: {
         date: meeting.date,
         place: meeting.place,

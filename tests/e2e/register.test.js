@@ -1,0 +1,87 @@
+import { test, before, after, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { Firefox } from './firefox.js';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const URL_APP = pathToFileURL(path.join(root, 'index.html')).href;
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'agenisator-e2e-reg-'));
+let ff;
+
+before(async () => { ff = await Firefox.launch(); });
+after(async () => { await ff.quit(); fs.rmSync(tmp, { recursive: true, force: true }); });
+beforeEach(async () => {
+  await ff.goto(URL_APP);
+  await ff.run('localStorage.clear()');
+  await ff.goto(URL_APP);
+});
+
+const wait = () => ff.run('return new Promise(r => setTimeout(r, 300))');
+const stored = () => ff.run('return localStorage.getItem("agenisator.dossier")');
+function csvFile(name, content) { const p = path.join(tmp, name); fs.writeFileSync(p, content); return p; }
+const HEAD = 'Nom du copropriétaire;Numéro des lots;Tantièmes Généraux;Tantièmes Ascenseur';
+const GOOD = `﻿${HEAD}\r\n"Dupont; ""Jo""";"001,002";150;50\r\n=SOMME(1);3;250;0\r\n`;
+
+test('valid CSV: preview with totals, confirm replaces register, keeps other details', async () => {
+  await ff.type('#building-name', 'Résidence Test');
+  await ff.sendKeys('#register-file', csvFile('ok.csv', GOOD));
+  await wait();
+  assert.equal(await ff.isVisible('#register-preview'), true);
+  const text = await ff.text('#register-summary');
+  assert.match(text, /2 copropriétaire/);
+  assert.match(text, /Tantièmes Généraux = 400/);
+  assert.match(text, /Tantièmes Ascenseur = 50/);
+  assert.match(await ff.text('#register-effects'), /effacés/);
+  assert.equal(JSON.parse(await stored()).register.holders.length, 0);
+  await ff.click('#register-confirm');
+  const d = JSON.parse(await stored());
+  assert.equal(d.register.holders.length, 2);
+  assert.equal(d.register.holders[0].lots[0], '001');
+  assert.equal(d.building.name, 'Résidence Test');
+  assert.match(await ff.text('#register-table'), /=SOMME\(1\)/);
+  await ff.reload();
+  assert.match(await ff.text('#register-table'), /Dupont/);
+});
+
+test('cancel leaves the dossier unchanged', async () => {
+  await ff.type('#building-name', 'X');
+  const before = await stored();
+  await ff.sendKeys('#register-file', csvFile('ok2.csv', GOOD));
+  await wait();
+  await ff.click('#register-cancel');
+  assert.equal(await ff.isVisible('#register-preview'), false);
+  assert.equal(await stored(), before);
+});
+
+test('invalid CSV shows located errors, cannot be confirmed, dossier intact', async () => {
+  await ff.type('#building-name', 'X');
+  const before = await stored();
+  await ff.sendKeys('#register-file', csvFile('bad.csv', `${HEAD}\nA;1;10;\nB;1;5;5\n`));
+  await wait();
+  const errs = await ff.text('#register-error-list');
+  assert.match(errs, /Ligne 2/);
+  assert.match(errs, /Tantièmes Ascenseur/);
+  assert.match(errs, /Ligne 3/);
+  assert.equal(await ff.run('return document.getElementById("register-confirm").disabled'), true);
+  assert.equal(await stored(), before);
+});
+
+test('export gives a CSV that re-imports identically', async () => {
+  await ff.sendKeys('#register-file', csvFile('ok3.csv', GOOD));
+  await wait();
+  await ff.click('#register-confirm');
+  await ff.run(`window.__blob = null; const o = URL.createObjectURL;
+    URL.createObjectURL = (b) => { window.__blob = b; return o.call(URL, b); };`);
+  await ff.click('#register-export');
+  const text = await ff.run('return window.__blob.text()');
+  const first = JSON.parse(await stored()).register;
+  await ff.run('localStorage.clear()');
+  await ff.goto(URL_APP);
+  await ff.sendKeys('#register-file', csvFile('rt.csv', '﻿' + text.replace(/^﻿/, '')));
+  await wait();
+  await ff.click('#register-confirm');
+  assert.deepEqual(JSON.parse(await stored()).register, first);
+});

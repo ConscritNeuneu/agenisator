@@ -1,6 +1,7 @@
 // Browser UI. Voting and validation logic live in other modules.
 import { createEmptyDossier, validateDossier } from './dossier.js';
 import { loadDossier } from './storage.js';
+import { initRegisterUi } from './register-ui.js';
 import { exportDossier, parseBackup } from './backup.js';
 import { mountResolutions } from './resolutions-ui.js';
 import { commitDossier } from './save.js';
@@ -12,6 +13,7 @@ const storage = window.localStorage;
 let dossier;
 let pendingImport = null;
 let resolutionsView;
+let registerUi;
 let unsaved = null; // edits that could not be saved; still shown in the form
 
 const FIELDS = [
@@ -126,6 +128,7 @@ function confirmImport() {
   closePreview();
   render();
   resolutionsView.render();
+  registerUi.refresh();
   notify('Dossier restauré.', 'info');
 }
 
@@ -149,6 +152,7 @@ function reloadStored() {
   hideSaveProblem();
   render();
   resolutionsView.render();
+  registerUi.refresh();
   notify('Dossier rechargé depuis l\'enregistrement.', 'info');
 }
 
@@ -168,6 +172,16 @@ function init() {
     container: $('resolutions'),
     getList: () => dossier.resolutions,
     commit: (list) => persist({ ...dossier, resolutions: list }),
+    getKeys: () => (dossier.register?.keys ?? []).map((k) => ({ id: k, label: k })),
+  });
+  registerUi = initRegisterUi({
+    getDossier: () => dossier,
+    commit: (next) => {
+      const result = persist(next);
+      resolutionsView.render(); // key options follow the register
+      return result;
+    },
+    notify,
   });
   $('dossier-form').addEventListener('input', onEdit);
   wireSaveProblem({ onRetry: retrySave, onExport: exportUnsaved, onReload: reloadStored });
