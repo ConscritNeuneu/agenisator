@@ -57,7 +57,7 @@ test('an open PV preview follows a revote, an attendance event and an import; a 
   await ff.click('#ballot-record');
   await ff.click('#pv-open');
   assert.equal(await ff.isVisible('#pv-preview'), true);
-  assert.match(await pvText(), /Votent CONTRE : 0 copropriétaire/);
+  assert.match(await pvText(), /Votent POUR : 2 copropriétaires sur 3/);
 
   // Revote with one contre while the preview stays open.
   await ff.click('.ballot-row[data-resolution="r1"] .ballot-open');
@@ -66,7 +66,7 @@ test('an open PV preview follows a revote, an attendance event and an import; a 
   await ff.click('input[name="ballot-operative"][value="new"]');
   await ff.click('#ballot-record');
   assert.equal(await ff.isVisible('#pv-preview'), true);
-  assert.match(await pvText(), /Votent CONTRE : 1 copropriétaire sur 3[^.]*\./);
+  assert.match(await pvText(), /Vote CONTRE : 1 copropriétaire sur 3[^.]*\./);
 
   // Attendance event.
   await ff.run('document.querySelector(\'.res-insert-row[data-before="r2"] .res-insert-event\').click()');
