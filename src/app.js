@@ -96,7 +96,6 @@ function persist(next) {
   notify([]);
   publicationUi?.refresh();
   correspondenceUi?.refresh();
-  councilUi?.refresh();
   annualResetUi?.refresh();
   return true;
 }
@@ -165,7 +164,6 @@ function confirmImport() {
   correspondenceUi.refresh();
   publicationUi.refresh();
   ballotUi.refresh();
-  councilUi.refresh();
   minutesUi.refresh();
   annualResetUi.refresh();
   notify('Dossier restauré.', 'info');
@@ -196,7 +194,6 @@ function reloadStored() {
   correspondenceUi.refresh();
   publicationUi.refresh();
   ballotUi.refresh();
-  councilUi.refresh();
   minutesUi.refresh();
   annualResetUi.refresh();
   notify('Dossier rechargé depuis l\'enregistrement.', 'info');
@@ -221,7 +218,7 @@ function init() {
     commit: (list) => persist({ ...dossier, resolutions: list }),
     getKeys: () => (dossier.register?.keys ?? []).map((k) => ({ id: k, label: k })),
     hasBallots: (id) => hasRecordedBallots(dossier, id),
-    renderVote: (r, slot) => ballotUi?.renderSlot(r, slot),
+    renderVote: (r, slot) => { ballotUi?.renderSlot(r, slot); if (r.kind === 'council' && r.rule !== 'information') councilUi?.renderSlot(r, slot); },
     eventRows: (id) => eventUi.rowsBefore(id),
     openEvent: (id) => eventUi.open(id),
   });
@@ -238,10 +235,11 @@ function init() {
   ballotUi = initBallotUi({ getDossier: () => dossier, commit: (next) => { const ok = persist(next); if (ok) resolutionsView?.render(); return ok; } });
   resolutionsView.render();
   councilUi = initCouncilUi({
-    container: $('council-section'), getDossier: () => dossier,
+    getDossier: () => dossier,
     commit: (next) => { const ok = persist(next); if (ok) resolutionsView?.render(); return ok; },
     openBallot: (rid, cid) => ballotUi.openCandidate(rid, cid),
   });
+  resolutionsView.render(); // council panels need councilUi
   registerUi = initRegisterUi({
     getDossier: () => dossier,
     commit: (next) => {
@@ -250,7 +248,6 @@ function init() {
       attendanceUi.refresh();
       correspondenceUi.refresh();
       ballotUi.refresh();
-      councilUi.refresh();
       return result;
     },
     notify,
@@ -267,7 +264,6 @@ function init() {
       correspondenceUi.refresh();
       publicationUi.refresh();
       ballotUi.refresh();
-      councilUi.refresh();
       minutesUi.refresh();
     },
   });

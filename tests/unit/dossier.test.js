@@ -120,3 +120,22 @@ test('preferred venue: defaults, validation, old backups and prefill of empty me
   old.building.preferredHost = 4;
   assert.equal(validateDossier(old).ok, false);
 });
+
+test('migration: resolutions with candidate ballots or from the council model get the council kind', async () => {
+  const { markCouncilResolutions } = await import('../../src/dossier.js');
+  const item = (id, extra = {}) => ({ id, title: id, text: '', rule: 'art25', keyId: null, recurrent: false, completion: 'ready', groupId: null, templateId: null, ...extra });
+  const res = { nextId: 4, items: [item('r1'), item('r2'), item('r3', { templateId: 'conseil-syndical' })] };
+  const out = markCouncilResolutions(res, { items: [{ resolutionId: 'r2', kind: 'ballot', candidateId: 'c1' }] }, { candidates: [{ id: 'c1' }] });
+  assert.deepEqual(out.items.map((r) => r.kind ?? null), [null, 'council', 'council']);
+  const none = markCouncilResolutions({ nextId: 2, items: [item('r1')] }, { items: [] }, { candidates: [] });
+  assert.equal(none.items[0].kind, undefined);
+});
+
+test('migration on import: an old dossier with the council model resolution gets the marker', () => {
+  const d = valid();
+  d.resolutions = { nextId: 2, items: [{ id: 'r1', title: 'CS', text: '', rule: 'art25', keyId: null, recurrent: true, completion: 'ready', groupId: null, templateId: 'conseil-syndical' }] };
+  d.council = { ...d.council, nextId: 2, candidates: [{ id: 'c1', name: 'Alice', holderId: null }] };
+  const r = validateDossier(JSON.parse(JSON.stringify(d)));
+  assert.equal(r.ok, true, JSON.stringify(r.errors));
+  assert.equal(r.dossier.resolutions.items[0].kind, 'council');
+});

@@ -348,8 +348,8 @@ export function initBallotUi(ctx) {
       btn.addEventListener('click', () => openInfo(r));
       buttons.append(btn);
     } else {
-      if (r.templateId === 'conseil-syndical') {
-        buttons.append(el('em', { textContent: 'Voter candidat par candidat dans « Conseil syndical : candidats » ci-dessous.' }), ' ');
+      if (r.kind === 'council') {
+        // The council panel of the card replaces the single « Voter » control.
       } else {
         const revote = firstRoundOf(d.ballots, r.id, null) !== null;
         const btn = el('button', { type: 'button', className: 'ballot-open', textContent: revote ? 'Revoter' : 'Voter' });
