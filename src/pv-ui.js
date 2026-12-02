@@ -40,6 +40,27 @@ function renderBallot(li, b, total) {
   li.append(box);
 }
 
+const STATUS_LABELS = { elected: 'Élu', 'not-elected': 'Non élu', adopted: 'Majorité atteinte', rejected: 'Majorité non atteinte' };
+
+function renderCouncil(li, c) {
+  for (const cand of c.candidates) {
+    const sub = el('div', 'pv-candidate');
+    sub.append(el('h4', '', `Candidat : ${cand.name} — ${STATUS_LABELS[cand.status]}${cand.reason ? ` (${cand.reason})` : ''}`));
+    for (const rd of cand.rounds) {
+      if (rd.roundLabel) sub.append(el('p', 'pv-round', rd.roundLabel));
+      renderBallot(sub, rd.ballot);
+    }
+    li.append(sub);
+  }
+  if (c.reviewed) {
+    li.append(el('p', 'pv-council-seats', `Nombre de sièges : ${c.seats}. Éligibilité et sièges vérifiés par le secrétaire.`));
+    if (c.noMember) li.append(el('p', 'pv-council-none', 'Aucun membre du conseil syndical n\'a pu être désigné.'));
+    else li.append(el('p', 'pv-council-elected', `Membres du conseil syndical élus : ${c.elected.join(', ')}.`));
+    if (c.notElected.length) li.append(el('p', 'pv-council-not-elected', `Candidats non élus : ${c.notElected.join(', ')}.`));
+    if (c.notes) li.append(el('p', 'pv-council-notes', c.notes));
+  }
+}
+
 function para(target, cls, text) {
   for (const line of text.split('\n')) if (line.trim()) target.append(el('p', cls, line));
 }
@@ -91,6 +112,7 @@ export function renderMinutes(target, pv) {
       if (item.roundLabel) li.append(el('h4', 'pv-round', item.roundLabel));
     }
     if (item.kind === 'information') li.append(el('p', 'pv-outcome', 'Point d\'information, n\'ayant pas fait l\'objet d\'un vote.'));
+    else if (item.kind === 'council') renderCouncil(li, item.council);
     else if (item.kind === 'no-decision') {
       if (item.noDecision.firstRound) {
         li.append(el('p', 'pv-count', 'Un premier tour a eu lieu avant que la question ne soit retirée ou reportée :'));

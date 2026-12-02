@@ -63,12 +63,22 @@ function keyFor(dossier, resolution) {
   return { name, general: name === keys[0] };
 }
 
-export function startDraft(dossier, resolutionId, { providers = DEFAULT_PROVIDERS, round = 1, first = null } = {}) {
+export function startDraft(dossier, resolutionId, { providers = DEFAULT_PROVIDERS, round = 1, first = null, candidateId: wantedCandidate = null } = {}) {
+  let candidateId = wantedCandidate;
   const resolution = dossier.resolutions.items.find((r) => r.id === resolutionId);
   if (!resolution) return { ok: false, error: 'Résolution introuvable.' };
   if (resolution.rule === 'information') return { ok: false, error: 'Un point d\'information ne donne pas lieu à un vote.' };
   if (!RULE_MAP[resolution.rule]) return { ok: false, error: 'Règle de majorité inconnue.' };
   if (dossier.register.holders.length === 0) return { ok: false, error: 'Aucun registre de vote : importez-le d\'abord.' };
+  if (round === 2 && first?.candidateId) candidateId = first.candidateId;
+  let candidate = null;
+  if (candidateId !== null) {
+    candidate = (dossier.council?.candidates ?? []).find((c) => c.id === candidateId);
+    if (!candidate) return { ok: false, error: 'Candidat introuvable.' };
+    if (round === 1 && dossier.ballots.items.some((b) => b.kind === 'ballot' && b.resolutionId === resolutionId && b.candidateId === candidateId)) {
+      return { ok: false, error: `Le candidat « ${candidate.name} » a déjà fait l'objet d'un scrutin.` };
+    }
+  }
   const key = keyFor(dossier, resolution);
   const proposals = proposeParticipation(dossier, resolution, providers, { round });
   const firstIn = new Map((first?.entries ?? []).map((e) => [e.holderId, e.inCollege]));
@@ -87,6 +97,7 @@ export function startDraft(dossier, resolutionId, { providers = DEFAULT_PROVIDER
     draft: {
       resolutionId, rule: round === 2 ? first.calculation.passerelle.nextRule : resolution.rule, key, entries,
       round, firstRoundId: first ? first.id : null, passerelleAllowed: passerelleAllowedFor(resolution),
+      ...(candidate ? { candidateId: candidate.id, candidateName: candidate.name } : {}),
       requiresCollegeConfirmation: !key.general || generalZero,
       // The college is the same in both rounds: keep the confirmation given in the first.
       collegeConfirmed: first ? first.collegeConfirmed : false,
@@ -157,7 +168,7 @@ export function calculateDraft(draft) {
 const pad = (n) => String(n).padStart(2, '0');
 const clock = (now) => `${pad(now.getHours())}:${pad(now.getMinutes())}`;
 
-function appendItem(dossier, build) {
+export function appendItem(dossier, build) {
   const next = structuredClone(dossier);
   const id = `b${next.ballots.nextId}`;
   const position = next.ballots.items.length + 1;
@@ -188,6 +199,7 @@ export function recordBallot(dossier, draft, { now = new Date() } = {}) {
     id, kind: 'ballot', resolutionId: resolution.id, round, firstRoundId: round === 2 ? draft.firstRoundId : null,
     title: resolution.title, text: resolution.text,
     rule: resolution.rule, votingRule: calc.rule, ruleVersion: structuredClone(calc.ruleVersion),
+    ...(draft.candidateId ? { candidateId: draft.candidateId, candidateName: draft.candidateName } : {}),
     key: { ...draft.key }, collegeConfirmed: draft.collegeConfirmed,
     entries: draft.entries.map((e) => ({
       holderId: e.holderId, name: e.name, weight: e.weight,
@@ -213,6 +225,20 @@ export function markDiscussed(dossier, resolutionId, { now = new Date() } = {}) 
   }));
 }
 
+function validateReview(b, bad) {
+  if (b.seats !== null && !(Number.isSafeInteger(b.seats) && b.seats >= 1)) bad('nombre de sièges invalide.');
+  if (b.seatsExceeded !== undefined && typeof b.seatsExceeded !== 'boolean') bad('écart de sièges invalide.');
+  if (typeof b.noMember !== 'boolean') bad('constat « aucun membre » invalide.');
+  if (typeof b.notes !== 'string') bad('notes invalides.');
+  if (!Array.isArray(b.entries)) return bad('liste des candidats invalide.');
+  const seen = new Set();
+  for (const e of b.entries) {
+    if (!isObj(e) || typeof e.candidateId !== 'string' || typeof e.candidateName !== 'string' || seen.has(e.candidateId)) { bad('candidat invalide ou en double.'); continue; }
+    seen.add(e.candidateId);
+    if (typeof e.elected !== 'boolean' || typeof e.eligible !== 'boolean' || typeof e.adopted !== 'boolean' || typeof e.reason !== 'string') bad(`revue invalide pour ${e.candidateId}.`);
+  }
+}
+
 // ---- Import validation. Returns { ok, errors (French), ballots (clean copy) }.
 
 export function validateBallots(input, register) {
@@ -229,12 +255,14 @@ export function validateBallots(input, register) {
     const m = typeof b.id === 'string' ? /^b([1-9]\d*)$/.exec(b.id) : null;
     if (!m || ids.has(b.id)) return bad('identifiant invalide ou en double.');
     ids.add(b.id); maxN = Math.max(maxN, Number(m[1]));
-    if (b.kind !== 'ballot' && b.kind !== 'information' && b.kind !== 'no-decision') return bad('type invalide.');
+    if (!['ballot', 'information', 'council-review', 'no-decision'].includes(b.kind)) return bad('type invalide.');
     if (typeof b.resolutionId !== 'string' || typeof b.title !== 'string' || typeof b.text !== 'string') bad('texte ou résolution invalide.');
     if (!Number.isInteger(b.position) || b.position < 1) bad('position invalide.');
     if (typeof b.time !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(b.time)) bad('heure invalide.');
     if (typeof b.recordedAt !== 'string' || Number.isNaN(Date.parse(b.recordedAt))) bad('horodatage invalide.');
     if (b.kind === 'information') return;
+    if (b.kind === 'council-review') return validateReview(b, bad, holderIds);
+    if (b.candidateId !== undefined && (typeof b.candidateId !== 'string' || typeof b.candidateName !== 'string') && b.kind === 'ballot') bad('candidat invalide.');
     if (b.kind === 'no-decision') {
       if (typeof b.reason !== 'string' || !b.reason.trim()) bad('motif absent.');
       if (b.firstRoundId !== null && typeof b.firstRoundId !== 'string') bad('premier tour invalide.');
