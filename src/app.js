@@ -1,13 +1,16 @@
 // Browser UI. Voting and validation logic live in other modules.
 import { createEmptyDossier, validateDossier } from './dossier.js';
-import { loadDossier, saveDossier } from './storage.js';
+import { loadDossier } from './storage.js';
 import { exportDossier, parseBackup } from './backup.js';
+import { commitDossier } from './save.js';
+import { showSaveProblem, hideSaveProblem, wireSaveProblem } from './save-ui.js';
 
 const $ = (id) => document.getElementById(id);
 const storage = window.localStorage;
 
 let dossier;
 let pendingImport = null;
+let unsaved = null; // edits that could not be saved; still shown in the form
 
 const FIELDS = [
   ['building-name', 'building', 'name', 'text'],
@@ -52,12 +55,15 @@ function persist(next) {
     notify(check.errors);
     return false;
   }
-  const saved = saveDossier(storage, check.dossier);
+  const saved = commitDossier(storage, check.dossier, dossier.revision);
   if (!saved.ok) {
-    notify(saved.error);
+    unsaved = check.dossier;
+    showSaveProblem(saved);
     return false;
   }
   dossier = check.dossier;
+  unsaved = null;
+  hideSaveProblem();
   notify([]);
   return true;
 }
@@ -109,7 +115,7 @@ function confirmImport() {
   if (!pendingImport) return;
   // Keep revisions increasing so a stale tab can be detected later.
   const replacement = { ...pendingImport, revision: dossier.revision + 1 };
-  const saved = saveDossier(storage, replacement);
+  const saved = commitDossier(storage, replacement, dossier.revision);
   if (!saved.ok) {
     notify([saved.error, 'Le dossier actuel est conservé.']);
     return;
@@ -118,6 +124,28 @@ function confirmImport() {
   closePreview();
   render();
   notify('Dossier restauré.', 'info');
+}
+
+function retrySave() {
+  persist(readForm());
+}
+
+function exportUnsaved() {
+  const d = unsaved || dossier;
+  download(exportDossier(d), `agenisator-dossier-${d.meeting.date || 'sans-date'}.json`);
+}
+
+function reloadStored() {
+  const loaded = loadDossier(storage);
+  if (loaded.status !== 'ok') {
+    notify('Impossible de recharger le dossier enregistré. Exportez vos modifications avant de continuer.');
+    return;
+  }
+  dossier = loaded.dossier;
+  unsaved = null;
+  hideSaveProblem();
+  render();
+  notify('Dossier rechargé depuis l\'enregistrement.', 'info');
 }
 
 function init() {
@@ -133,6 +161,7 @@ function init() {
   }
   render();
   $('dossier-form').addEventListener('input', onEdit);
+  wireSaveProblem({ onRetry: retrySave, onExport: exportUnsaved, onReload: reloadStored });
   $('export-button').addEventListener('click', exportCurrent);
   $('import-file').addEventListener('change', onImportFile);
   $('import-export-current').addEventListener('click', exportCurrent);
