@@ -1,7 +1,8 @@
 // DOM for the resolution working list. All logic is in resolutions.js and richtext.js.
 // Entered content is only ever put into the page with textContent.
 import {
-  RULES, COMPLETIONS, insertResolution, moveResolution, updateResolution, deleteResolution,
+  RULES, COMPLETIONS, insertResolution, tryMoveResolution, updateResolution, deleteResolution,
+  groupWithNext, ungroup, numberResolutions,
 } from './resolutions.js';
 import { parseText } from './richtext.js';
 
@@ -54,6 +55,7 @@ function select(cls, options, value, label) {
 // getKeys(): [{id, label}] from the voting register (may be empty before it exists).
 export function mountResolutions({ container, getList, commit, getKeys = () => [] }) {
   let pendingDelete = null;
+  let message = '';
 
   const firstKeyId = () => getKeys()[0]?.id ?? null;
 
@@ -61,7 +63,14 @@ export function mountResolutions({ container, getList, commit, getKeys = () => [
     if (commit(list) && rerender) render();
   }
 
-  function itemView(r, index) {
+  // Group and move refusals are explained, never silent.
+  function attempt(result) {
+    message = result.ok ? '' : result.error;
+    if (result.ok) change(result.list);
+    else render();
+  }
+
+  function itemView(r, index, label) {
     const list = getList();
     const keys = getKeys();
     const keyOptions = keys.length ? keys : [{ id: '', label: 'Première clé du registre' }];
@@ -91,10 +100,14 @@ export function mountResolutions({ container, getList, commit, getKeys = () => [
       return b;
     };
     const controls = el('div', { class: 'res-controls' },
-      button('res-up', 'Monter', () => change(moveResolution(getList(), r.id, index - 1)), index === 0),
-      button('res-down', 'Descendre', () => change(moveResolution(getList(), r.id, index + 1)), index === list.items.length - 1),
+      button('res-up', 'Monter', () => attempt(tryMoveResolution(getList(), r.id, index - 1)), index === 0),
+      button('res-down', 'Descendre', () => attempt(tryMoveResolution(getList(), r.id, index + 1)), index === list.items.length - 1),
       button('res-insert-before', 'Insérer avant', () => insertAt(index)),
     );
+    if (r.groupId) controls.append(button('res-ungroup', 'Dégrouper', () => attempt({ ok: true, list: ungroup(getList(), r.id) })));
+    if (index < list.items.length - 1) {
+      controls.append(button('res-group-next', 'Grouper avec la suivante', () => attempt(groupWithNext(getList(), r.id))));
+    }
     if (pendingDelete === r.id) {
       controls.append(
         el('span', { class: 'res-delete-prompt', textContent: 'Supprimer cette résolution ?' }),
@@ -109,7 +122,7 @@ export function mountResolutions({ container, getList, commit, getKeys = () => [
     }
 
     return el('li', { class: 'resolution', 'data-id': r.id },
-      el('h3', { class: 'res-number', textContent: `Résolution ${index + 1} (numéro provisoire)` }),
+      el('h3', { class: 'res-number', textContent: `Résolution ${label} (numéro provisoire)` }),
       el('label', {}, 'Titre ', title),
       el('label', {}, 'Texte ', text),
       el('div', { class: 'res-settings' },
@@ -122,8 +135,9 @@ export function mountResolutions({ container, getList, commit, getKeys = () => [
   }
 
   function insertAt(index) {
-    const { list, id } = insertResolution(getList(), index, {}, firstKeyId());
+    const { list, id, notice } = insertResolution(getList(), index, {}, firstKeyId());
     if (commit(list)) {
+      message = notice ?? '';
       render();
       container.querySelector(`[data-id="${id}"] .res-title`)?.focus();
     }
@@ -133,8 +147,10 @@ export function mountResolutions({ container, getList, commit, getKeys = () => [
     const list = getList();
     container.replaceChildren();
     if (!list.items.length) container.append(el('p', { class: 'res-empty', textContent: 'Aucune résolution pour le moment.' }));
+    if (message) container.append(el('p', { class: 'res-message', role: 'alert', textContent: message }));
+    const labels = new Map(numberResolutions(list).map((n) => [n.id, n.label]));
     const ol = el('ol', { class: 'res-list' });
-    list.items.forEach((r, i) => ol.append(itemView(r, i)));
+    list.items.forEach((r, i) => ol.append(itemView(r, i, labels.get(r.id))));
     container.append(ol);
     const add = el('button', { id: 'add-resolution', type: 'button', textContent: 'Ajouter une résolution à la fin' });
     add.addEventListener('click', () => insertAt(getList().items.length));

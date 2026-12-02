@@ -108,3 +108,23 @@ test('resolutions survive restore from a JSON file; invalid ones are refused', a
   assert.deepEqual(await titles(), ['A', 'B']);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+const numbers = () => ff.run('return [...document.querySelectorAll(".resolution .res-number")].map(e => e.textContent)');
+
+test('group, refuse moving out of the group, ungroup, and keep groups after reload', async () => {
+  await addTwo();
+  await ff.click('#add-resolution');
+  await setTitle(2, 'C');
+  await clickNth('.res-group-next', 0);
+  assert.deepEqual(await numbers(), [
+    'Résolution 1-A (numéro provisoire)', 'Résolution 1-B (numéro provisoire)', 'Résolution 2 (numéro provisoire)']);
+  await clickNth('.res-down', 1); // leaves the group: refused with explanation
+  assert.match(await ff.text('.res-message'), /groupe/);
+  assert.deepEqual(await titles(), ['A', 'B', 'C']);
+  await ff.reload();
+  assert.equal((await numbers())[1], 'Résolution 1-B (numéro provisoire)');
+  assert.equal((await stored()).resolutions.items[0].groupId, (await stored()).resolutions.items[1].groupId);
+  await clickNth('.res-ungroup', 0);
+  assert.deepEqual(await numbers(), [
+    'Résolution 1 (numéro provisoire)', 'Résolution 2 (numéro provisoire)', 'Résolution 3 (numéro provisoire)']);
+});
