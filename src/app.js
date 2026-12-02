@@ -1,0 +1,143 @@
+// Browser UI. Voting and validation logic live in other modules.
+import { createEmptyDossier, validateDossier } from './dossier.js';
+import { loadDossier, saveDossier } from './storage.js';
+import { exportDossier, parseBackup } from './backup.js';
+
+const $ = (id) => document.getElementById(id);
+const storage = window.localStorage;
+
+let dossier;
+let pendingImport = null;
+
+const FIELDS = [
+  ['building-name', 'building', 'name', 'text'],
+  ['building-address', 'building', 'address', 'text'],
+  ['meeting-date', 'meeting', 'date', 'text'],
+  ['meeting-place', 'meeting', 'place', 'text'],
+  ['meeting-host', 'meeting', 'host', 'text'],
+  ['meeting-opening', 'meeting', 'openingTime', 'text'],
+  ['meeting-closing', 'meeting', 'closingTime', 'text'],
+  ['meeting-accounting-year', 'meeting', 'accountingYear', 'year'],
+  ['meeting-budget-year', 'meeting', 'budgetYear', 'year'],
+];
+
+function notify(messages, kind = 'error') {
+  const el = $('notice');
+  const list = Array.isArray(messages) ? messages : [messages];
+  el.textContent = list.join(' ');
+  el.className = kind === 'info' ? 'info' : '';
+  el.hidden = list.length === 0;
+}
+
+function render() {
+  for (const [id, section, key, type] of FIELDS) {
+    const v = dossier[section][key];
+    $(id).value = type === 'year' ? (v === null ? '' : String(v)) : v;
+  }
+}
+
+function readForm() {
+  const next = structuredClone(dossier);
+  for (const [id, section, key, type] of FIELDS) {
+    const raw = $(id).value;
+    next[section][key] = type === 'year' ? (raw === '' ? null : Number(raw)) : raw;
+  }
+  return next;
+}
+
+function persist(next) {
+  const candidate = { ...next, revision: dossier.revision + 1 };
+  const check = validateDossier(candidate);
+  if (!check.ok) {
+    notify(check.errors);
+    return false;
+  }
+  const saved = saveDossier(storage, check.dossier);
+  if (!saved.ok) {
+    notify(saved.error);
+    return false;
+  }
+  dossier = check.dossier;
+  notify([]);
+  return true;
+}
+
+function onEdit() {
+  persist(readForm());
+}
+
+function download(text, filename) {
+  const blob = new Blob([text], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function exportCurrent() {
+  download(exportDossier(dossier), `agenisator-dossier-${dossier.meeting.date || 'sans-date'}.json`);
+}
+
+function closePreview() {
+  pendingImport = null;
+  $('import-preview').hidden = true;
+  $('import-file').value = '';
+}
+
+async function onImportFile(ev) {
+  const file = ev.target.files[0];
+  if (!file) return;
+  const result = parseBackup(await file.text());
+  if (!result.ok) {
+    closePreview();
+    notify(['Restauration refusée : ' + result.errors.join(' '), 'Le dossier actuel est inchangé.']);
+    return;
+  }
+  notify([]);
+  pendingImport = result.dossier;
+  const b = result.dossier.building.name || '(sans nom)';
+  const d = result.dossier.meeting.date || '(sans date)';
+  $('import-preview-text').textContent = `Dossier à restaurer : immeuble « ${b} », assemblée du ${d}.`;
+  $('import-preview').hidden = false;
+}
+
+function confirmImport() {
+  if (!pendingImport) return;
+  // Keep revisions increasing so a stale tab can be detected later.
+  const replacement = { ...pendingImport, revision: dossier.revision + 1 };
+  const saved = saveDossier(storage, replacement);
+  if (!saved.ok) {
+    notify([saved.error, 'Le dossier actuel est conservé.']);
+    return;
+  }
+  dossier = replacement;
+  closePreview();
+  render();
+  notify('Dossier restauré.', 'info');
+}
+
+function init() {
+  const loaded = loadDossier(storage);
+  if (loaded.status === 'ok') {
+    dossier = loaded.dossier;
+  } else {
+    dossier = createEmptyDossier();
+    if (loaded.status === 'corrupt') {
+      // Do not overwrite the unreadable data until the secretary edits something.
+      notify(['Le dossier enregistré est inutilisable : ' + loaded.errors.join(' '), 'Un dossier vide est affiché ; il remplacera les données illisibles à la première modification.']);
+    }
+  }
+  render();
+  $('dossier-form').addEventListener('input', onEdit);
+  $('export-button').addEventListener('click', exportCurrent);
+  $('import-file').addEventListener('change', onImportFile);
+  $('import-export-current').addEventListener('click', exportCurrent);
+  $('import-confirm').addEventListener('click', confirmImport);
+  $('import-cancel').addEventListener('click', closePreview);
+}
+
+init();

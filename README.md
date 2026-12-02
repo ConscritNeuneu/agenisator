@@ -4,7 +4,7 @@ A small browser tool for preparing and recording French copropriété general
 meetings: resolutions, attendance, weighted votes, agendas and printable minutes.
 It is intended for self-managed buildings of roughly 20–40 apartments.
 
-The implementation specification is ready. The application is still to be built.
+The implementation specification is ready. The application is being built ticket by ticket; the walking skeleton (persisted dossier, meeting details, JSON backup/restore) exists.
 
 ## Start here
 
@@ -28,3 +28,24 @@ The app must be static, keep state in the browser, support JSON backup/restore,
 and target Firefox. The interface and reports are in French; code uses English.
 Minutes are exported through browser printing to PDF for handwritten signatures.
 Functionality and freedom to amend resolutions take priority over visual polish.
+
+## Running and testing
+
+Tooling: plain static files and ES modules (no build step, no runtime or dev
+dependencies). Tests use Node 20's built-in runner. Workflow tests drive a real
+headless Firefox through a small Marionette client in `tests/e2e/firefox.js`
+(no geckodriver or Selenium needed). Requirements: Node 20, Firefox
+(`/usr/bin/firefox`, or set `FIREFOX_BIN`).
+
+- Open the app: open `index.html` in Firefox directly (`file://`), or run
+  `npm run serve` and visit <http://127.0.0.1:8000/>.
+- Unit tests: `npm test` (runs `node --test tests/unit/`).
+- Firefox workflow tests: `npm run test:e2e` (headless, throwaway profile).
+- Everything: `npm run test:all`.
+
+Local-filesystem check (Firefox 153 ESR, headless): loading `index.html` from
+`file://` works, including the ES module scripts; the dossier is written to
+localStorage and survives a reload, and JSON import via the file input works.
+Not verified: persistence across a full Firefox restart for `file://` pages.
+localStorage is per origin, so a `file://` copy and the served copy keep
+separate dossiers; use JSON export/import to move between them.

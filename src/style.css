@@ -1,0 +1,7 @@
+body { font-family: sans-serif; max-width: 48rem; margin: 1rem auto; padding: 0 1rem; }
+label { display: block; margin: .5rem 0; }
+input[type=text] { width: 100%; box-sizing: border-box; }
+fieldset { margin-bottom: 1rem; }
+#notice { padding: .5rem; margin: .5rem 0; border: 2px solid #b00; background: #fee; }
+#notice.info { border-color: #070; background: #efe; }
+#import-preview { border: 2px solid #555; padding: .5rem 1rem; margin-top: 1rem; }
