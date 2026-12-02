@@ -5,6 +5,7 @@ import { initRegisterUi } from './register-ui.js';
 import { exportDossier, parseBackup } from './backup.js';
 import { initAttendanceUi } from './attendance-ui.js';
 import { mountResolutions } from './resolutions-ui.js';
+import { mountResolutionModels } from './resolution-models-ui.js';
 import { commitDossier } from './save.js';
 import { showSaveProblem, hideSaveProblem, wireSaveProblem } from './save-ui.js';
 
@@ -177,6 +178,14 @@ function init() {
     getList: () => dossier.resolutions,
     commit: (list) => persist({ ...dossier, resolutions: list }),
     getKeys: () => (dossier.register?.keys ?? []).map((k) => ({ id: k, label: k })),
+  });
+  const getKeys = () => (dossier.register?.keys ?? []).map((k) => ({ id: k, label: k }));
+  mountResolutionModels({
+    container: $('resolution-models'),
+    getList: () => dossier.resolutions,
+    commit: (list) => persist({ ...dossier, resolutions: list }),
+    getKeys,
+    onChange: () => resolutionsView.render(),
   });
   attendanceUi = initAttendanceUi({ getDossier: () => dossier, commit: (next) => persist(next) });
   registerUi = initRegisterUi({

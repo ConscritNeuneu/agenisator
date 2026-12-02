@@ -43,6 +43,8 @@ headless Firefox through a small Marionette client in `tests/e2e/firefox.js`
 - Firefox workflow tests: `npm run test:e2e` (headless, throwaway profile).
 - Everything: `npm run test:all`.
 
+Standard resolution models: the "Générer les résolutions types manquantes" button (`src/resolution-models.js`, tested in `tests/unit/resolution-models.test.js` and `tests/e2e/resolution-models.test.js`).
+
 Voting register: import a semicolon CSV from the "Registre de vote" section (preview, then confirm); `src/csv.js` and `src/register.js` hold the pure logic, `src/register-ui.js` the UI.
 Opening attendance and mandates: `src/attendance.js` (logic) and `src/attendance-ui.js`; tests in `tests/unit/attendance.test.js` and `tests/e2e/attendance.test.js`.
 Save failures and stale-tab conflicts are covered by `tests/unit/save.test.js` and `tests/e2e/save-failures.test.js`.
