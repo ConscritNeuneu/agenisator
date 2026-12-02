@@ -1,0 +1,128 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  createEmptyPublications, publishAgenda, compareToEdition, diffLines, validatePublications,
+} from '../../src/publications.js';
+import { agendaFromEdition, buildAgenda } from '../../src/agenda.js';
+import { createEmptyDossier, validateDossier } from '../../src/dossier.js';
+import { insertResolution, updateResolution, deleteResolution, groupWithNext } from '../../src/resolutions.js';
+import { applyRegister } from '../../src/register.js';
+
+function dossierWith(fields) {
+  const d = createEmptyDossier();
+  d.building = { name: 'Résidence Test', address: '1 rue Exemple' };
+  d.meeting = { ...d.meeting, date: '2026-03-10', place: 'Salle' };
+  let list = d.resolutions;
+  for (const f of fields) list = insertResolution(list, list.items.length, f).list;
+  d.resolutions = list;
+  return d;
+}
+const NOW = '2026-02-01T10:00:00.000Z';
+const opts = (extra = {}) => ({ notifiedAt: '2026-02-01', now: NOW, ...extra });
+
+test('first publication freezes order, groups, text and settings', () => {
+  let d = dossierWith([{ title: 'A', text: 'x' }, { title: 'B' }, { title: 'C' }]);
+  d.resolutions = groupWithNext(d.resolutions, d.resolutions.items[0].id).list;
+  const r = publishAgenda(d.publications ?? createEmptyPublications(), d, opts());
+  assert.equal(r.status, 'created');
+  const e = r.publications.editions[0];
+  assert.equal(e.number, 1);
+  assert.equal(e.notifiedAt, '2026-02-01');
+  assert.deepEqual(e.items.map((i) => i.label), ['1-A', '1-B', '2']);
+  assert.equal(e.header.date, '2026-03-10');
+  assert.equal(e.items[0].text, 'x');
+});
+
+test('republishing unchanged content creates nothing', () => {
+  const d = dossierWith([{ title: 'A' }]);
+  const first = publishAgenda(createEmptyPublications(), d, opts()).publications;
+  const again = publishAgenda(first, d, opts({ notifiedAt: '2026-02-05' }));
+  assert.equal(again.status, 'unchanged');
+  assert.deepEqual(again.publications, first);
+});
+
+test('changed content needs confirmation; unconfirmed creates nothing; confirmed keeps the older edition', () => {
+  const d = dossierWith([{ title: 'A', text: 'old' }]);
+  const first = publishAgenda(createEmptyPublications(), d, opts()).publications;
+  d.resolutions = updateResolution(d.resolutions, 'r1', { text: 'new' });
+  const ask = publishAgenda(first, d, opts());
+  assert.equal(ask.status, 'needs-confirmation');
+  assert.deepEqual(ask.publications, first);
+  const ok = publishAgenda(first, d, opts({ confirmNewEdition: true, notifiedAt: '2026-02-20' }));
+  assert.equal(ok.status, 'created');
+  assert.equal(ok.publications.editions.length, 2);
+  assert.equal(ok.publications.editions[0].items[0].text, 'old');
+  assert.equal(ok.publications.editions[1].number, 2);
+});
+
+test('publication needs a real notification date', () => {
+  const d = dossierWith([{ title: 'A' }]);
+  assert.equal(publishAgenda(createEmptyPublications(), d, opts({ notifiedAt: '' })).status, 'invalid');
+  assert.equal(publishAgenda(createEmptyPublications(), d, opts({ notifiedAt: '2026-02-30' })).status, 'invalid');
+});
+
+test('edition is independent of later working edits', () => {
+  const d = dossierWith([{ title: 'A', text: 'old' }]);
+  const pubs = publishAgenda(createEmptyPublications(), d, opts()).publications;
+  d.resolutions = updateResolution(d.resolutions, 'r1', { title: 'Changé', text: 'new' });
+  assert.equal(pubs.editions[0].items[0].title, 'A');
+});
+
+test('comparison flags modified, added and removed items against the notified edition', () => {
+  const d = dossierWith([{ title: 'A', text: 'l1\nl2' }, { title: 'B' }, { title: 'C' }]);
+  const pubs = publishAgenda(createEmptyPublications(), d, opts()).publications;
+  const ed = pubs.editions[0];
+  assert.ok(compareToEdition(d, ed).items.every((i) => i.status === 'unchanged'));
+  d.resolutions = updateResolution(d.resolutions, 'r1', { text: 'l1\nl2 modifié' });
+  d.resolutions = deleteResolution(d.resolutions, 'r2');
+  d.resolutions = insertResolution(d.resolutions, 0, { title: 'Neuf' }).list;
+  const c = compareToEdition(d, ed);
+  const byTitle = Object.fromEntries(c.items.map((i) => [i.working.title, i]));
+  assert.equal(byTitle.A.status, 'modified');
+  assert.equal(byTitle.C.status, 'unchanged');
+  assert.equal(byTitle.Neuf.status, 'added');
+  assert.deepEqual(c.removed.map((r) => r.title), ['B']);
+  assert.deepEqual(byTitle.A.textDiff.map((s) => s.type), ['same', 'removed', 'added']);
+  assert.equal(byTitle.A.notified.text, 'l1\nl2');
+});
+
+test('diffLines marks removed and added lines', () => {
+  assert.deepEqual(diffLines('a\nb', 'a\nc'), [
+    { type: 'same', text: 'a' }, { type: 'removed', text: 'b' }, { type: 'added', text: 'c' },
+  ]);
+  assert.deepEqual(diffLines('', 'x'), [{ type: 'added', text: 'x' }]);
+});
+
+test('a frozen edition prints after the working item is deleted', () => {
+  const d = dossierWith([{ title: 'A', text: 'old' }]);
+  const pubs = publishAgenda(createEmptyPublications(), d, opts()).publications;
+  const before = agendaFromEdition(pubs.editions[0]);
+  d.resolutions = updateResolution(d.resolutions, 'r1', { text: 'new' });
+  d.resolutions = deleteResolution(d.resolutions, 'r1');
+  const after = agendaFromEdition(pubs.editions[0]);
+  assert.deepEqual(after, before);
+  assert.equal(after.items[0].title, 'A');
+  assert.equal(after.header.date, '2026-03-10');
+  assert.deepEqual(after.items[0].blocks, [{ type: 'paragraph', lines: ['old'] }]);
+  assert.deepEqual(after.items.map((i) => i.label), buildAgenda(dossierWith([{ title: 'A', text: 'old' }])).items.map((i) => i.label));
+});
+
+test('publications survive validateDossier round trip and bad data is rejected', () => {
+  const d = dossierWith([{ title: 'A' }]);
+  d.publications = publishAgenda(createEmptyPublications(), d, opts()).publications;
+  const v = validateDossier(JSON.parse(JSON.stringify(d)));
+  assert.equal(v.ok, true);
+  assert.deepEqual(v.dossier.publications, d.publications);
+  const bad = structuredClone(d);
+  bad.publications.editions[0].items[0].title = 5;
+  assert.equal(validateDossier(bad).ok, false);
+  assert.equal(validatePublications({ nextId: 1, editions: [{}] }).ok, false);
+  assert.equal(validateDossier({ ...structuredClone(d), publications: undefined }).dossier.publications.editions.length, 0);
+});
+
+test('register replacement keeps notified editions', () => {
+  const d = dossierWith([{ title: 'A' }]);
+  d.publications = publishAgenda(createEmptyPublications(), d, opts()).publications;
+  const next = applyRegister(d, d.register);
+  assert.equal(next.publications.editions.length, 1);
+});

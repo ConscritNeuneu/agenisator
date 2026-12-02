@@ -8,6 +8,7 @@ import { initBallotUi } from './ballot-ui.js';
 import { initMinutesUi } from './pv-ui.js';
 import { mountResolutions } from './resolutions-ui.js';
 import { mountAgendaPreview } from './agenda-ui.js';
+import { initPublicationUi } from './publication-ui.js';
 import { mountResolutionModels } from './resolution-models-ui.js';
 import { commitDossier } from './save.js';
 import { showSaveProblem, hideSaveProblem, wireSaveProblem } from './save-ui.js';
@@ -20,6 +21,7 @@ let pendingImport = null;
 let resolutionsView;
 let registerUi;
 let attendanceUi;
+let publicationUi;
 let ballotUi;
 let minutesUi;
 let unsaved = null; // edits that could not be saved; still shown in the form
@@ -77,6 +79,7 @@ function persist(next) {
   unsaved = null;
   hideSaveProblem();
   notify([]);
+  publicationUi?.refresh();
   return true;
 }
 
@@ -138,6 +141,7 @@ function confirmImport() {
   resolutionsView.render();
   registerUi.refresh();
   attendanceUi.refresh();
+  publicationUi.refresh();
   ballotUi.refresh();
   minutesUi.refresh();
   notify('Dossier restauré.', 'info');
@@ -165,6 +169,7 @@ function reloadStored() {
   resolutionsView.render();
   registerUi.refresh();
   attendanceUi.refresh();
+  publicationUi.refresh();
   ballotUi.refresh();
   minutesUi.refresh();
   notify('Dossier rechargé depuis l\'enregistrement.', 'info');
@@ -210,9 +215,13 @@ function init() {
     notify,
   });
   minutesUi = initMinutesUi({ getDossier: () => dossier, commit: (next) => persist(next) });
-  mountAgendaPreview({
+  const agendaView = mountAgendaPreview({
     container: $('agenda-preview'), openButton: $('agenda-open'), closeButton: $('agenda-close'),
     printButton: $('agenda-print'), getDossier: () => dossier,
+  });
+  publicationUi = initPublicationUi({
+    container: $('publication-section'), getDossier: () => dossier,
+    commit: (next) => persist(next), showAgenda: agendaView.show,
   });
   $('dossier-form').addEventListener('input', onEdit);
   wireSaveProblem({ onRetry: retrySave, onExport: exportUnsaved, onReload: reloadStored });

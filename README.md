@@ -46,6 +46,7 @@ headless Firefox through a small Marionette client in `tests/e2e/firefox.js`
 Standard resolution models: the "Générer les résolutions types manquantes" button (`src/resolution-models.js`, tested in `tests/unit/resolution-models.test.js` and `tests/e2e/resolution-models.test.js`).
 
 Voting register: import a semicolon CSV from the "Registre de vote" section (preview, then confirm); `src/csv.js` and `src/register.js` hold the pure logic, `src/register-ui.js` the UI.
+Agenda publication (frozen notified editions, comparison): `src/publications.js`, `src/publication-ui.js`; tests in `tests/unit/publications.test.js` and `tests/e2e/publication.test.js`.
 Ballot recording: `src/ballots.js` (logic, participation provider seam) and `src/ballot-ui.js`; tests in `tests/unit/ballots.test.js` and `tests/e2e/ballots.test.js`.
 Agenda preview/print: "Aperçu de l'ordre du jour" opens a read-only A4 print view (`src/agenda.js` model, `src/agenda-ui.js` DOM, `src/print.css`); tests in `tests/unit/agenda.test.js` and `tests/e2e/agenda.test.js`.
 Procès-verbal: roles, reservations, incidents, legal/closing text are edited in the "Procès-verbal" section (`src/minutes.js`); `src/pv.js` builds the printable model from recorded snapshots, `src/pv-ui.js` renders the preview and `src/print.css` prints it. Tests: `tests/unit/pv.test.js`, `tests/e2e/pv.test.js` (needs `pdftotext`/`pdfinfo` from poppler-utils; set `PV_SAMPLE_PDF=path` to keep the PDF).

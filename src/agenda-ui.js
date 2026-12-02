@@ -44,6 +44,7 @@ export function renderAgenda(target, agenda) {
   const h = agenda.header;
   target.replaceChildren();
   target.append(el('h1', 'agenda-title', 'Ordre du jour'));
+  if (agenda.edition) target.append(el('p', 'agenda-edition', `Édition ${agenda.edition.number} notifiée le ${frDate(agenda.edition.notifiedAt)}`));
   target.append(el('p', 'agenda-building', [h.buildingName, h.buildingAddress].filter(Boolean).join(' — ')));
   const details = el('ul', 'agenda-details');
   const rows = [
@@ -74,10 +75,12 @@ export function mountAgendaPreview({ container, openButton, closeButton, printBu
     container.hidden = !open;
     document.body.classList.toggle('agenda-previewing', open);
   };
-  openButton.addEventListener('click', () => {
-    renderAgenda(page, buildAgenda(getDossier()));
+  const show = (agenda) => {
+    renderAgenda(page, agenda);
     setOpen(true);
-  });
+  };
+  openButton.addEventListener('click', () => show(buildAgenda(getDossier())));
   closeButton.addEventListener('click', () => setOpen(false));
   printButton.addEventListener('click', () => window.print());
+  return { show };
 }

@@ -94,6 +94,19 @@
     <button id="agenda-open" type="button">Aperçu de l'ordre du jour</button>
   </section>
 
+  <section id="publication-section">
+    <h2>Publication de l'ordre du jour</h2>
+    <label>Date de notification <input class="pub-date" type="date"></label>
+    <button class="pub-publish" type="button">Publier l'ordre du jour</button>
+    <p class="pub-message" aria-live="polite"></p>
+    <div class="pub-confirm-box" hidden>
+      <button class="pub-confirm" type="button">Créer une nouvelle édition</button>
+      <button class="pub-cancel" type="button">Annuler</button>
+    </div>
+    <ul class="pub-editions"></ul>
+    <div class="pub-compare"></div>
+  </section>
+
   <section id="agenda-preview" hidden>
     <div class="agenda-actions">
       <button id="agenda-print" type="button">Imprimer</button>
