@@ -9,6 +9,7 @@ import { initBallotUi } from './ballot-ui.js';
 import { initCouncilUi } from './council-ui.js';
 import { initMinutesUi } from './pv-ui.js';
 import { mountResolutions } from './resolutions-ui.js';
+import { hasRecordedBallots } from './ballots.js';
 import { mountAgendaPreview } from './agenda-ui.js';
 import { initPublicationUi } from './publication-ui.js';
 import { mountResolutionModels } from './resolution-models-ui.js';
@@ -212,6 +213,7 @@ function init() {
     getList: () => dossier.resolutions,
     commit: (list) => { const ok = persist({ ...dossier, resolutions: list }); ballotUi.refreshList(); return ok; },
     getKeys: () => (dossier.register?.keys ?? []).map((k) => ({ id: k, label: k })),
+    hasBallots: (id) => hasRecordedBallots(dossier, id),
   });
   const getKeys = () => (dossier.register?.keys ?? []).map((k) => ({ id: k, label: k }));
   mountResolutionModels({

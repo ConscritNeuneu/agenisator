@@ -235,6 +235,7 @@ export function initBallotUi(ctx) {
           const outcome = b.adopted ? 'Adoptée' : (OUTCOME_LABELS[b.outcome] === 'Adoptée' ? 'Rejetée' : OUTCOME_LABELS[b.outcome] ?? b.outcome);
           li.append(el('span', { className: 'ballot-recorded', textContent: ` ${b.time}${b.candidateName ? ` — ${b.candidateName}` : ''}${b.round === 2 ? ' (second vote)' : ''} — ${outcome} (P = ${b.calculation.P}, C = ${b.calculation.C}, T = ${b.calculation.T})` }));
           if (b.override) li.append(el('span', { className: 'override-flag', textContent: ' [Résultat forcé]' }));
+          if (r.completion === 'dismissed') { li.classList.add('ballot-dismissed'); li.append(el('span', { className: 'ballot-dismissed-flag', textContent: ' [scrutin écarté]' })); }
           if (b.operative === false) li.append(el('span', { className: 'not-operative', textContent: ' [non retenu]' }));
           li.append(ballotTools(b));
         } else if (b.kind === 'no-decision') {

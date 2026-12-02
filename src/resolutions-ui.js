@@ -54,8 +54,9 @@ function select(cls, options, value, label) {
 
 // getList(): current list. commit(list): validates and saves, returns true on success.
 // getKeys(): [{id, label}] from the voting register (may be empty before it exists).
-export function mountResolutions({ container, getList, commit, getKeys = () => [] }) {
+export function mountResolutions({ container, getList, commit, getKeys = () => [], hasBallots = () => false }) {
   let pendingDelete = null;
+  let pendingDismiss = null;
   let message = '';
 
   const firstKeyId = () => getKeys()[0]?.id ?? null;
@@ -102,7 +103,10 @@ export function mountResolutions({ container, getList, commit, getKeys = () => [
     const competition = el('input', { class: 'res-competition', type: 'text', value: r.competitionId ?? '', size: 18, maxLength: 40, ariaLabel: 'Mise en concurrence' });
     competition.addEventListener('change', () => change(updateResolution(getList(), r.id, { competitionId: competition.value }), false));
     const completion = select('res-completion', COMPLETIONS, r.completion, 'Avancement');
-    completion.addEventListener('change', () => change(updateResolution(getList(), r.id, { completion: completion.value }), false));
+    completion.addEventListener('change', () => change(updateResolution(getList(), r.id, { completion: completion.value }), completion.value === 'dismissed' || r.completion === 'dismissed'));
+
+    const reason = el('input', { class: 'res-dismiss-reason', type: 'text', value: r.dismissReason ?? '', size: 40, ariaLabel: 'Motif de l\'écart (facultatif)' });
+    reason.addEventListener('change', () => change(updateResolution(getList(), r.id, { dismissReason: reason.value }), false));
 
     const button = (cls, label, fn, disabled = false) => {
       const b = el('button', { class: cls, type: 'button', textContent: label, disabled });
@@ -118,7 +122,24 @@ export function mountResolutions({ container, getList, commit, getKeys = () => [
     if (index < list.items.length - 1) {
       controls.append(button('res-group-next', 'Grouper avec la suivante', () => attempt(groupWithNext(getList(), r.id))));
     }
-    if (pendingDelete === r.id) {
+    const voted = hasBallots(r.id);
+    if (voted && r.completion !== 'dismissed') {
+      if (pendingDismiss === r.id) {
+        const why = el('input', { class: 'res-dismiss-why', type: 'text', size: 30, ariaLabel: 'Motif (facultatif)' });
+        controls.append(
+          el('span', { class: 'res-dismiss-prompt', textContent: 'Écarter cette résolution ? Les scrutins restent enregistrés mais ne comptent plus. Motif (facultatif) : ' }), why,
+          button('res-dismiss-confirm', 'Confirmer l\'écart', () => {
+            pendingDismiss = null;
+            change(updateResolution(getList(), r.id, { completion: 'dismissed', dismissReason: why.value }));
+          }),
+          button('res-dismiss-cancel', 'Annuler', () => { pendingDismiss = null; render(); }));
+      } else controls.append(button('res-dismiss', 'Écarter…', () => { pendingDismiss = r.id; render(); }));
+    }
+    if (voted) {
+      const del = button('res-delete', 'Supprimer', () => {}, true);
+      del.title = 'Écartez la résolution ou repassez-la en brouillon.';
+      controls.append(del, el('span', { class: 'res-delete-locked', textContent: 'Écartez la résolution ou repassez-la en brouillon.' }));
+    } else if (pendingDelete === r.id) {
       controls.append(
         el('span', { class: 'res-delete-prompt', textContent: 'Supprimer cette résolution ?' }),
         button('res-delete-confirm', 'Confirmer la suppression', () => {
@@ -141,7 +162,8 @@ export function mountResolutions({ container, getList, commit, getKeys = () => [
         el('label', {}, recurrent, ' Récurrente'),
         el('label', {}, 'Second vote (passerelle) ', pass),
         el('label', {}, 'Mise en concurrence (même repère = devis concurrents) ', competition),
-        el('label', {}, 'Avancement ', completion)),
+        el('label', {}, 'Avancement ', completion),
+        ...(r.completion === 'dismissed' ? [el('label', {}, 'Motif de l\'écart ', reason)] : [])),
       el('div', { class: 'res-preview' }, el('strong', { textContent: 'Aperçu' }), display),
       controls);
   }

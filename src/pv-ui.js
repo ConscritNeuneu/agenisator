@@ -126,7 +126,8 @@ export function renderMinutes(target, pv) {
       if (item.roundLabel) li.append(el('h4', 'pv-round', item.roundLabel));
     }
     if (item.agendaReference) li.append(el('p', 'pv-agenda-reference', item.agendaReference));
-    if (item.kind === 'information') li.append(el('p', 'pv-outcome', 'Point d\'information, n\'ayant pas fait l\'objet d\'un vote.'));
+    if (item.kind === 'dismissed') li.append(el('p', 'pv-outcome pv-withdrawn', item.withdrawal));
+    else if (item.kind === 'information') li.append(el('p', 'pv-outcome', 'Point d\'information, n\'ayant pas fait l\'objet d\'un vote.'));
     else if (item.kind === 'council') renderCouncil(li, item.council);
     else if (item.kind === 'no-decision') {
       if (item.noDecision.firstRound) {

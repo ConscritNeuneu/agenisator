@@ -42,7 +42,7 @@ export function secondRoundOf(ballots, firstId) {
 function competitors(dossier, resolution) {
   if (!resolution.competitionId) return [];
   return dossier.resolutions.items.filter((r) => r.id !== resolution.id && r.competitionId === resolution.competitionId
-    && r.rule !== 'information' && r.completion !== 'draft');
+    && r.rule !== 'information' && r.completion !== 'draft' && r.completion !== 'dismissed');
 }
 
 const sameTarget = (x, resolutionId, candidateId) => x.resolutionId === resolutionId && (x.candidateId ?? null) === candidateId;
@@ -60,6 +60,8 @@ export function passerelleStatus(dossier) {
   const firsts = [];
   const flags = [];
   for (const r of dossier.resolutions.items) {
+    // Ballots of a dismissed resolution stay in the data but take no part in second votes.
+    if (r.completion === 'dismissed') continue;
     const candidateIds = new Set(ballots.items.filter((b) => b.kind === 'ballot' && b.resolutionId === r.id).map((b) => b.candidateId ?? null));
     for (const candidateId of candidateIds) {
       const b = firstRoundOf(ballots, r.id, candidateId);

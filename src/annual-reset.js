@@ -10,7 +10,7 @@ import { createEmptyCouncil } from './council.js';
 
 export function applyAnnualReset(dossier) {
   const d = structuredClone(dossier);
-  const kept = { ...d.resolutions, items: d.resolutions.items.filter((r) => r.recurrent).map((r) => ({ ...r, completion: 'draft' })) };
+  const kept = { ...d.resolutions, items: d.resolutions.items.filter((r) => r.recurrent).map(({ dismissReason: _reason, ...r }) => ({ ...r, completion: 'draft' })) };
   return prefillVenue({
     ...d,
     meeting: createEmptyDossier().meeting,

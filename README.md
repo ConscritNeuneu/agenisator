@@ -66,3 +66,5 @@ Direct file opening (`file://`), tested on Firefox 153 ESR (headless, Linux):
 - Not tested: other browsers, and desktop (non-headless) Firefox sessions; the tests run headless with a throwaway profile.
 - Alternative: `npm run serve` serves the folder at <http://127.0.0.1:8000/> (needs Python 3); same code, origin `http://127.0.0.1:8000`.
 Attendance events (arrivals, departures, proxy changes): `src/attendance.js` (`proposeEventChanges`, `recordAttendanceEvent`, `openingEntries`, `describeEvent`) and `src/attendance-events-ui.js`; tests in `tests/unit/attendance-events.test.js` and `tests/e2e/attendance.test.js`.
+
+Dismissed resolutions (completion `dismissed`, « Écartée », optional `dismissReason`): ballots stay recorded but are ignored by passerelle/competition and printed in the PV as a withdrawal line; deleting a resolution with ballots is blocked. Tests: `tests/unit/dismissed.test.js`, `tests/e2e/dismissed.test.js`.

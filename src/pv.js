@@ -102,6 +102,10 @@ function summarizeCouncil(ballots, review) {
   };
 }
 
+export const withdrawalLine = (reason) => (reason && reason.trim()
+  ? `Ce point a été retiré de l'ordre du jour (motif : ${reason.trim()}).`
+  : 'Ce point a été retiré de l\'ordre du jour ; il n\'a pas fait l\'objet d\'une décision.');
+
 export function buildMinutes(dossier) {
   const m = dossier.meeting;
   const minutes = dossier.minutes;
@@ -115,7 +119,8 @@ export function buildMinutes(dossier) {
   const byBallotId = new Map(dossier.ballots.items.map((s) => [s.id, s]));
   const recorded = new Set(snapshots.map((s) => s.resolutionId));
   // A recorded item is printed unless the resolution is back to draft.
-  const printed = (r) => recorded.has(r.id) && r.completion !== 'draft';
+  // A dismissed resolution keeps its number even without a ballot.
+  const printed = (r) => (recorded.has(r.id) || r.completion === 'dismissed') && r.completion !== 'draft';
   const labels = new Map(numberResolutions(dossier.resolutions, printed).map((n) => [n.id, n.label]));
 
   // Attendance events go where they happened: after the afterBallots-th recorded item (omitted drafts keep their slot).
@@ -129,9 +134,16 @@ export function buildMinutes(dossier) {
   const skips = new Map((dossier.ballots.skips ?? []).map((k) => [k.resolutionId, k.reason]));
   const hasSecond = new Set(snapshots.filter((s) => s.round === 2).map((s) => s.firstRoundId));
   const bureauMismatches = [];
+  const dismissedDone = new Set();
+  const dismissedItem = (r, title, time) => ({ label: labels.get(r.id), title: title ?? r.title, kind: 'dismissed', blocks: [], round: 1, time, dismissReason: r.dismissReason ?? null, withdrawal: withdrawalLine(r.dismissReason) });
   for (const s of snapshots) {
     flushEvents(s.position);
     if (!labels.has(s.resolutionId)) continue;
+    // Dismissed: one withdrawal entry at the slot of its first ballot; no counts, no further rounds.
+    if (byId.get(s.resolutionId)?.completion === 'dismissed') {
+      if (!dismissedDone.has(s.resolutionId)) { dismissedDone.add(s.resolutionId); items.push(dismissedItem(byId.get(s.resolutionId), s.title, s.time)); }
+      continue;
+    }
     // Candidate ballots and the council review of one resolution print as a single item.
     if (s.kind === 'council-review' || (s.kind === 'ballot' && s.candidateId)) {
       let item = councilItems.get(s.resolutionId);
@@ -172,6 +184,8 @@ export function buildMinutes(dossier) {
         : null,
     });
   }
+  // Dismissed resolutions without any ballot go last, in list order.
+  for (const r of resolutions) if (r.completion === 'dismissed' && !dismissedDone.has(r.id)) items.push(dismissedItem(r, r.title, null));
   flushEvents(Infinity);
   for (const item of items) if (item.kind === 'council') {
     const { ballots, review } = item;
@@ -201,7 +215,7 @@ export function buildMinutes(dossier) {
   if (!m.closingTime) warnings.push('L\'heure de clôture n\'est pas renseignée.');
   if (!minutes.roles.president.trim()) warnings.push('Le président de séance n\'est pas indiqué.');
   for (const r of resolutions) {
-    if (!recorded.has(r.id) && r.completion !== 'draft') {
+    if (!recorded.has(r.id) && r.completion !== 'draft' && r.completion !== 'dismissed') {
       warnings.push(`La résolution « ${r.title} » n'a pas été mise aux voix ni marquée comme traitée : elle ne figurera pas dans le procès-verbal.`);
     } else if (recorded.has(r.id) && r.completion === 'draft') {
       warnings.push(`La résolution « ${r.title} » est un brouillon ayant un résultat enregistré : elle ne figurera pas dans le procès-verbal.`);
