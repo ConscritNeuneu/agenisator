@@ -7,6 +7,7 @@
 //   treatments: { 'holderId|resolutionId|round': { formId|null, treatment|null, choice|null, reason } }
 // The treatment actually applied is frozen on each recorded ballot entry (entry.correspondence).
 import { formsFor, formLateness } from './correspondence.js';
+import { hasEffectiveProxy } from './attendance.js';
 
 export const AMENDMENT_STATUSES = ['correction', 'amendment'];
 // Treatments the secretary may impose. 'set-aside' (present holder) is automatic and not overridable.
@@ -89,7 +90,8 @@ export function correspondenceReview(dossier, resolution, { round = 1, candidate
   for (const h of dossier.register.holders) {
     const candidates = formsFor(corr, { holderId: h.id, resolutionId: resolution.id, round });
     const att = dossier.attendance.entries[h.id];
-    const attending = Boolean(att) && att.status !== 'absent';
+    // A representation without a recorded proxy does not supersede the form: nobody can vote for the holder.
+    const attending = Boolean(att) && (att.status === 'present' || hasEffectiveProxy(att));
     const override = corr.treatments?.[treatmentKey(h.id, resolution.id, round)] ?? null;
     if (candidates.length === 0) {
       const other = round === 2 ? formsFor(corr, { holderId: h.id, resolutionId: resolution.id, round: 1 }) : [];

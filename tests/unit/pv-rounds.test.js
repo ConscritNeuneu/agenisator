@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { buildMinutes } from '../../src/pv.js';
 import { createEmptyDossier } from '../../src/dossier.js';
 import { setEntry, createEmptyAttendance } from '../../src/attendance.js';
-import { startDraft, startSecondRound, setChoice, setParticipation, recordBallot } from '../../src/ballots.js';
+import { startDraft, startSecondRound, setChoice, setParticipation, recordBallot, confirmCollege } from '../../src/ballots.js';
 import { skipPasserelle } from '../../src/passerelle.js';
 
 const KEYS = ['Tantièmes Généraux'];
@@ -23,7 +23,7 @@ function vote(d, id, choices, { round = 1, absent = [] } = {}) {
   for (const e of draft.entries) {
     draft = absent.includes(e.holderId) ? setParticipation(draft, e.holderId, false) : setChoice(draft, e.holderId, choices[e.holderId] ?? 'abstention');
   }
-  const r = recordBallot(d, draft, { now: NOW });
+  const r = recordBallot(d, confirmCollege(draft), { now: NOW });
   assert.equal(r.ok, true, r.error);
   return r.dossier;
 }

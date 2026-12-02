@@ -12,6 +12,7 @@
 // position is the sequence among recorded items; time is the displayed clock time.
 import { calculateBallot, RULES as VOTING_RULES } from './voting.js';
 import { passerelleAllowedFor, findPasserelle, firstRoundOf, secondRoundOf } from './passerelle.js';
+import { hasEffectiveProxy } from './attendance.js';
 import { correspondenceProvider } from './correspondence-treatment.js';
 
 const CHOICES = ['pour', 'contre', 'abstention'];
@@ -38,6 +39,7 @@ export function attendanceProvider(dossier) {
     const e = entries[h.id];
     if (!e || e.status === 'absent') return { holderId: h.id, participating: false, reason: 'Absent' };
     if (e.status === 'present') return { holderId: h.id, participating: true, reason: 'Présent' };
+    if (!hasEffectiveProxy(e)) return { holderId: h.id, participating: false, reason: 'Représenté, mandataire non indiqué' };
     const who = !e.proxy ? 'mandataire non indiqué' : e.proxy.type === 'holder' ? name(e.proxy.holderId) : e.proxy.name;
     return { holderId: h.id, participating: true, reason: `Représenté par ${who}` };
   });
@@ -110,7 +112,8 @@ export function startDraft(dossier, resolutionId, { providers = DEFAULT_PROVIDER
       resolutionId, rule: round === 2 ? first.calculation.passerelle.nextRule : resolution.rule, key, entries,
       round, firstRoundId: first ? first.id : null, passerelleAllowed: passerelleAllowedFor(resolution),
       ...(candidate ? { candidateId: candidate.id, candidateName: candidate.name } : {}),
-      requiresCollegeConfirmation: !key.general || generalZero,
+      // Art. 26 weighs a double majority, so the college is worth a second look even on the general key.
+      requiresCollegeConfirmation: !key.general || generalZero || resolution.rule === 'art26',
       // The college is the same in both rounds: keep the confirmation given in the first.
       collegeConfirmed: first ? first.collegeConfirmed : false,
     },

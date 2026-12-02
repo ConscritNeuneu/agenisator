@@ -1,8 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  startDraft, startSecondRound, startRevote, setChoice, setParticipation, recordBallot,
-} from '../../src/ballots.js';
+  startDraft, startSecondRound, startRevote, setChoice, setParticipation, recordBallot, confirmCollege } from '../../src/ballots.js';
 import { recordLinkedBallot, correctBallot } from '../../src/corrections.js';
 import { createEmptyDossier, validateDossier } from '../../src/dossier.js';
 import { setEntry, createEmptyAttendance } from '../../src/attendance.js';
@@ -33,14 +32,14 @@ function fill(draft, choices) {
 function vote(d, rid, choices, { second = false, candidateId = null } = {}) {
   const s = second ? startSecondRound(d, rid, { candidateId }) : startDraft(d, rid, { candidateId });
   assert.equal(s.ok, true, s.error);
-  const r = recordBallot(d, fill(s.draft, choices), { now: NOW });
+  const r = recordBallot(d, confirmCollege(fill(s.draft, choices)), { now: NOW });
   assert.equal(r.ok, true, r.error);
   return r;
 }
 
 test('an unlinked second ballot for the same round is refused: a revote must be linked', () => {
   const d = vote(setup([100, 100, 100], [res('r1', 'art24')]), 'r1', { h1: 'pour', h2: 'contre' }).dossier;
-  const again = recordBallot(d, startDraft(d, 'r1').draft, { now: NOW });
+  const again = recordBallot(d, confirmCollege(startDraft(d, 'r1').draft), { now: NOW });
   assert.equal(again.ok, false);
   assert.match(again.error, /revot/i);
 });

@@ -29,6 +29,12 @@ function normalizeEntry(e) {
   return { status, proxy, flags };
 }
 
+// A represented holder only votes through a proxy that is actually recorded.
+export function hasEffectiveProxy(entry) {
+  const p = entry?.status === 'represented' ? entry.proxy : null;
+  return Boolean(p) && (p.type === 'holder' || (typeof p.name === 'string' && p.name.trim() !== ''));
+}
+
 // Returns a new attendance. Changing any mandate drops acknowledgements: they must be re-confirmed.
 export function setEntry(attendance, holderId, entry) {
   const next = structuredClone(attendance);

@@ -1,8 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  startDraft, startSecondRound, setChoice, setParticipation, recordBallot,
-} from '../../src/ballots.js';
+  startDraft, startSecondRound, setChoice, setParticipation, recordBallot, confirmCollege } from '../../src/ballots.js';
 import {
   passerelleAllowedFor, passerelleStatus, skipPasserelle, selectForPasserelle,
 } from '../../src/passerelle.js';
@@ -38,7 +37,7 @@ function vote(d, resolutionId, choices, { round = 1, absent = [] } = {}) {
     if (absent.includes(e.holderId)) { draft = setParticipation(draft, e.holderId, false); continue; }
     draft = setChoice(draft, e.holderId, choices[e.holderId] ?? 'abstention');
   }
-  const r = recordBallot(d, draft, { now: NOW });
+  const r = recordBallot(d, confirmCollege(draft), { now: NOW });
   assert.equal(r.ok, true, r.error);
   return r;
 }
@@ -238,7 +237,7 @@ test('council candidates have independent passerelles, never needing a selection
     assert.equal(s.ok, true, s.error);
     let draft = s.draft;
     for (const e of draft.entries) draft = setChoice(draft, e.holderId, choices[e.holderId] ?? 'contre');
-    const r = recordBallot(dossier, draft, { now: NOW });
+    const r = recordBallot(dossier, confirmCollege(draft), { now: NOW });
     assert.equal(r.ok, true, r.error);
     return r.dossier;
   };

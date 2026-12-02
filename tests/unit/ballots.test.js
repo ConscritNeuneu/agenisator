@@ -223,3 +223,15 @@ test('confirmed register replacement clears ballots and effects mention them', (
   assert.deepEqual(next.ballots, createEmptyBallots());
   assert.equal(next.resolutions.items.length, 1);
 });
+
+test('an art. 26 ballot on the general key asks for an explicit college confirmation before recording', () => {
+  const d = setup('art26');
+  const draft = toutPour(start(d));
+  assert.equal(draft.requiresCollegeConfirmation, true);
+  const refused = recordBallot(d, draft, { now: NOW });
+  assert.equal(refused.ok, false);
+  assert.match(refused.error, /collège/);
+  assert.equal(recordBallot(d, confirmCollege(draft), { now: NOW }).ok, true);
+  // art. 24 on the general key stays a plain ballot
+  assert.equal(start(setup('art24')).requiresCollegeConfirmation, false);
+});
