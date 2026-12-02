@@ -6,6 +6,7 @@ import {
 } from './resolutions.js';
 import { parseText } from './richtext.js';
 import { passerelleAllowedFor } from './passerelle.js';
+import { fondsChoiceControls } from './resolution-models-ui.js';
 
 function el(tag, props = {}, ...children) {
   const e = document.createElement(tag);
@@ -160,6 +161,7 @@ export function mountResolutions({ container, getList, commit, getKeys = () => [
       el('label', {}, 'Titre ', title),
       el('label', {}, 'Texte ', text),
       el('div', { class: 'res-settings' },
+        ...fondsChoiceControls(r, { getList, change }),
         el('label', {}, 'Règle ', rule),
         el('label', {}, 'Clé ', key),
         el('label', {}, recurrent, ' Récurrente'),

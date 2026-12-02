@@ -55,6 +55,8 @@ function make(id, fields, defaultKeyId) {
     passerelle: typeof fields.passerelle === 'boolean' ? fields.passerelle : null,
     // Secretary's competition marker: resolutions sharing it compete for the passerelle (passerelle.js).
     competitionId: normalizeCompetition(fields.competitionId),
+    // « Cotisation au fonds de travaux » only: 'information', 'increase' or absent (= à choisir).
+    ...(typeof fields.fondsChoice === 'string' ? { fondsChoice: fields.fondsChoice } : {}),
     ...(normalizeReason(fields.dismissReason) ? { dismissReason: normalizeReason(fields.dismissReason) } : {}),
   };
 }
@@ -207,6 +209,7 @@ export function moveResolution(list, id, newIndex) {
 export function updateResolution(list, id, patch) {
   const { id: _ignored, groupId: _g, templateId: _t, ...rest } = patch;
   if ('competitionId' in rest) rest.competitionId = normalizeCompetition(rest.competitionId);
+  if (rest.fondsChoice === null) rest.fondsChoice = undefined;
   if ('dismissReason' in rest) rest.dismissReason = normalizeReason(rest.dismissReason) ?? undefined;
   return { ...list, items: list.items.map((r) => (r.id === id ? { ...r, ...rest } : r)) };
 }
@@ -259,7 +262,10 @@ export function validateResolutionList(input) {
     }
     const dismissReason = r.dismissReason ?? null;
     if (dismissReason !== null && typeof dismissReason !== 'string') errors.push(`${where} : le motif d'écart doit être du texte ou absent.`);
+    const fondsChoice = r.fondsChoice ?? null;
+    if (fondsChoice !== null && fondsChoice !== 'information' && fondsChoice !== 'increase') errors.push(`${where} : choix du fonds de travaux inconnu.`);
     items.push({
+      ...(typeof fondsChoice === 'string' ? { fondsChoice } : {}),
       ...(typeof dismissReason === 'string' && dismissReason !== '' ? { dismissReason } : {}),
       templateId, passerelle, competitionId,
       id: r.id, title: r.title, text: r.text, rule: r.rule, keyId: r.keyId,
