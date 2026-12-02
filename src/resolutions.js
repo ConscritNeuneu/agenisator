@@ -38,6 +38,8 @@ function make(id, fields, defaultKeyId) {
     recurrent: fields.recurrent ?? false,
     completion: fields.completion ?? 'draft',
     groupId: null,
+    // Stable identity of a standard model (resolution-models.js); null for custom items.
+    templateId: fields.templateId ?? null,
   };
 }
 
@@ -187,7 +189,7 @@ export function moveResolution(list, id, newIndex) {
 }
 
 export function updateResolution(list, id, patch) {
-  const { id: _ignored, groupId: _g, ...rest } = patch;
+  const { id: _ignored, groupId: _g, templateId: _t, ...rest } = patch;
   return { ...list, items: list.items.map((r) => (r.id === id ? { ...r, ...rest } : r)) };
 }
 
@@ -228,7 +230,12 @@ export function validateResolutionList(input) {
     if (groupId !== null && !(typeof groupId === 'string' && GROUP_ID.test(groupId))) {
       errors.push(`${where} : identifiant de groupe invalide.`);
     }
+    const templateId = r.templateId ?? null;
+    if (templateId !== null && !(typeof templateId === 'string' && /^[a-z0-9-]+$/.test(templateId))) {
+      errors.push(`${where} : identifiant de modèle invalide.`);
+    }
     items.push({
+      templateId,
       id: r.id, title: r.title, text: r.text, rule: r.rule, keyId: r.keyId,
       recurrent: r.recurrent, completion: r.completion, groupId,
     });
