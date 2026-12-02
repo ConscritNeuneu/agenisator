@@ -234,8 +234,9 @@ test('dossier workflow: register, resolutions, publication, correspondence, atte
   await waitFor(async () => (await stored()).ballots.items.filter((b) => b.resolutionId === 'r1').length === 2, 'revote ' + await ff.text('#ballot-error'));
   { const [old, now] = (await stored()).ballots.items.filter((b) => b.resolutionId === 'r1'); assert.equal(old.operative, false); assert.equal(now.operative, true); assert.equal(now.linkedTo, old.id); }
   // Competition marker set in the resolution settings
-  await setInput(res('r13', '.res-competition'), 'Devis ascenseur');
-  assert.equal((await stored()).resolutions.items.find((r) => r.id === 'r13').competitionId, 'Devis ascenseur');
+  await ff.run('document.querySelector(arguments[0]).open = true', [res('r13', '.res-advanced')]);
+  await setInput(res('r13', '.res-competition'), '__new');
+  assert.equal((await stored()).resolutions.items.find((r) => r.id === 'r13').competitionId, 'devis-1');
 
   // Minutes
   await setInput('#pv-president', 'Mme Présidente');
