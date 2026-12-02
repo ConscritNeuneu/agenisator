@@ -1,8 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  startDraft, startSecondRound, setChoice, setParticipation, recordBallot,
-} from '../../src/ballots.js';
+  startDraft, startSecondRound, setChoice, setParticipation, recordBallot, confirmCollege } from '../../src/ballots.js';
 import {
   passerelleAllowedFor, passerelleStatus, skipPasserelle, selectForPasserelle,
 } from '../../src/passerelle.js';
@@ -14,7 +13,7 @@ const KEYS = ['Tantièmes Généraux'];
 const NOW = new Date(2026, 11, 2, 14, 35);
 const res = (id, rule, extra = {}) => ({
   id, title: `Titre ${id}`, text: `Texte ${id}`, rule, keyId: null, recurrent: false, completion: 'ready',
-  groupId: null, templateId: null, ...extra,
+  groupId: null, templateId: null, competitionId: null, ...extra,
 });
 // Holders weigh `weights`, everybody is present.
 function setup(weights, resolutions) {
@@ -38,7 +37,7 @@ function vote(d, resolutionId, choices, { round = 1, absent = [] } = {}) {
     if (absent.includes(e.holderId)) { draft = setParticipation(draft, e.holderId, false); continue; }
     draft = setChoice(draft, e.holderId, choices[e.holderId] ?? 'abstention');
   }
-  const r = recordBallot(d, draft, { now: NOW });
+  const r = recordBallot(d, confirmCollege(draft), { now: NOW });
   assert.equal(r.ok, true, r.error);
   return r;
 }
@@ -117,7 +116,7 @@ test('art 26-1 second round: 151 adopts, 150 ends the process without chaining t
 
 test('competing contracts: a first-round failure waits until every competitor has a first round', () => {
   // Grouped candidates A (r1) and B (r2), T = 300.
-  let d = setup([110, 60, 60, 70], [res('r1', 'art25', { groupId: 'g1' }), res('r2', 'art25', { groupId: 'g1' })]);
+  let d = setup([110, 60, 60, 70], [res('r1', 'art25', { competitionId: 'devis' }), res('r2', 'art25', { competitionId: 'devis' })]);
   d = vote(d, 'r1', { h1: 'pour', h2: 'contre', h3: 'contre', h4: 'contre' }).dossier; // A: 110
   assert.equal(state(d, 'r1').state, 'blocked');
   assert.equal(startSecondRound(d, 'r1').ok, false);
@@ -129,7 +128,7 @@ test('competing contracts: a first-round failure waits until every competitor ha
 });
 
 test('several eligible competitors need a recorded operator selection', () => {
-  let d = setup([110, 100, 90], [res('r1', 'art25', { groupId: 'g1' }), res('r2', 'art25', { groupId: 'g1' })]);
+  let d = setup([110, 100, 90], [res('r1', 'art25', { competitionId: 'devis' }), res('r2', 'art25', { competitionId: 'devis' })]);
   d = vote(d, 'r1', { h1: 'pour', h2: 'contre', h3: 'contre' }).dossier;
   d = vote(d, 'r2', { h2: 'pour', h1: 'contre', h3: 'contre' }).dossier;
   assert.equal(state(d, 'r1').state, 'needs-selection');
@@ -156,7 +155,7 @@ test('skipping a passerelle requires a recorded reason', () => {
 });
 
 test('both rounds, skips and selections survive a JSON round trip and are validated on import', () => {
-  let d = setup([110, 100, 90], [res('r1', 'art25', { groupId: 'g1' }), res('r2', 'art25', { groupId: 'g1' }), res('r3', 'art25')]);
+  let d = setup([110, 100, 90], [res('r1', 'art25', { competitionId: 'devis' }), res('r2', 'art25', { competitionId: 'devis' }), res('r3', 'art25')]);
   d = vote(d, 'r1', { h1: 'pour', h2: 'contre', h3: 'contre' }).dossier;
   d = vote(d, 'r2', { h2: 'pour', h1: 'contre', h3: 'contre' }).dossier;
   d = selectForPasserelle(d, 'r1', 'Choix', { now: NOW }).dossier;
@@ -194,4 +193,77 @@ test('each round recalculates participation: providers receive the round', () =>
   const spy = (dossier, resolution, ctx) => { seen.push(ctx.round); return []; };
   assert.equal(startSecondRound(d, 'r1', { providers: [spy] }).ok, true);
   assert.deepEqual(seen, [2]);
+});
+
+test('grouping is formatting only: grouped resolutions do not compete without a competition marker', () => {
+  let d = setup([110, 100, 90], [res('r1', 'art25', { groupId: 'g1' }), res('r2', 'art25', { groupId: 'g1' })]);
+  d = vote(d, 'r1', { h1: 'pour', h2: 'contre', h3: 'contre' }).dossier;
+  assert.equal(state(d, 'r1').state, 'ready', 'r2 has no first round yet but is not a competitor');
+  d = vote(d, 'r2', { h2: 'pour', h1: 'contre', h3: 'contre' }).dossier;
+  assert.equal(state(d, 'r1').state, 'ready');
+  assert.equal(state(d, 'r2').state, 'ready');
+});
+
+test('only resolutions sharing a competition marker compete', () => {
+  let d = setup([110, 100, 90], [res('r1', 'art25', { competitionId: 'toiture' }), res('r2', 'art25', { competitionId: 'toiture' }), res('r3', 'art25', { competitionId: 'chauffage' })]);
+  d = vote(d, 'r1', { h1: 'pour', h2: 'contre', h3: 'contre' }).dossier;
+  assert.equal(state(d, 'r1').state, 'blocked');
+  assert.deepEqual(state(d, 'r1').waitingFor, ['r2']);
+  d = vote(d, 'r3', { h1: 'pour', h2: 'contre', h3: 'contre' }).dossier;
+  assert.equal(state(d, 'r3').state, 'ready', 'a different marker does not compete with r1');
+});
+
+test('the competition marker is validated, round-trips in JSON and is kept by annual reset', async () => {
+  const { applyAnnualReset } = await import('../../src/annual-reset.js');
+  const d = setup([100], [res('r1', 'art25', { competitionId: 'toiture', recurrent: true })]);
+  const back = validateDossier(JSON.parse(JSON.stringify(d)));
+  assert.equal(back.ok, true, back.errors?.join('\n'));
+  assert.equal(back.dossier.resolutions.items[0].competitionId, 'toiture');
+  const bad = JSON.parse(JSON.stringify(d));
+  bad.resolutions.items[0].competitionId = 42;
+  assert.equal(validateDossier(bad).ok, false);
+  assert.equal(applyAnnualReset(d).resolutions.items[0].competitionId, 'toiture');
+  const old = JSON.parse(JSON.stringify(d));
+  delete old.resolutions.items[0].competitionId;
+  assert.equal(validateDossier(old).dossier.resolutions.items[0].competitionId, null);
+});
+
+test('council candidates have independent passerelles, never needing a selection between them', async () => {
+  const { addCandidate } = await import('../../src/council.js');
+  let d = setup([110, 100, 90], [res('r1', 'art25', { templateId: 'conseil-syndical' })]);
+  for (const name of ['Alice', 'Bruno']) d = { ...d, council: addCandidate(d.council, d.register, { name }).council };
+  const voteFor = (dossier, candidateId, choices, round = 1) => {
+    const s = round === 1 ? startDraft(dossier, 'r1', { candidateId }) : startSecondRound(dossier, 'r1', { candidateId });
+    assert.equal(s.ok, true, s.error);
+    let draft = s.draft;
+    for (const e of draft.entries) draft = setChoice(draft, e.holderId, choices[e.holderId] ?? 'contre');
+    const r = recordBallot(dossier, confirmCollege(draft), { now: NOW });
+    assert.equal(r.ok, true, r.error);
+    return r.dossier;
+  };
+  d = voteFor(d, 'c1', { h1: 'pour' });
+  d = voteFor(d, 'c2', { h2: 'pour' });
+  const entries = passerelleStatus(d);
+  assert.deepEqual(entries.map((e) => [e.candidateId, e.state]), [['c1', 'ready'], ['c2', 'ready']]);
+  d = voteFor(d, 'c1', { h1: 'pour', h3: 'pour' }, 2);
+  const after = passerelleStatus(d);
+  assert.equal(after.find((e) => e.candidateId === 'c1').state, 'done');
+  assert.equal(after.find((e) => e.candidateId === 'c2').state, 'ready', 'c2 keeps its own first round');
+  const skipped = skipPasserelle(d, 'r1', 'Pas de second vote', { now: NOW, candidateId: 'c2' });
+  assert.equal(skipped.ok, true);
+  assert.equal(passerelleStatus(skipped.dossier).find((e) => e.candidateId === 'c2').state, 'skipped');
+  assert.equal(validateDossier(JSON.parse(JSON.stringify(skipped.dossier))).ok, true);
+});
+
+test('a forced adoption of a first round removes its passerelle; a forced rejection keeps no more than the calculation allows', async () => {
+  const { overrideOutcome, clearOverride } = await import('../../src/corrections.js');
+  let d = setup([90, 60, 80, 20, 50], [res('r1', 'art25')]);
+  const first = vote(d, 'r1', { h1: 'pour', h2: 'pour', h3: 'contre' });
+  d = first.dossier;
+  assert.equal(state(d, 'r1').state, 'ready');
+  const forced = overrideOutcome(d, first.ballot.id, { adopted: true, reason: 'Décision de l\'assemblée' });
+  assert.equal(forced.ok, true);
+  assert.equal(state(forced.dossier, 'r1'), undefined, 'no passerelle for an adopted outcome');
+  assert.equal(startSecondRound(forced.dossier, 'r1').ok, false);
+  assert.equal(state(clearOverride(forced.dossier, first.ballot.id).dossier, 'r1').state, 'ready');
 });

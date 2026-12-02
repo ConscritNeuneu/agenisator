@@ -239,7 +239,7 @@ test('a candidate with an art. 25-1 second round shows both rounds in the PV and
   const { startSecondRound } = await import('../../src/ballots.js');
   let { dossier, ids } = withCandidates(setup(), ['Alice']);
   dossier = vote(dossier, ids[0], 2);   // 200 of 500: below majority, above one third: passerelle
-  const s = startSecondRound(dossier, 'r1');
+  const s = startSecondRound(dossier, 'r1', { candidateId: ids[0] });
   assert.equal(s.ok, true, s.error);
   assert.equal(s.draft.candidateId, ids[0]);
   let draft = s.draft;

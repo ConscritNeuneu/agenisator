@@ -2,7 +2,7 @@
 import { emptyResolutionList, validateResolutionList } from './resolutions.js';
 import { createEmptyAttendance, validateAttendance } from './attendance.js';
 import { createEmptyPublications, validatePublications } from './publications.js';
-import { createEmptyBallots, validateBallots } from './ballots.js';
+import { createEmptyBallots, validateBallots, validateBallotDraft } from './ballots.js';
 import { createEmptyMinutes, validateMinutes } from './minutes.js';
 import { createEmptyRegister, validateRegister } from './register.js';
 import { createEmptyCouncil, validateCouncil } from './council.js';
@@ -15,7 +15,8 @@ export function createEmptyDossier() {
     schemaVersion: SCHEMA_VERSION,
     revision: 0,
     // Building identity: reused from year to year.
-    building: { name: '', address: '' },
+    // preferredPlace/preferredHost: the usual venue, prefilled into an empty meeting place/host.
+    building: { name: '', address: '', preferredPlace: '', preferredHost: '' },
     // Voting register (holders and tantièmes keys). Reviewed each year.
     register: createEmptyRegister(),
     // Set by the annual reset: the retained register must be reviewed before use (ticket 20).
@@ -38,6 +39,8 @@ export function createEmptyDossier() {
     publications: createEmptyPublications(),
     // Recorded ballots and discussed information points (ticket 12): frozen snapshots.
     ballots: createEmptyBallots(),
+    // Vote dialog in progress (null when closed): saved so a reload does not lose entered choices.
+    ballotDraft: null,
     // Received correspondence forms (ticket 16): cleared by register replacement and annual reset.
     correspondence: createEmptyCorrespondence(),
     // Council candidate roster (ticket 18): names kept by register replacement, links cleared; cleared by annual reset.
@@ -45,6 +48,15 @@ export function createEmptyDossier() {
     // Procès-verbal fields typed by the secretary (ticket 13); cleared by the annual reset.
     minutes: createEmptyMinutes(),
   };
+}
+
+// Fills an empty meeting place/host from the building's preferred venue. Never overwrites typed text.
+export function prefillVenue(dossier) {
+  const { preferredPlace = '', preferredHost = '' } = dossier.building;
+  const meeting = { ...dossier.meeting };
+  if (meeting.place === '' && preferredPlace) meeting.place = preferredPlace;
+  if (meeting.host === '' && preferredHost) meeting.host = preferredHost;
+  return meeting.place === dossier.meeting.place && meeting.host === dossier.meeting.host ? dossier : { ...dossier, meeting };
 }
 
 const MIN_YEAR = 1900;
@@ -105,6 +117,10 @@ export function validateDossier(input) {
   for (const f of ['name', 'address']) {
     if (typeof building[f] !== 'string') errors.push(`Immeuble : le champ « ${f} » doit être du texte.`);
   }
+  // Added after the first version: absent in older backups.
+  for (const f of ['preferredPlace', 'preferredHost']) {
+    if (building[f] !== undefined && typeof building[f] !== 'string') errors.push(`Immeuble : le champ « ${f} » doit être du texte.`);
+  }
   for (const f of ['place', 'host']) {
     if (typeof meeting[f] !== 'string') errors.push(`Réunion : le champ « ${f} » doit être du texte.`);
   }
@@ -139,6 +155,11 @@ export function validateDossier(input) {
     const bv = validateBallots(input.ballots, reg.register);
     if (!bv.ok) errors.push(...bv.errors); else ballots = bv.ballots;
   }
+  let ballotDraft = null;
+  if (reg.ok) {
+    const dv = validateBallotDraft(input.ballotDraft, { resolutions, register: reg.register });
+    if (!dv.ok) errors.push(...dv.errors); else ballotDraft = dv.ballotDraft;
+  }
   let correspondence = createEmptyCorrespondence();
   if (reg.ok && !errors.length && input.correspondence !== undefined) {
     const cv = validateCorrespondence(input.correspondence, { register: reg.register, publications });
@@ -165,7 +186,7 @@ export function validateDossier(input) {
     dossier: {
       schemaVersion: SCHEMA_VERSION,
       revision: input.revision,
-      building: { name: building.name, address: building.address },
+      building: { name: building.name, address: building.address, preferredPlace: building.preferredPlace ?? '', preferredHost: building.preferredHost ?? '' },
       register: reg.register,
       registerReviewPending: input.registerReviewPending === true,
       meeting: {
@@ -181,6 +202,7 @@ export function validateDossier(input) {
       attendance,
       publications,
       ballots,
+      ballotDraft,
       correspondence,
       council,
       minutes,

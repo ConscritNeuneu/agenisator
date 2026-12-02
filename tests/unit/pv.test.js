@@ -4,7 +4,7 @@ import { buildMinutes } from '../../src/pv.js';
 import { createEmptyMinutes, validateMinutes } from '../../src/minutes.js';
 import { createEmptyDossier, validateDossier } from '../../src/dossier.js';
 import { setEntry, createEmptyAttendance } from '../../src/attendance.js';
-import { startDraft, setChoice, toutPour, recordBallot, markDiscussed } from '../../src/ballots.js';
+import { startDraft, setChoice, toutPour, recordBallot, markDiscussed, confirmCollege } from '../../src/ballots.js';
 import { groupWithNext } from '../../src/resolutions.js';
 
 const KEYS = ['Tantièmes Généraux', 'Ascenseur'];
@@ -28,7 +28,7 @@ function setup() {
 function vote(d, id, choices) {
   let draft = startDraft(d, id).draft;
   for (const [h, c] of Object.entries(choices)) draft = setChoice(draft, h, c);
-  const r = recordBallot(d, toutPour(draft), { now: NOW });
+  const r = recordBallot(d, confirmCollege(toutPour(draft)), { now: NOW });
   assert.equal(r.ok, true, r.error);
   return r.dossier;
 }

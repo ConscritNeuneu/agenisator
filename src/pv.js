@@ -5,27 +5,41 @@ import { numberResolutions, RULES } from './resolutions.js';
 import { openingTotals, openingEntries, describeEvent } from './attendance.js';
 import { parseText } from './richtext.js';
 import { passerelleStatus } from './passerelle.js';
+import { withRequiredFigures } from './voting.js';
+import { passerelleOf, articleOf } from './rules.js';
 
 const lines = (s) => s.split('\n').map((l) => l.trim()).filter(Boolean);
 
-// "Majorité requise : N tantièmes (article X)": N is the exact smallest integer weight that meets the
-// condition, computed from the frozen calculation (integers only). Art. 24 counts expressed votes (P + C).
-const half = (n) => Math.floor(n / 2) + 1;
+// "Majorité requise : N tantièmes (article X)": N is read from the frozen calculation thresholds
+// (voting.js computes the smallest integer that meets each condition). The art. 26 line adds the headcount.
+const requiredOf = (th) => th?.required;
 const REQUIREMENTS = {
-  art24: (c) => `Majorité requise : ${half(c.P + c.C)} tantièmes (article 24)`,
-  art25: (c) => `Majorité requise : ${half(c.T)} tantièmes (article 25)`,
-  art26: (c) => `Majorité requise : ${Math.ceil((2 * c.T) / 3)} tantièmes et plus de la moitié des ${c.N} copropriétaires, soit au moins ${half(c.N)} (article 26)`,
-  'art26-1': (c) => `Majorité requise : ${half(c.T)} tantièmes (article 26-1)`,
-  unanimity: (c) => `Majorité requise : ${c.T} tantièmes (unanimité)`,
+  art24: (c) => `Majorité requise : ${requiredOf(c.thresholds.adoption)} tantièmes (article 24)`,
+  art25: (c) => `Majorité requise : ${requiredOf(c.thresholds.adoption)} tantièmes (article 25)`,
+  art26: (c) => `Majorité requise : ${requiredOf(c.thresholds.adoptionWeight)} tantièmes et plus de la moitié des ${c.N} copropriétaires, soit au moins ${requiredOf(c.thresholds.adoptionHeadcount)} (article 26)`,
+  'art26-1': (c) => `Majorité requise : ${requiredOf(c.thresholds.adoption)} tantièmes (article 26-1)`,
+  unanimity: (c) => `Majorité requise : ${requiredOf(c.thresholds.adoption)} tantièmes (unanimité)`,
 };
 // Cosmetic sentence for the four bureau resolutions (checkbox in the minutes form). Never used in any count.
 const BUREAU_TEMPLATES = ['president', 'scrutateur-1', 'scrutateur-2', 'secretaire'];
 const BUREAU_SENTENCE = 'Les copropriétaires ayant voté par correspondance sont réputés ne pas avoir participé au vote.';
-const PASSERELLE_ARTICLE = { art25: '25-1', art26: '26-1' };
+
+const frDate = (iso) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso.split('-').reverse().join('/') : iso);
+
+// Where the voted text differs from the notified edition in force, say which agenda point it replaces.
+function agendaReference(dossier, snapshot) {
+  const edition = dossier.publications.editions.find((e) => e.id === snapshot.editionId);
+  if (!edition) return null;
+  const when = `édition n° ${edition.number} de l'ordre du jour notifiée le ${frDate(edition.notifiedAt)}`;
+  const item = edition.items.find((i) => i.id === snapshot.resolutionId);
+  if (!item) return `Question non inscrite à l'ordre du jour notifié (${when}).`;
+  if (item.title === snapshot.title && item.text === snapshot.text && item.rule === snapshot.rule) return null;
+  return `Texte soumis au vote différent du texte notifié : point ${item.label} de l'ordre du jour (${when}).`;
+}
 
 function summarize(snapshot) {
   const c = snapshot.calculation;
-  const inCollege = snapshot.entries.filter((e) => e.inCollege && e.effectiveWeight >= 0 && c.holders.find((h) => h.holderId === e.holderId)?.counted);
+  const inCollege = snapshot.entries.filter((e) => e.inCollege && c.holders.find((h) => h.holderId === e.holderId)?.counted);
   const named = (choice) => inCollege.filter((e) => e.participating && e.choice === choice).map((e) => ({ name: e.name, weight: e.effectiveWeight }));
   const total = (list) => ({ count: list.length, weight: list.reduce((s, x) => s + x.weight, 0) });
   const pour = named('pour');
@@ -50,7 +64,7 @@ function summarize(snapshot) {
     // Opponents are named: on adoption the contre voters; on rejection those who voted in favour.
     namedOpposition: adopted ? { kind: 'contre', holders: contre } : { kind: 'favorable', holders: pour },
     abstainers,
-    requirement: (REQUIREMENTS[snapshot.votingRule] ?? (() => ''))(c),
+    requirement: (REQUIREMENTS[snapshot.votingRule] ?? (() => ''))(withRequiredFigures(c)),
   };
 }
 
@@ -129,7 +143,7 @@ export function buildMinutes(dossier) {
       if (s.kind === 'ballot') item.ballots.push(s); else item.review = s;
       continue;
     }
-    const article = PASSERELLE_ARTICLE[s.rule];
+    const article = passerelleOf(s.rule)?.article;
     const second = s.round === 2;
     const first = !second && s.kind === 'ballot' && hasSecond.has(s.id);
     const bureau = s.kind === 'ballot' && BUREAU_TEMPLATES.includes(byId.get(s.resolutionId)?.templateId);
@@ -148,9 +162,10 @@ export function buildMinutes(dossier) {
       rule: s.rule,
       time: s.time,
       round: s.round ?? 1,
-      roundLabel: second ? `Second vote immédiat (article ${article})` : first ? `Premier vote (article ${s.rule.slice(3)})` : null,
+      roundLabel: second ? `Second vote immédiat (article ${article})` : first ? `Premier vote (article ${articleOf(s.rule)})` : null,
       passerelleNote: !second && article && skips.has(s.resolutionId) && s.calculation?.passerelle?.eligible
         ? `Second vote (article ${article}) non organisé : ${skips.get(s.resolutionId)}` : null,
+      agendaReference: s.kind === 'ballot' && !second ? agendaReference(dossier, s) : null,
       ballot: summary,
       noDecision: s.kind === 'no-decision'
         ? { reason: s.reason, firstRound: s.firstRoundId ? summarize(byBallotId.get(s.firstRoundId)) : null }
@@ -211,7 +226,8 @@ export function buildMinutes(dossier) {
   for (const e of passerelleStatus(dossier)) {
     const r = byId.get(e.resolutionId);
     if (r && r.completion !== 'draft' && e.state !== 'done' && e.state !== 'skipped') {
-      warnings.push(`Le second vote de « ${r.title} » n'est ni enregistré ni écarté : le procès-verbal ne le mentionne pas.`);
+      const who = e.candidateId ? ` (candidat « ${dossier.council?.candidates.find((c) => c.id === e.candidateId)?.name ?? e.candidateId} »)` : '';
+      warnings.push(`Le second vote de « ${r.title} »${who} n'est ni enregistré ni écarté : le procès-verbal ne le mentionne pas.`);
     }
   }
 

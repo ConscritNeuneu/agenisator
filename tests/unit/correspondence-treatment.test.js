@@ -7,7 +7,7 @@ import { addForm, deleteForm } from '../../src/correspondence.js';
 import {
   setAmendmentDecision, confirmCandidateForm, clearCandidateConfirmation, chooseForm, overrideTreatment, clearTreatmentOverride, correspondenceReview,
 } from '../../src/correspondence-treatment.js';
-import { startDraft, startSecondRound, setChoice, setParticipation, setInCollege, recordBallot, calculateDraft } from '../../src/ballots.js';
+import { startDraft, startSecondRound, setChoice, setParticipation, setInCollege, recordBallot, calculateDraft, confirmCollege } from '../../src/ballots.js';
 import { buildMinutes } from '../../src/pv.js';
 import { createEmptyMinutes } from '../../src/minutes.js';
 
@@ -123,7 +123,7 @@ test('a present holder or an effective proxy supersedes the form, which is retai
     assert.equal(e.correspondence.formChoice, 'pour');
     assert.match(e.correspondence.reason, /prévaut/);
     const d2 = fill(startDraft(d, 'r1').draft);
-    const rec = recordBallot(d, d2, { now: NOW });
+    const rec = recordBallot(d, confirmCollege(d2), { now: NOW });
     assert.equal(rec.ok, true, rec.error);
     assert.equal(rec.ballot.entries.find((x) => x.holderId === 'h5').correspondence.treatment, 'set-aside');
     assert.equal(d.correspondence.forms.length, 1, 'the form is kept');
@@ -193,7 +193,7 @@ test('second rounds never inherit first-round correspondence; round 2 uses its o
   let d = form(setup('art26'), { choice: 'pour' });
   // Round 1: h5 counted pour, h6 absent.
   let draft = fill(startDraft(d, 'r1').draft, ['h1', 'h2', 'h5'], ['h3', 'h4']);
-  const first = recordBallot(d, draft, { now: NOW });
+  const first = recordBallot(d, confirmCollege(draft), { now: NOW });
   assert.equal(first.ok, true, first.error);
   assert.equal(first.ballot.calculation.passerelle.eligible, true, 'p=3 of 5 participants, P = 160/300');
   d = first.dossier;
@@ -229,7 +229,7 @@ test('the dossier keeps decisions through validation and a deleted form drops it
 
 test('recorded ballots freeze the treatment, and later form edits or deletion do not change it', () => {
   let d = form(setup(), { choice: 'contre' });
-  const rec = recordBallot(d, fill(startDraft(d, 'r1').draft), { now: NOW });
+  const rec = recordBallot(d, confirmCollege(fill(startDraft(d, 'r1').draft)), { now: NOW });
   assert.equal(rec.ok, true, rec.error);
   const snap = rec.ballot.entries.find((e) => e.holderId === 'h5');
   assert.equal(snap.correspondence.treatment, 'counted');
@@ -242,7 +242,7 @@ test('the PV names défaillants and counts correspondence voters; absent holders
   const d = amend(edit(form(setup(), { choice: 'pour' })), 'amendment');
   let d2 = form(d, { holderId: 'h6', choice: 'abstention' });
   d2 = amend(d2, 'amendment');
-  const rec = recordBallot(d2, fill(startDraft(d2, 'r1').draft), { now: NOW });
+  const rec = recordBallot(d2, confirmCollege(fill(startDraft(d2, 'r1').draft)), { now: NOW });
   assert.equal(rec.ok, true, rec.error);
   const pv = buildMinutes({ ...rec.dossier, minutes: createEmptyMinutes() });
   const b = pv.items[0].ballot;
@@ -256,7 +256,7 @@ test('the PV names défaillants and counts correspondence voters; absent holders
 test('the bureau checkbox only changes presentation and flags a mismatch with counted correspondence', () => {
   const base = form(setup('art24'), { choice: 'pour' });
   const d = { ...base, resolutions: { ...base.resolutions, items: [{ ...base.resolutions.items[0], templateId: 'president' }] } };
-  const rec = recordBallot(d, fill(startDraft(d, 'r1').draft), { now: NOW });
+  const rec = recordBallot(d, confirmCollege(fill(startDraft(d, 'r1').draft)), { now: NOW });
   assert.equal(rec.ok, true, rec.error);
   const off = buildMinutes({ ...rec.dossier, minutes: createEmptyMinutes() });
   const on = buildMinutes({ ...rec.dossier, minutes: { ...createEmptyMinutes(), bureauCorrespondenceSentence: true } });
@@ -279,7 +279,7 @@ test('candidate ballots go through the same provider; défaillants appear in the
   const s = startDraft(d, 'r1', { candidateId: 'c1' });
   assert.equal(s.ok, true, s.error);
   assert.equal(entry(s.draft, 'h5').correspondence.treatment, 'defaillant');
-  const rec = recordBallot(d, fill(s.draft), { now: NOW });
+  const rec = recordBallot(d, confirmCollege(fill(s.draft)), { now: NOW });
   assert.equal(rec.ok, true, rec.error);
   const item = buildMinutes({ ...rec.dossier, minutes: createEmptyMinutes() }).items[0];
   assert.deepEqual(item.council.candidates[0].ballot.defaillants, [{ name: 'Copro 5', weight: 60 }]);
@@ -308,4 +308,19 @@ test('on candidate ballots a form is défaillant by default; a per-candidate con
   const cleared = clearCandidateConfirmation(c.correspondence, args);
   assert.equal(e({ ...d, correspondence: cleared }, 'c1').correspondence.treatment, 'defaillant');
   assert.deepEqual(deleteForm(c.correspondence, 'f1').candidateConfirmations, {});
+});
+
+test('a represented holder with no proxy recorded does not supersede the correspondence form', () => {
+  const noProxy = form(setup('art26', { h5: { status: 'represented', proxy: null } }));
+  const review = correspondenceReview(noProxy, noProxy.resolutions.items[0]).find((r) => r.holderId === 'h5');
+  assert.equal(review.correspondence.treatment, 'counted');
+  const draft = startDraft(noProxy, 'r1').draft;
+  assert.equal(entry(draft, 'h5').participating, true);
+  assert.equal(entry(draft, 'h5').correspondence.treatment, 'counted');
+  // With a proxy named, the representation prevails and the form is set aside.
+  const withProxy = form(setup('art26', { h5: { status: 'represented', proxy: { type: 'holder', holderId: 'h1' } } }));
+  assert.equal(correspondenceReview(withProxy, withProxy.resolutions.items[0]).find((r) => r.holderId === 'h5').correspondence.treatment, 'set-aside');
+  // A blank external proxy name is not an effective proxy either.
+  const blank = form(setup('art26', { h5: { status: 'represented', proxy: { type: 'external', name: '' } } }));
+  assert.equal(correspondenceReview(blank, blank.resolutions.items[0]).find((r) => r.holderId === 'h5').correspondence.treatment, 'counted');
 });

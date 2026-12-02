@@ -9,10 +9,9 @@
 //     entries:[{candidateId, candidateName, adopted, eligible, elected, reason}], position, time, recordedAt }
 // The latest review of a resolution is the one that counts; earlier ones stay as history.
 import { appendItem } from './ballots.js';
+import { isObj, clock } from './util.js';
 
-const isObj = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 const norm = (s) => s.trim().replace(/\s+/g, ' ').toLowerCase();
-const pad = (n) => String(n).padStart(2, '0');
 
 export function createEmptyCouncil() {
   return { nextId: 1, seats: null, candidates: [] };
@@ -133,6 +132,6 @@ export function recordCouncilReview(dossier, resolutionId, input, { now = new Da
       candidateId: r.id, candidateName: dossier.ballots.items.find((b) => b.id === r.ballotId).candidateName,
       adopted: r.status === 'adopted', eligible: !ineligible.has(r.id), elected: elected.has(r.id), reason: reasonFor(r),
     })),
-    position, time: `${pad(now.getHours())}:${pad(now.getMinutes())}`, recordedAt: now.toISOString(),
+    position, time: clock(now), recordedAt: now.toISOString(),
   }));
 }

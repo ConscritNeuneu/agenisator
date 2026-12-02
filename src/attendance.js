@@ -6,6 +6,7 @@
 // entries is the CURRENT attendance; events are the ordered history of arrivals, departures and
 // proxy changes (afterBallots = number of ballots recorded when the event happened).
 // A holder with no entry counts as absent. Exactly one channel per holder.
+import { isObj } from './util.js';
 export const STATUSES = ['present', 'absent', 'represented'];
 export const DISPOSITIONS = ['retained', 'set-aside'];
 const FLAGS = ['ineligible', 'subdelegated', 'unusual'];
@@ -15,7 +16,6 @@ export function createEmptyAttendance() {
   return { blankProxyAllocator: '', entries: {}, acknowledgments: {}, events: [], nextEventId: 1 };
 }
 
-const isObj = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 function normalizeEntry(e) {
   const status = e.status;
@@ -27,6 +27,12 @@ function normalizeEntry(e) {
   if (p && p.type === 'holder') proxy = { type: 'holder', holderId: p.holderId };
   else if (p && p.type === 'external') proxy = { type: 'external', name: typeof p.name === 'string' ? p.name.trim() : p.name };
   return { status, proxy, flags };
+}
+
+// A represented holder only votes through a proxy that is actually recorded.
+export function hasEffectiveProxy(entry) {
+  const p = entry?.status === 'represented' ? entry.proxy : null;
+  return Boolean(p) && (p.type === 'holder' || (typeof p.name === 'string' && p.name.trim() !== ''));
 }
 
 // Returns a new attendance. Changing any mandate drops acknowledgements: they must be re-confirmed.

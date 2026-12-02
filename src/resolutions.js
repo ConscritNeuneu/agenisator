@@ -1,17 +1,14 @@
 // Pure resolution working list. No DOM, no storage, no voting maths.
-// List shape: { nextId, items: [{ id, title, text, rule, keyId, recurrent, completion }] }
+// List shape: { nextId, items: [{ id, title, text, rule, keyId, recurrent, completion, groupId, templateId, passerelle, competitionId }] }
 // IDs are "r<number>" from a counter that never goes back, so they stay stable.
 // Grouping: items sharing the same non-null groupId ("g<number>") form one group.
 // A group is always a run of consecutive items of 2 to 26 members. Grouping affects
 // printed labels only, never votes.
 
-export const RULES = [
-  { id: 'art24', label: 'Article 24 (majorité simple)' },
-  { id: 'art25', label: 'Article 25 (majorité absolue)' },
-  { id: 'art26', label: 'Article 26 (double majorité)' },
-  { id: 'unanimite', label: 'Unanimité' },
-  { id: 'information', label: 'Information (sans vote)' },
-];
+import { RULE_TABLE, RULE_IDS } from './rules.js';
+import { isObj } from './util.js';
+
+export const RULES = RULE_TABLE.map(({ id, label }) => ({ id, label }));
 
 // Completion is the secretary's own progress marker, independent of publication.
 export const COMPLETIONS = [
@@ -20,11 +17,18 @@ export const COMPLETIONS = [
   { id: 'done', label: 'Terminée' },
 ];
 
-const RULE_IDS = RULES.map((r) => r.id);
 const COMPLETION_IDS = COMPLETIONS.map((c) => c.id);
 
 export function emptyResolutionList() {
   return { nextId: 1, items: [] };
+}
+
+export const MAX_COMPETITION_LENGTH = 40;
+// A competition marker is a short label chosen by the secretary; blank means none.
+export function normalizeCompetition(value) {
+  if (typeof value !== 'string') return null;
+  const v = value.trim().replace(/\s+/g, ' ');
+  return v === '' ? null : v;
 }
 
 function make(id, fields, defaultKeyId) {
@@ -42,6 +46,8 @@ function make(id, fields, defaultKeyId) {
     templateId: fields.templateId ?? null,
     // Secretary's explicit passerelle choice (art. 25-1 / 26-1): true, false, or null = derived (passerelle.js).
     passerelle: typeof fields.passerelle === 'boolean' ? fields.passerelle : null,
+    // Secretary's competition marker: resolutions sharing it compete for the passerelle (passerelle.js).
+    competitionId: normalizeCompetition(fields.competitionId),
   };
 }
 
@@ -192,6 +198,7 @@ export function moveResolution(list, id, newIndex) {
 
 export function updateResolution(list, id, patch) {
   const { id: _ignored, groupId: _g, templateId: _t, ...rest } = patch;
+  if ('competitionId' in rest) rest.competitionId = normalizeCompetition(rest.competitionId);
   return { ...list, items: list.items.map((r) => (r.id === id ? { ...r, ...rest } : r)) };
 }
 
@@ -199,7 +206,6 @@ export function deleteResolution(list, id) {
   return normalizeGroups({ ...list, items: list.items.filter((r) => r.id !== id) });
 }
 
-const isObj = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 // Returns { ok, errors (French), list } with a clean copy of known fields.
 export function validateResolutionList(input) {
@@ -238,8 +244,12 @@ export function validateResolutionList(input) {
     }
     const passerelle = r.passerelle ?? null;
     if (passerelle !== null && typeof passerelle !== 'boolean') errors.push(`${where} : l'indicateur de passerelle doit être vrai, faux ou absent.`);
+    const competitionId = r.competitionId ?? null;
+    if (competitionId !== null && !(typeof competitionId === 'string' && normalizeCompetition(competitionId) === competitionId && competitionId.length <= MAX_COMPETITION_LENGTH)) {
+      errors.push(`${where} : le repère de mise en concurrence doit être un texte court (${MAX_COMPETITION_LENGTH} caractères au plus) ou absent.`);
+    }
     items.push({
-      templateId, passerelle,
+      templateId, passerelle, competitionId,
       id: r.id, title: r.title, text: r.text, rule: r.rule, keyId: r.keyId,
       recurrent: r.recurrent, completion: r.completion, groupId,
     });

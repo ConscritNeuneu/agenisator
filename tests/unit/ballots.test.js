@@ -154,10 +154,8 @@ test('later edits to text or attendance do not change a recorded ballot', () => 
   edited.attendance = setEntry(edited.attendance, 'h3', { status: 'present' });
   edited.attendance = setEntry(edited.attendance, 'h1', { status: 'absent' });
   assert.equal(JSON.stringify(edited.ballots), frozen);
-  const again = recordBallot(edited, toutPour(start(edited)), { now: NOW });
-  assert.equal(JSON.stringify(again.dossier.ballots.items[0]), JSON.stringify(r.dossier.ballots.items[0]));
-  assert.equal(again.dossier.ballots.items[1].id, 'b2');
-  assert.equal(again.dossier.ballots.items[1].position, 2);
+  // A second, unlinked ballot for the same round is refused (see revote.test.js).
+  assert.equal(recordBallot(edited, toutPour(start(edited)), { now: NOW }).ok, false);
 });
 
 test('special key needs an explicit college confirmation before recording', () => {
@@ -224,4 +222,16 @@ test('confirmed register replacement clears ballots and effects mention them', (
   const next = applyRegister(rec, register([5, 5]));
   assert.deepEqual(next.ballots, createEmptyBallots());
   assert.equal(next.resolutions.items.length, 1);
+});
+
+test('an art. 26 ballot on the general key asks for an explicit college confirmation before recording', () => {
+  const d = setup('art26');
+  const draft = toutPour(start(d));
+  assert.equal(draft.requiresCollegeConfirmation, true);
+  const refused = recordBallot(d, draft, { now: NOW });
+  assert.equal(refused.ok, false);
+  assert.match(refused.error, /collège/);
+  assert.equal(recordBallot(d, confirmCollege(draft), { now: NOW }).ok, true);
+  // art. 24 on the general key stays a plain ballot
+  assert.equal(start(setup('art24')).requiresCollegeConfirmation, false);
 });

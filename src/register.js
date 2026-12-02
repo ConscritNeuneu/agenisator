@@ -4,6 +4,7 @@ import { createEmptyCorrespondence } from './correspondence.js';
 import { createEmptyCouncil, clearHolderLinks } from './council.js';
 // Voting register: CSV import/export and validation. Pure, no DOM.
 import { parseCsv, formatCsv } from './csv.js';
+import { isObj } from './util.js';
 
 export const NAME_HEADER = 'Nom du copropriétaire';
 export const LOTS_HEADER = 'Numéro des lots';
@@ -14,7 +15,6 @@ export function createEmptyRegister() {
   return { keys: [], holders: [] };
 }
 
-const isObj = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 // Returns { ok, errors (French strings), register (fresh copy) }.
 export function validateRegister(input) {
@@ -155,7 +155,7 @@ export function applyRegister(dossier, register) {
     ...structuredClone(dossier), register: structuredClone(register),
     // A freshly imported register was just reviewed in the import preview.
     registerReviewPending: false,
-    attendance: createEmptyAttendance(), ballots: createEmptyBallots(),
+    attendance: createEmptyAttendance(), ballots: createEmptyBallots(), ballotDraft: null,
     correspondence: createEmptyCorrespondence(),
     // Candidate names are kept (templates); links to holders are cleared (ticket 18).
     council: clearHolderLinks(dossier.council ?? createEmptyCouncil()),

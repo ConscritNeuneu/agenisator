@@ -98,3 +98,25 @@ test('resolutions survive validation and old dossiers without them get an empty 
   d.resolutions.items[0].rule = 'bogus';
   assert.equal(validateDossier(JSON.parse(JSON.stringify(d))).ok, false);
 });
+
+test('preferred venue: defaults, validation, old backups and prefill of empty meeting place and host only', async () => {
+  const { prefillVenue } = await import('../../src/dossier.js');
+  const d = createEmptyDossier();
+  assert.equal(d.building.preferredPlace, '');
+  d.building.preferredPlace = 'Salle des fêtes';
+  d.building.preferredHost = 'Mme Martin';
+  const filled = prefillVenue(d);
+  assert.equal(filled.meeting.place, 'Salle des fêtes');
+  assert.equal(filled.meeting.host, 'Mme Martin');
+  const typed = { ...d, meeting: { ...d.meeting, place: 'Cour' } };
+  assert.equal(prefillVenue(typed).meeting.place, 'Cour', 'typed text is kept');
+  assert.equal(prefillVenue(typed).meeting.host, 'Mme Martin');
+  const back = validateDossier(JSON.parse(JSON.stringify(d)));
+  assert.equal(back.dossier.building.preferredPlace, 'Salle des fêtes');
+  const old = JSON.parse(JSON.stringify(createEmptyDossier()));
+  delete old.building.preferredPlace;
+  delete old.building.preferredHost;
+  assert.equal(validateDossier(old).dossier.building.preferredHost, '');
+  old.building.preferredHost = 4;
+  assert.equal(validateDossier(old).ok, false);
+});

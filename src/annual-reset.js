@@ -1,6 +1,6 @@
 // Pure annual reset: prepares next year's AG from the current dossier. No DOM, no storage.
 import { normalizeGroups } from './resolutions.js';
-import { createEmptyDossier } from './dossier.js';
+import { createEmptyDossier, prefillVenue } from './dossier.js';
 import { createEmptyAttendance } from './attendance.js';
 import { createEmptyBallots } from './ballots.js';
 import { createEmptyCorrespondence } from './correspondence.js';
@@ -11,18 +11,20 @@ import { createEmptyCouncil } from './council.js';
 export function applyAnnualReset(dossier) {
   const d = structuredClone(dossier);
   const kept = { ...d.resolutions, items: d.resolutions.items.filter((r) => r.recurrent).map((r) => ({ ...r, completion: 'draft' })) };
-  return {
+  return prefillVenue({
     ...d,
     meeting: createEmptyDossier().meeting,
     resolutions: normalizeGroups(kept),
     attendance: createEmptyAttendance(),
     publications: createEmptyPublications(),
     ballots: createEmptyBallots(),
+    ballotDraft: null,
     correspondence: createEmptyCorrespondence(),
     council: createEmptyCouncil(),
-    minutes: createEmptyMinutes(),
+    // Meeting-specific minutes fields are cleared; the legal remarks and closing wording are building-specific.
+    minutes: { ...createEmptyMinutes(), legalRemarks: d.minutes.legalRemarks, closingText: d.minutes.closingText },
     registerReviewPending: true,
-  };
+  });
 }
 
 const HONORIFIC = /\b(?:M\.|Mme|Mlle|Monsieur|Madame|Mademoiselle)\s+\p{Lu}[\p{L}'-]+/u;
@@ -59,11 +61,12 @@ export function previewAnnualReset(dossier) {
     `${plural(count(dossier.correspondence.forms), 'formulaire de correspondance', 'formulaires de correspondance')} et leurs traitements.`,
     `Présences, mandats et ${plural(count(dossier.attendance.events), 'événement de présence', 'événements de présence')}.`,
     `${plural(count(dossier.council.candidates), 'candidat au conseil syndical', 'candidats au conseil syndical')}.`,
-    'Rôles du bureau, réserves, incidents et notes du procès-verbal.',
+    'Rôles du bureau, réserves, incidents et notes du procès-verbal (à l\'exception des mentions légales et du texte de clôture).',
     `${plural(removed.length, 'résolution non récurrente retirée', 'résolutions non récurrentes retirées')}.`,
   ];
   const retained = [
-    'Immeuble : nom et adresse.',
+    'Immeuble : nom, adresse, lieu et hôte habituels (préremplis dans la nouvelle assemblée).',
+    'Mentions légales et texte de clôture du procès-verbal, propres à l\'immeuble.',
     `Registre de vote : ${plural(holders.length, 'copropriétaire', 'copropriétaires')} (à relire avant usage).`,
     `${plural(next.resolutions.items.length, 'résolution récurrente conservée', 'résolutions récurrentes conservées')}, avec leur ordre, leurs groupes, leur règle et leur clé ; toutes repassent en brouillon.`,
   ];

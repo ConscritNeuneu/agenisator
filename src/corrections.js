@@ -10,12 +10,10 @@
 //   linkedTo / linkReason: id of the earlier ballot a new ballot follows, and why
 // A 'no-decision' snapshot: { id, kind, resolutionId, title, text, rule, reason, firstRoundId|null,
 //   position, time, recordedAt }.
-import { calculateBallot } from './voting.js';
-import { recordBallot } from './ballots.js';
+import { recordBallot, appendItem, calculateComplete, calculationInput, frozenResult } from './ballots.js';
+import { secondRoundOf } from './passerelle.js';
+import { CHOICES, clock } from './util.js';
 
-const CHOICES = ['pour', 'contre', 'abstention'];
-const pad = (n) => String(n).padStart(2, '0');
-const clock = (now) => `${pad(now.getHours())}:${pad(now.getMinutes())}`;
 const fail = (error) => ({ ok: false, error });
 const blank = (s) => typeof s !== 'string' || s.trim() === '';
 
@@ -24,11 +22,14 @@ function findBallot(dossier, id) {
   return b && b.kind === 'ballot' ? b : null;
 }
 
-export function correctBallot(dossier, ballotId, { choices = {}, title, text, reason } = {}, { now = new Date() } = {}) {
+export function correctBallot(dossier, ballotId, { choices = {}, title, text, reason } = {}, { now = new Date(), acknowledgeSecondRound = false } = {}) {
   if (blank(reason)) return fail('Indiquez le motif de la correction.');
   const next = structuredClone(dossier);
   const b = findBallot(next, ballotId);
   if (!b) return fail('Scrutin introuvable.');
+  if ((b.round ?? 1) === 1 && !acknowledgeSecondRound && secondRoundOf(dossier.ballots, b.id)) {
+    return { ok: false, needsAcknowledgement: true, error: 'Un second vote a déjà été enregistré à la suite de ce scrutin : la correction peut le rendre caduc. Confirmez pour corriger malgré tout.' };
+  }
   const previous = {
     reason: reason.trim(), correctedAt: now.toISOString(),
     title: b.title, text: b.text, entries: structuredClone(b.entries), calculation: structuredClone(b.calculation),
@@ -45,18 +46,10 @@ export function correctBallot(dossier, ballotId, { choices = {}, title, text, re
   if (typeof title === 'string' && title !== b.title) { b.title = title; changed = true; }
   if (typeof text === 'string' && text !== b.text) { b.text = text; changed = true; }
   if (!changed) return fail('Aucune modification à enregistrer.');
-  const calc = calculateBallot({
-    rule: b.votingRule, key: b.key,
-    entries: b.entries.map((e) => ({ holderId: e.holderId, weight: e.weight, inCollege: e.inCollege, participating: e.participating, choice: e.choice })),
-  });
-  if (!calc.valid) return fail(`Calcul impossible (${calc.errors.map((e) => e.code).join(', ')}).`);
-  if (calc.status !== 'complete') return fail('Des choix ne sont pas saisis.');
-  const byId = new Map(calc.holders.map((h) => [h.holderId, h]));
-  for (const e of b.entries) e.effectiveWeight = byId.get(e.holderId).effectiveWeight;
-  b.calculation = structuredClone(calc);
-  b.outcome = calc.outcome;
-  b.adopted = calc.adopted;
-  b.ruleVersion = structuredClone(calc.ruleVersion);
+  const done = calculateComplete(calculationInput({ rule: b.votingRule, key: b.key, entries: b.entries, passerelleAllowed: b.passerelleAllowed }), 'Des choix ne sont pas saisis.');
+  if (!done.ok) return done;
+  for (const e of b.entries) e.effectiveWeight = done.effectiveOf(e.holderId);
+  Object.assign(b, frozenResult(done.calc));
   b.override = null;
   b.revisions = [...(b.revisions ?? []), previous];
   return { ok: true, dossier: next, ballot: b };
@@ -93,7 +86,11 @@ export function recordLinkedBallot(dossier, draft, { linkedTo, operative, reason
   const earlier = findBallot(dossier, linkedTo);
   if (!earlier) return fail('Scrutin précédent introuvable.');
   if (earlier.resolutionId !== draft.resolutionId) return fail('Le scrutin précédent concerne une autre résolution.');
-  const rec = recordBallot(dossier, draft, { now });
+  if ((draft.round ?? 1) !== (earlier.round ?? 1) || (draft.candidateId ?? null) !== (earlier.candidateId ?? null)
+    || (draft.round === 2 && draft.firstRoundId !== earlier.firstRoundId)) {
+    return fail('Le nouveau scrutin doit porter sur le même tour et le même candidat que le précédent.');
+  }
+  const rec = recordBallot(dossier, draft, { now, linked: true });
   if (!rec.ok) return rec;
   const next = rec.dossier;
   const created = next.ballots.items[next.ballots.items.length - 1];
@@ -119,14 +116,8 @@ export function recordNoDecision(dossier, resolutionId, { reason, firstRoundId =
   } else if (items.some((b) => b.kind === 'ballot' && b.resolutionId === resolutionId)) {
     return fail('Un scrutin a eu lieu : désignez le tour qui a eu lieu.');
   }
-  const next = structuredClone(dossier);
-  const id = `b${next.ballots.nextId}`;
-  next.ballots.nextId += 1;
-  const item = {
+  return appendItem(dossier, ({ id, position }) => ({
     id, kind: 'no-decision', resolutionId, title: resolution.title, text: resolution.text, rule: resolution.rule,
-    reason: reason.trim(), firstRoundId, position: next.ballots.items.length + 1,
-    time: clock(now), recordedAt: now.toISOString(),
-  };
-  next.ballots.items.push(item);
-  return { ok: true, dossier: next, ballot: item };
+    reason: reason.trim(), firstRoundId, position, time: clock(now), recordedAt: now.toISOString(),
+  }));
 }

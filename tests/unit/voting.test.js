@@ -202,7 +202,7 @@ test('result carries rule version, raw/effective weights and exact thresholds', 
   assert.equal(r.ruleVersion.provisions['art25'], '2025-06-18');
   assert.equal(r.ruleVersion.provisions['art25-1'], '2024-04-11');
   assert.equal(r.ruleVersion.provisions['art22'], '2020-06-01');
-  assert.deepEqual(r.thresholds.adoption, { test: '2P > T', lhs: 302, op: '>', rhs: 300, met: true });
+  assert.deepEqual(r.thresholds.adoption, { test: '2P > T', lhs: 302, op: '>', rhs: 300, met: true, required: 151 });
   assert.equal(r.holders[0].rawWeight, 151);
   assert.equal(r.holders[0].effectiveWeight, 151);
   assert.equal(run(RULES.ART26, [[1, P], [1, C]]).ruleVersion.provisions['art26'], '2024-11-21');
@@ -242,4 +242,22 @@ test('inputs are not mutated', () => {
   const copy = JSON.parse(JSON.stringify(ents));
   calculateBallot({ rule: RULES.ART25, key: { name: 'G', general: true }, entries: ents });
   assert.deepEqual(ents, copy);
+});
+
+test('thresholds carry the smallest integer figures that meet each condition (no float division)', () => {
+  const t = (rule, spec) => run(rule, spec).thresholds;
+  // art24: more than half of the 70 expressed votes
+  assert.equal(t(RULES.ART24, [...rep(40, 1, P), ...rep(30, 1, C), ...rep(5, 1, A)]).adoption.required, 36);
+  // art25: more than half of T
+  assert.equal(t(RULES.ART25, [[100, P], [101, C]]).adoption.required, 101);
+  assert.equal(t(RULES.ART25, [[100, P], [100, C]]).adoption.required, 101);
+  // art26: two thirds of T, rounded up, and more than half of N
+  for (const [T, need] of [[299, 200], [300, 200], [301, 201]]) {
+    const th = t(RULES.ART26, [[T - 1, P], [1, C]]);
+    assert.equal(th.adoptionWeight.required, need, `T = ${T}`);
+  }
+  assert.equal(t(RULES.ART26, rep(4, 10, P)).adoptionHeadcount.required, 3);
+  assert.equal(t(RULES.ART26, rep(5, 10, P)).adoptionHeadcount.required, 3);
+  assert.equal(t(RULES.ART26_1, [[301, P], [1, C]]).adoption.required, 152);
+  assert.equal(t(RULES.UNANIMITY, [[200, P], [100, C]]).adoption.required, 300);
 });

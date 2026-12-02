@@ -27,7 +27,8 @@ function busyDossier() {
   d.ballots = { ...createEmptyBallots(), items: [{ id: 'b1', kind: 'ballot' }] };
   d.correspondence = { ...createEmptyCorrespondence(), forms: [{ id: 'f1' }] };
   d.council = { ...createEmptyCouncil(), seats: 3, candidates: [{ id: 'c1', name: 'Dupont', holderId: 'h1' }] };
-  d.minutes = { ...createEmptyMinutes(), reservations: 'Une réserve', closingRemarks: 'Note' };
+  d.minutes = { ...createEmptyMinutes(), reservations: 'Une réserve', closingRemarks: 'Note', incidents: 'Un incident', feuilleExternal: true, bureauCorrespondenceSentence: true, legalRemarks: 'Mentions propres à la résidence.', closingText: 'La séance est levée par le président.' };
+  d.minutes.roles = { ...d.minutes.roles, president: 'M. Martin', syndicIsSecretary: false };
   return d;
 }
 
@@ -41,7 +42,7 @@ test('reset clears meeting-specific data and keeps building and register', () =>
   assert.deepEqual(n.ballots, createEmptyBallots());
   assert.deepEqual(n.correspondence, createEmptyCorrespondence());
   assert.deepEqual(n.council, createEmptyCouncil());
-  assert.deepEqual(n.minutes, createEmptyMinutes());
+  assert.deepEqual(n.minutes, { ...createEmptyMinutes(), legalRemarks: 'Mentions propres à la résidence.', closingText: 'La séance est levée par le président.' });
   assert.equal(n.registerReviewPending, true);
   assert.equal(validateDossier(n).ok, true);
 });
@@ -95,4 +96,28 @@ test('findLiteralValues: placeholders and plain words are not flagged; register 
   const f = findLiteralValues('Le budget de 3 000 euros, voté le 12 mars 2026 ; M. Dupont', ['Dupont SCI']);
   assert.deepEqual(f.map((x) => x.kind).sort(), ['amount', 'name', 'year']);
   assert.equal(findLiteralValues('Mandat de Dupont SCI', ['Dupont SCI']).length, 1);
+});
+
+test('the building-specific legal remarks and closing wording survive the reset; roles and incidents do not', () => {
+  const n = applyAnnualReset(busyDossier());
+  assert.equal(n.minutes.legalRemarks, 'Mentions propres à la résidence.');
+  assert.equal(n.minutes.closingText, 'La séance est levée par le président.');
+  assert.equal(n.minutes.roles.president, '');
+  assert.equal(n.minutes.reservations, '');
+  assert.equal(n.minutes.incidents, '');
+  assert.equal(n.minutes.closingRemarks, '');
+  assert.equal(n.minutes.feuilleExternal, false);
+  assert.ok(previewAnnualReset(busyDossier()).retained.some((l) => /mentions légales|clôture/i.test(l)));
+});
+
+test('the preferred venue is kept by the reset and prefilled into the cleared meeting place and host', () => {
+  const d = busyDossier();
+  d.building.preferredPlace = 'Salle des fêtes';
+  d.building.preferredHost = 'Mme Martin';
+  const n = applyAnnualReset(d);
+  assert.equal(n.building.preferredPlace, 'Salle des fêtes');
+  assert.equal(n.meeting.place, 'Salle des fêtes');
+  assert.equal(n.meeting.host, 'Mme Martin');
+  assert.equal(n.meeting.date, '');
+  assert.equal(validateDossier(n).ok, true);
 });
