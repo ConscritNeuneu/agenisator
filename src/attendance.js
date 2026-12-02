@@ -382,6 +382,34 @@ export function updateEvent(attendance, eventId, { time, note }) {
   return { ok: true, attendance: next };
 }
 
+export const MOVE_SAME_HOLDER_ERROR = 'Cet événement concerne un copropriétaire également visé par l\'événement voisin ; supprimez et recréez-les dans l\'ordre voulu.';
+
+// Move an event one step up or down the agenda (direction -1 / +1). Within a slot (same beforeResolutionId) it
+// swaps with its neighbour; at the edge of its slot it crosses the neighbouring resolution into the end
+// (up) or the start (down) of the adjacent slot. The events array is kept in agenda order. Time is unchanged.
+// register (optional) refreshes the participation counts stored on events after a swap.
+// Returns { ok, attendance, crossed } (crossed = id of the resolution crossed, if any) or { ok: false, error }.
+export function moveEvent(attendance, eventId, direction, items, register = null) {
+  const events = attendance.events;
+  const i = events.findIndex((e) => e.id === eventId);
+  if (i < 0) return { ok: false, error: 'Événement introuvable.' };
+  if (direction !== -1 && direction !== 1) return { ok: false, error: 'Direction invalide.' };
+  const slot = eventAnchorIndex(events[i], items);
+  const neighbour = events[i + direction];
+  if (neighbour && eventAnchorIndex(neighbour, items) === slot) {
+    const mine = new Set(events[i].changes.map((c) => c.holderId));
+    if (neighbour.changes.some((c) => mine.has(c.holderId))) return { ok: false, error: MOVE_SAME_HOLDER_ERROR };
+    const next = structuredClone(attendance);
+    [next.events[i], next.events[i + direction]] = [next.events[i + direction], next.events[i]];
+    return { ok: true, attendance: register ? { ...next, events: replayParticipation(next, register) } : next };
+  }
+  const target = slot + direction;
+  if (target < 0 || target > items.length) return { ok: false, error: direction < 0 ? 'Cet événement est déjà en haut de la liste.' : 'Cet événement est déjà en bas de la liste.' };
+  const next = structuredClone(attendance);
+  next.events[i].beforeResolutionId = target === items.length ? null : items[target].id;
+  return { ok: true, attendance: next, crossed: items[direction < 0 ? slot - 1 : slot].id };
+}
+
 // An event can be deleted only if no later event touches the same holders (its changes are then undone).
 export function canDeleteEvent(attendance, eventId) {
   const i = attendance.events.findIndex((e) => e.id === eventId);

@@ -1,7 +1,7 @@
 // Arrivals, departures and proxy changes during the meeting: a modal dialog opened from the resolution list,
 // and the compact event rows shown in that list. Logic lives in attendance.js; this file only builds the UI.
 import {
-  proposeEventChanges, eventSubjects, recordAttendanceEvent, describeEvent, updateEvent, deleteEvent, canDeleteEvent,
+  proposeEventChanges, eventSubjects, recordAttendanceEvent, describeEvent, updateEvent, deleteEvent, canDeleteEvent, moveEvent,
   eventAnchorIndex, EVENT_KINDS,
 } from './attendance.js';
 import { numberResolutions } from './resolutions.js';
@@ -34,6 +34,7 @@ export function placementTitle(dossier, beforeResolutionId) {
 export function initEventUi(ctx) {
   const dialog = createDialog({ id: 'event-dialog', className: 'event-dialog' });
   let pendingDelete = null;
+  let notice = null; // { eventId, text } shown on a row after a refused or cautionary move
 
   const subjectKey = (s) => (s.type === 'holder' ? `holder:${s.holderId}` : `external:${s.name}`);
   const parseSubject = (v) => (v.startsWith('holder:') ? { type: 'holder', holderId: v.slice(7) } : { type: 'external', name: v.slice(9) });
@@ -175,7 +176,8 @@ export function initEventUi(ctx) {
     const d = ctx.getDossier();
     const items = d.resolutions.items;
     const anchor = beforeResolutionId == null ? items.length : items.findIndex((r) => r.id === beforeResolutionId);
-    return d.attendance.events.filter((e) => eventAnchorIndex(e, items) === anchor).map((e) => {
+    const slotEvents = d.attendance.events.filter((e) => eventAnchorIndex(e, items) === anchor);
+    return slotEvents.map((e) => {
       const t = describeEvent(e, d.register);
       const li = el('li', { className: 'ev-item' });
       li.dataset.event = e.id;
@@ -184,6 +186,23 @@ export function initEventUi(ctx) {
       const editBtn = el('button', { type: 'button', className: 'ev-edit', textContent: 'Modifier' });
       editBtn.addEventListener('click', () => edit(e.id));
       li.append(editBtn);
+      const first = d.attendance.events[0]?.id === e.id && anchor === 0;
+      const last = d.attendance.events.at(-1)?.id === e.id && anchor === items.length;
+      for (const [cls, label, dir, disabled] of [['ev-up', 'Monter', -1, first], ['ev-down', 'Descendre', 1, last]]) {
+        const b = el('button', { type: 'button', className: cls, textContent: label, disabled });
+        b.addEventListener('click', () => {
+          const cur = ctx.getDossier();
+          const r = moveEvent(cur.attendance, e.id, dir, cur.resolutions.items, cur.register);
+          if (!r.ok) notice = { eventId: e.id, text: r.error };
+          else {
+            notice = r.crossed && hasRecordedBallots(cur, r.crossed) ? { eventId: e.id, text: VOTED_WARNING } : null;
+            if (!ctx.commit({ ...cur, attendance: r.attendance })) notice = null;
+          }
+          ctx.refresh();
+        });
+        li.append(b);
+      }
+      if (notice?.eventId === e.id) li.append(el('span', { className: 'ev-move-notice', role: 'alert', textContent: ` ${notice.text}` }));
       if (pendingDelete === e.id) {
         const yes = el('button', { type: 'button', className: 'ev-delete-confirm', textContent: 'Confirmer la suppression' });
         const no = el('button', { type: 'button', className: 'ev-delete-cancel', textContent: 'Annuler' });
