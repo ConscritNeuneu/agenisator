@@ -100,6 +100,7 @@ export function recordLinkedBallot(dossier, draft, { linkedTo, operative, reason
   created.linkedTo = linkedTo;
   created.linkReason = reason.trim();
   created.round = earlier.round;
+  created.firstRoundId = earlier.firstRoundId ?? null; // a re-vote of a passerelle round stays attached to its first round
   created.operative = operative === 'new';
   next.ballots.items.find((x) => x.id === linkedTo).operative = operative === 'earlier';
   return { ok: true, dossier: next, ballot: created };

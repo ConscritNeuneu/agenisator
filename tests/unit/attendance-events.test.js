@@ -5,7 +5,7 @@ import {
   openingEntries, describeEvent, validateAttendance,
 } from '../../src/attendance.js';
 import { createEmptyDossier, validateDossier } from '../../src/dossier.js';
-import { startDraft, setChoice, recordBallot, toutPour, calculateDraft } from '../../src/ballots.js';
+import { startDraft, startSecondRound, setChoice, recordBallot, toutPour, calculateDraft } from '../../src/ballots.js';
 import { buildMinutes } from '../../src/pv.js';
 import { applyRegister, replacementEffects } from '../../src/register.js';
 
@@ -178,4 +178,28 @@ test('describeEvent states time, subject and new channels', () => {
   assert.match(t.headline, /Départ du mandataire Tiers/);
   assert.ok(t.lines.some((l) => /Nom 1 : représenté par Tiers → absent/.test(l)));
   assert.ok(t.lines.some((l) => /Participants après cet événement : 1 copropriétaire/.test(l)));
+});
+
+test('a departure between a first round and its passerelle second round changes round 2 only', () => {
+  let d = setup();
+  d.resolutions.items[0].rule = 'art25';
+  // First round: only h3 (100) votes pour; h1 and h2 (external proxy) vote contre. 100 of 220 is under half but above a third.
+  d = vote(d, 'r1', { h1: 'contre', h2: 'contre' }, at(9, 10));
+  const first = d.ballots.items[0];
+  assert.equal(first.calculation.passerelle.eligible, true);
+  d = record(d, { kind: 'departure', subject: ext('Tiers'), time: '09:15', changes: proposeEventChanges(d.attendance, d.register, { kind: 'departure', subject: ext('Tiers') }) });
+  const r = startSecondRound(d, 'r1');
+  assert.equal(r.ok, true, r.error);
+  const part = (id) => r.draft.entries.find((e) => e.holderId === id).participating;
+  assert.equal(part('h1'), false);
+  assert.equal(part('h2'), false);
+  assert.equal(part('h3'), true);
+  const rec = recordBallot(d, toutPour(r.draft), { now: at(9, 20) });
+  assert.equal(rec.ok, true, rec.error);
+  d = rec.dossier;
+  assert.equal(d.ballots.items[1].round, 2);
+  assert.deepEqual(d.ballots.items[0], first);
+  assert.equal(d.ballots.items[0].entries.find((e) => e.holderId === 'h1').participating, true);
+  const pv = buildMinutes(d);
+  assert.deepEqual(pv.items.map((i) => [i.kind, i.time, i.round ?? null]), [['ballot', '09:10', 1], ['event', '09:15', null], ['ballot', '09:20', 2]]);
 });

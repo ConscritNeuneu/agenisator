@@ -4,15 +4,21 @@
 import { numberResolutions, RULES } from './resolutions.js';
 import { openingTotals, openingEntries, describeEvent } from './attendance.js';
 import { parseText } from './richtext.js';
+import { passerelleStatus } from './passerelle.js';
 
 const lines = (s) => s.split('\n').map((l) => l.trim()).filter(Boolean);
 
+// "Majorité requise : N tantièmes (article X)": N is the exact smallest integer weight that meets the
+// condition, computed from the frozen calculation (integers only). Art. 24 counts expressed votes (P + C).
+const half = (n) => Math.floor(n / 2) + 1;
 const REQUIREMENTS = {
-  art24: () => 'Majorité des suffrages exprimés : voix pour supérieures aux voix contre (article 24).',
-  art25: (c) => `Majorité absolue : plus de la moitié des ${c.T} tantièmes du collège (article 25).`,
-  art26: (c) => `Double majorité : plus de la moitié des ${c.N} copropriétaires du collège et au moins les deux tiers des ${c.T} tantièmes (article 26).`,
-  unanimite: (c) => `Unanimité des ${c.N} copropriétaires du collège.`,
+  art24: (c) => `Majorité requise : ${half(c.P + c.C)} tantièmes (article 24)`,
+  art25: (c) => `Majorité requise : ${half(c.T)} tantièmes (article 25)`,
+  art26: (c) => `Majorité requise : ${Math.ceil((2 * c.T) / 3)} tantièmes et plus de la moitié des ${c.N} copropriétaires, soit au moins ${half(c.N)} (article 26)`,
+  'art26-1': (c) => `Majorité requise : ${half(c.T)} tantièmes (article 26-1)`,
+  unanimity: (c) => `Majorité requise : ${c.T} tantièmes (unanimité)`,
 };
+const PASSERELLE_ARTICLE = { art25: '25-1', art26: '26-1' };
 
 function summarize(snapshot) {
   const c = snapshot.calculation;
@@ -35,7 +41,7 @@ function summarize(snapshot) {
     // Opponents are named: on adoption the contre voters; on rejection those who voted in favour.
     namedOpposition: adopted ? { kind: 'contre', holders: contre } : { kind: 'favorable', holders: pour },
     abstainers,
-    requirement: (REQUIREMENTS[snapshot.rule] ?? (() => ''))({ T: c.T, N: c.N }),
+    requirement: (REQUIREMENTS[snapshot.votingRule] ?? (() => ''))(c),
   };
 }
 
@@ -62,16 +68,26 @@ export function buildMinutes(dossier) {
   const flushEvents = (before) => {
     while (pending.length && pending[0].afterBallots < before) items.push(eventItem(pending.shift()));
   };
+  const skips = new Map((dossier.ballots.skips ?? []).map((k) => [k.resolutionId, k.reason]));
+  const hasSecond = new Set(snapshots.filter((s) => s.round === 2).map((s) => s.firstRoundId));
   for (const s of snapshots) {
     flushEvents(s.position);
     if (!labels.has(s.resolutionId)) continue;
+    const article = PASSERELLE_ARTICLE[s.rule];
+    const second = s.round === 2;
+    const first = !second && s.kind === 'ballot' && hasSecond.has(s.id);
     items.push({
       label: labels.get(s.resolutionId),
       title: s.title,
       kind: s.kind,
-      blocks: parseText(s.text),
+      // The second round does not repeat the text; its label says which round and which article.
+      blocks: second ? [] : parseText(s.text),
       rule: s.rule,
       time: s.time,
+      round: s.round ?? 1,
+      roundLabel: second ? `Second vote immédiat (article ${article})` : first ? `Premier vote (article ${s.rule.slice(3)})` : null,
+      passerelleNote: !second && article && skips.has(s.resolutionId) && s.calculation?.passerelle?.eligible
+        ? `Second vote (article ${article}) non organisé : ${skips.get(s.resolutionId)}` : null,
       ballot: s.kind === 'ballot' ? summarize(s) : null,
       noDecision: s.kind === 'no-decision'
         ? { reason: s.reason, firstRound: s.firstRoundId ? summarize(byBallotId.get(s.firstRoundId)) : null }
@@ -106,6 +122,13 @@ export function buildMinutes(dossier) {
       warnings.push(`La résolution « ${r.title} » n'a pas été mise aux voix ni marquée comme traitée : elle ne figurera pas dans le procès-verbal.`);
     } else if (recorded.has(r.id) && r.completion === 'draft') {
       warnings.push(`La résolution « ${r.title} » est un brouillon ayant un résultat enregistré : elle ne figurera pas dans le procès-verbal.`);
+    }
+  }
+
+  for (const e of passerelleStatus(dossier)) {
+    const r = byId.get(e.resolutionId);
+    if (r && r.completion !== 'draft' && e.state !== 'done' && e.state !== 'skipped') {
+      warnings.push(`Le second vote de « ${r.title} » n'est ni enregistré ni écarté : le procès-verbal ne le mentionne pas.`);
     }
   }
 

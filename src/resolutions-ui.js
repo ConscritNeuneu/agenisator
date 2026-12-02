@@ -5,6 +5,7 @@ import {
   groupWithNext, ungroup, numberResolutions,
 } from './resolutions.js';
 import { parseText } from './richtext.js';
+import { passerelleAllowedFor } from './passerelle.js';
 
 function el(tag, props = {}, ...children) {
   const e = document.createElement(tag);
@@ -91,6 +92,13 @@ export function mountResolutions({ container, getList, commit, getKeys = () => [
     key.addEventListener('change', () => change(updateResolution(getList(), r.id, { keyId: key.value || null })));
     const recurrent = el('input', { class: 'res-recurrent', type: 'checkbox', checked: r.recurrent });
     recurrent.addEventListener('change', () => change(updateResolution(getList(), r.id, { recurrent: recurrent.checked }), false));
+    const pass = el('select', { class: 'res-passerelle', ariaLabel: 'Second vote (passerelle)' });
+    const derived = passerelleAllowedFor({ ...r, passerelle: null });
+    pass.append(
+      el('option', { value: '', textContent: `Selon le modèle (${derived ? 'oui' : 'non'})` }),
+      el('option', { value: 'true', textContent: 'Oui' }), el('option', { value: 'false', textContent: 'Non' }));
+    pass.value = r.passerelle === null || r.passerelle === undefined ? '' : String(r.passerelle);
+    pass.addEventListener('change', () => change(updateResolution(getList(), r.id, { passerelle: pass.value === '' ? null : pass.value === 'true' }), false));
     const completion = select('res-completion', COMPLETIONS, r.completion, 'Avancement');
     completion.addEventListener('change', () => change(updateResolution(getList(), r.id, { completion: completion.value }), false));
 
@@ -129,6 +137,7 @@ export function mountResolutions({ container, getList, commit, getKeys = () => [
         el('label', {}, 'Règle ', rule),
         el('label', {}, 'Clé ', key),
         el('label', {}, recurrent, ' Récurrente'),
+        el('label', {}, 'Second vote (passerelle) ', pass),
         el('label', {}, 'Avancement ', completion)),
       el('div', { class: 'res-preview' }, el('strong', { textContent: 'Aperçu' }), display),
       controls);

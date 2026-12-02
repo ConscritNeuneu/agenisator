@@ -23,6 +23,27 @@ test('agenda includes drafts, numbers items and keeps meeting details', () => {
   assert.match(a.items[1].procedure, /article 25/);
 });
 
+test('procedure lines follow the samples: majority condition, passerelle mention and special key', () => {
+  const d = dossierWith([
+    { title: 'a', rule: 'art24' }, { title: 'b', rule: 'art25' }, { title: 'c', rule: 'art26' },
+    { title: 'd', rule: 'art25', passerelle: false }, { title: 'e', rule: 'art25', templateId: 'marches' },
+    { title: 'f', rule: 'art24', keyId: 'Ascenseur' }, { title: 'g', rule: 'art25', keyId: 'Ascenseur' },
+    { title: 'h', rule: 'art24', keyId: 'Tantièmes Généraux' },
+  ]);
+  d.register = { keys: ['Tantièmes Généraux', 'Ascenseur'], holders: [] };
+  const p = buildAgenda(d).items.map((i) => i.procedure);
+  assert.deepEqual(p, [
+    'Condition de majorité de l\'article 24',
+    'Condition de majorité de l\'article 25, le cas échéant 25-1',
+    'Condition de majorité de l\'article 26, le cas échéant 26-1',
+    'Condition de majorité de l\'article 25',
+    'Condition de majorité de l\'article 25',
+    'Condition de majorité de l\'article 24 - Vote aux tantièmes Ascenseur',
+    'Condition de majorité de l\'article 25, le cas échéant 25-1 - Vote aux tantièmes Ascenseur',
+    'Condition de majorité de l\'article 24',
+  ]);
+});
+
 test('grouped items get letters and tables become blocks', () => {
   let d = dossierWith([{ title: 'A', text: '| x | y |\n|---|---|\n| 1 | 2 |' }, { title: 'B' }, { title: 'C', rule: 'information' }]);
   d.resolutions = groupWithNext(d.resolutions, d.resolutions.items[0].id).list;
