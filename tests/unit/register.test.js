@@ -122,3 +122,52 @@ test('applyRegister keeps text, building and meeting details; replaces register 
   assert.deepEqual(next.register, parsed.register);
   assert.deepEqual(d.register, createEmptyRegister());
 });
+
+const CHEAD = 'Nom du copropriétaire;Numéro des lots;Commentaire;Tantièmes Généraux';
+
+test('comment column is optional on import and defaults to empty', () => {
+  const r = parseRegisterCsv(`${HEAD}\nDupont;1;150\n`);
+  assert.equal(r.ok, true);
+  assert.equal(r.register.holders[0].comment, '');
+});
+
+test('comment column is read, with quoted separators and newlines', () => {
+  const r = parseRegisterCsv(`${CHEAD}\nDupont;1;"a; b\nsecond line";150\nMartin;2;;250\n`);
+  assert.equal(r.ok, true);
+  assert.equal(r.register.holders[0].comment, 'a; b\nsecond line');
+  assert.equal(r.register.holders[1].comment, '');
+  assert.deepEqual(r.register.keys, ['Tantièmes Généraux']);
+});
+
+test('CSV round trip keeps comments, export always writes the column', () => {
+  const first = parseRegisterCsv(`${CHEAD}\nDupont;1;"note; ""x""\nligne 2";150\n`);
+  const csv = exportRegisterCsv(first.register);
+  assert.ok(csv.includes('Commentaire'));
+  const again = parseRegisterCsv(csv);
+  assert.equal(again.ok, true);
+  assert.deepEqual(again.register, first.register);
+  const old = exportRegisterCsv(parseRegisterCsv(`${HEAD}\nDupont;1;150\n`).register);
+  assert.ok(old.includes('Commentaire'));
+});
+
+test('validateRegister accepts holders without comment and rejects a non-text comment', () => {
+  const base = { keys: ['Tantièmes Généraux'], holders: [{ id: 'h1', name: 'A', lots: ['1'], weights: { 'Tantièmes Généraux': 1 } }] };
+  const v = validateRegister(base);
+  assert.equal(v.ok, true);
+  assert.equal(v.register.holders[0].comment, '');
+  const bad = structuredClone(base); bad.holders[0].comment = 5;
+  assert.equal(validateRegister(bad).ok, false);
+});
+
+test('validateDossier accepts old JSON without comment and keeps comments in a round trip', () => {
+  const d = createEmptyDossier();
+  d.register = parseRegisterCsv(`${CHEAD}\nDupont;1;remarque;150\n`).register;
+  const v = validateDossier(JSON.parse(JSON.stringify(d)));
+  assert.equal(v.ok, true);
+  assert.equal(v.dossier.register.holders[0].comment, 'remarque');
+  const old = JSON.parse(JSON.stringify(d));
+  delete old.register.holders[0].comment;
+  const vo = validateDossier(old);
+  assert.equal(vo.ok, true);
+  assert.equal(vo.dossier.register.holders[0].comment, '');
+});
