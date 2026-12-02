@@ -117,7 +117,7 @@ test('review refuses electing a rejected candidate, an ineligible one, or more c
   const acked = recordCouncilReview(dossier, 'r1', { ...ok, seats: 1, acknowledgeSeats: true });
   assert.equal(acked.ok, true, 'acknowledged warning lets the secretary proceed');
   assert.equal(acked.dossier.ballots.items.at(-1).seatsExceeded, true);
-  assert.ok(buildMinutes(acked.dossier).warnings.some((w) => /sièges/.test(w) && /conseil syndical/i.test(w)));
+  assert.ok(buildMinutes(acked.dossier).warnings.some((w) => /siège/.test(w) && /conseil syndical/i.test(w)));
   // Adopted but not seated (more adopted than seats) is allowed: the operator picks.
   const some = recordCouncilReview(dossier, 'r1', { ...ok, seats: 1, electedIds: [ids[0]] });
   assert.equal(some.ok, true);
