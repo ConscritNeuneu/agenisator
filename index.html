@@ -87,6 +87,12 @@
       <p class="corr-error" role="alert"></p>
       <table><thead><tr><th>Copropriétaire</th><th>Édition</th><th>Résolution</th><th>Tour</th><th>Choix</th><th>Réception</th><th>Délai</th><th>Note</th><th></th></tr></thead>
       <tbody class="corr-list"></tbody></table>
+      <h3>Traitement par vote</h3>
+      <p>Pour chaque vote et chaque tour, les formulaires sont repris tels quels ; leur traitement est enregistré avec le scrutin.</p>
+      <label>Résolution <select class="ct-resolution"></select></label>
+      <label>Tour <select class="ct-round"><option value="1">1</option><option value="2">2</option></select></label>
+      <label>Scrutin <select class="ct-candidate"></select></label>
+      <div class="ct-body"></div>
     </div>
   </section>
 
@@ -179,6 +185,7 @@
     <label>Mentions légales <textarea id="pv-legal" rows="4"></textarea></label>
     <label>Remarques de clôture <textarea id="pv-closing-remarks" rows="3"></textarea></label>
     <label><input id="pv-feuille-external" type="checkbox"> La feuille de présence est annexée séparément par le secrétaire</label>
+    <label><input id="pv-bureau-sentence" type="checkbox"> Mentionner, pour les quatre résolutions du bureau, que les copropriétaires ayant voté par correspondance sont réputés ne pas avoir participé (mention d'impression seulement : aucun vote ni dénominateur n'est modifié)</label>
     <button id="pv-open" type="button">Aperçu du procès-verbal</button>
   </section>
 

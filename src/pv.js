@@ -18,6 +18,9 @@ const REQUIREMENTS = {
   'art26-1': (c) => `Majorité requise : ${half(c.T)} tantièmes (article 26-1)`,
   unanimity: (c) => `Majorité requise : ${c.T} tantièmes (unanimité)`,
 };
+// Cosmetic sentence for the four bureau resolutions (checkbox in the minutes form). Never used in any count.
+const BUREAU_TEMPLATES = ['president', 'scrutateur-1', 'scrutateur-2', 'secretaire'];
+const BUREAU_SENTENCE = 'Les copropriétaires ayant voté par correspondance sont réputés ne pas avoir participé au vote.';
 const PASSERELLE_ARTICLE = { art25: '25-1', art26: '26-1' };
 
 function summarize(snapshot) {
@@ -28,7 +31,11 @@ function summarize(snapshot) {
   const pour = named('pour');
   const contre = named('contre');
   const abstainers = named('abstention');
-  const away = inCollege.filter((e) => !e.participating).map((e) => ({ name: e.name, weight: e.effectiveWeight }));
+  const isDefaillant = (e) => e.correspondence?.treatment === 'defaillant' && !e.participating;
+  const defaillants = inCollege.filter(isDefaillant).map((e) => ({ name: e.name, weight: e.effectiveWeight }));
+  const byCorrespondence = inCollege.filter((e) => e.participating && e.correspondence?.treatment === 'counted');
+  // Défaillants (art. 17-1 A) are named on their own line; holders absent altogether are only counted.
+  const away = inCollege.filter((e) => !e.participating && !isDefaillant(e)).map((e) => ({ name: e.name, weight: e.effectiveWeight }));
   const adopted = snapshot.adopted;
   return {
     adopted,
@@ -38,6 +45,8 @@ function summarize(snapshot) {
     collegeWeight: c.T,
     pour: total(pour), contre: total(contre), abstention: total(abstainers),
     notParticipating: total(away),
+    defaillants,
+    correspondence: { voters: total(byCorrespondence.map((e) => ({ weight: e.effectiveWeight }))) },
     // Opponents are named: on adoption the contre voters; on rejection those who voted in favour.
     namedOpposition: adopted ? { kind: 'contre', holders: contre } : { kind: 'favorable', holders: pour },
     abstainers,
@@ -105,6 +114,7 @@ export function buildMinutes(dossier) {
   };
   const skips = new Map((dossier.ballots.skips ?? []).map((k) => [k.resolutionId, k.reason]));
   const hasSecond = new Set(snapshots.filter((s) => s.round === 2).map((s) => s.firstRoundId));
+  const bureauMismatches = [];
   for (const s of snapshots) {
     flushEvents(s.position);
     if (!labels.has(s.resolutionId)) continue;
@@ -122,7 +132,14 @@ export function buildMinutes(dossier) {
     const article = PASSERELLE_ARTICLE[s.rule];
     const second = s.round === 2;
     const first = !second && s.kind === 'ballot' && hasSecond.has(s.id);
+    const bureau = s.kind === 'ballot' && BUREAU_TEMPLATES.includes(byId.get(s.resolutionId)?.templateId);
+    const sentence = bureau && minutes.bureauCorrespondenceSentence;
+    const summary = s.kind === 'ballot' ? summarize(s) : null;
+    const mismatch = Boolean(sentence && summary.correspondence.voters.count > 0);
+    if (mismatch) bureauMismatches.push(s.title);
     items.push({
+      bureauSentence: sentence ? BUREAU_SENTENCE : null,
+      bureauMismatch: mismatch,
       label: labels.get(s.resolutionId),
       title: s.title,
       kind: s.kind,
@@ -134,7 +151,7 @@ export function buildMinutes(dossier) {
       roundLabel: second ? `Second vote immédiat (article ${article})` : first ? `Premier vote (article ${s.rule.slice(3)})` : null,
       passerelleNote: !second && article && skips.has(s.resolutionId) && s.calculation?.passerelle?.eligible
         ? `Second vote (article ${article}) non organisé : ${skips.get(s.resolutionId)}` : null,
-      ballot: s.kind === 'ballot' ? summarize(s) : null,
+      ballot: summary,
       noDecision: s.kind === 'no-decision'
         ? { reason: s.reason, firstRound: s.firstRoundId ? summarize(byBallotId.get(s.firstRoundId)) : null }
         : null,
@@ -176,6 +193,9 @@ export function buildMinutes(dossier) {
     }
   }
 
+  for (const title of bureauMismatches) {
+    warnings.push(`« ${title} » : la mention « réputés ne pas avoir participé » est cochée alors que des votes par correspondance sont comptés ; la mention est imprimée sans modifier le décompte.`);
+  }
   for (const item of items) if (item.kind === 'council' && !item.council.reviewed) {
     warnings.push(`Désignation du conseil syndical (« ${item.title} ») : le nombre de sièges et l'éligibilité n'ont pas été confirmés ; le procès-verbal ne dit pas qui est élu.`);
   }

@@ -12,6 +12,7 @@
 // position is the sequence among recorded items; time is the displayed clock time.
 import { calculateBallot, RULES as VOTING_RULES } from './voting.js';
 import { passerelleAllowedFor, passerelleStatus } from './passerelle.js';
+import { correspondenceProvider } from './correspondence-treatment.js';
 
 const CHOICES = ['pour', 'contre', 'abstention'];
 const RULE_MAP = {
@@ -42,15 +43,24 @@ export function attendanceProvider(dossier) {
   });
 }
 
-export const DEFAULT_PROVIDERS = [attendanceProvider];
+// Attendance first: a present holder or effective proxy supersedes any correspondence form.
+export const DEFAULT_PROVIDERS = [attendanceProvider, correspondenceProvider];
 
 export function proposeParticipation(dossier, resolution, providers = DEFAULT_PROVIDERS, ctx = { round: 1 }) {
   const best = new Map();
+  const correspondence = new Map();
   for (const provider of providers) {
     for (const p of provider(dossier, resolution, ctx)) {
+      if (p.correspondence && !correspondence.has(p.holderId)) correspondence.set(p.holderId, p);
       const cur = best.get(p.holderId);
       if (!cur || (!cur.participating && p.participating)) best.set(p.holderId, p);
     }
+  }
+  // A holder who does not participate shows why the correspondence form was not counted, when there is one.
+  for (const [holderId, c] of correspondence) {
+    const cur = best.get(holderId);
+    if (!cur.participating && cur !== c) best.set(holderId, { ...cur, reason: c.reason });
+    if (!best.get(holderId).correspondence) best.set(holderId, { ...best.get(holderId), correspondence: c.correspondence });
   }
   return best;
 }
@@ -80,7 +90,7 @@ export function startDraft(dossier, resolutionId, { providers = DEFAULT_PROVIDER
     }
   }
   const key = keyFor(dossier, resolution);
-  const proposals = proposeParticipation(dossier, resolution, providers, { round });
+  const proposals = proposeParticipation(dossier, resolution, providers, { round, candidateId });
   const firstIn = new Map((first?.entries ?? []).map((e) => [e.holderId, e.inCollege]));
   const entries = dossier.register.holders.map((h) => {
     const p = proposals.get(h.id) ?? { participating: false, reason: 'Absent' };
@@ -88,7 +98,9 @@ export function startDraft(dossier, resolutionId, { providers = DEFAULT_PROVIDER
       holderId: h.id, name: h.name, weight: h.weights[key.name],
       inCollege: firstIn.has(h.id) ? firstIn.get(h.id) : h.weights[key.name] > 0,
       participating: p.participating, proposedParticipating: p.participating, reason: p.reason,
-      overridden: false, choice: null,
+      overridden: false, choice: p.participating && p.correspondence?.treatment === 'counted' ? p.correspondence.choice : null,
+      // Frozen on the ballot: how the holder's correspondence form (if any) was treated for this round.
+      correspondence: p.correspondence ? structuredClone(p.correspondence) : null,
     };
   });
   const generalZero = dossier.register.holders.some((h) => h.weights[dossier.register.keys[0]] === 0);
@@ -126,7 +138,8 @@ function mapEntry(draft, holderId, fn) {
 
 export function setChoice(draft, holderId, choice) {
   if (choice !== null && !CHOICES.includes(choice)) return draft;
-  return mapEntry(draft, holderId, (e) => { if (e.participating) e.choice = choice; });
+  // A counted correspondence choice stays as received; change it by overriding participation or the treatment.
+  return mapEntry(draft, holderId, (e) => { if (e.participating && !(e.correspondence?.treatment === 'counted' && !e.overridden)) e.choice = choice; });
 }
 
 export function setParticipation(draft, holderId, participating) {
@@ -134,6 +147,7 @@ export function setParticipation(draft, holderId, participating) {
     e.participating = Boolean(participating);
     e.overridden = e.participating !== e.proposedParticipating;
     if (!e.participating) e.choice = null;
+    else if (!e.overridden && e.correspondence?.treatment === 'counted') e.choice = e.correspondence.choice;
   });
 }
 
@@ -205,7 +219,7 @@ export function recordBallot(dossier, draft, { now = new Date() } = {}) {
       holderId: e.holderId, name: e.name, weight: e.weight,
       effectiveWeight: byId.get(e.holderId).effectiveWeight,
       inCollege: e.inCollege, participating: e.participating, choice: e.choice,
-      reason: e.reason, overridden: e.overridden,
+      reason: e.reason, overridden: e.overridden, correspondence: e.correspondence ?? null,
     })),
     calculation: structuredClone(calc), outcome: calc.outcome, adopted: calc.adopted,
     position, time: clock(now), recordedAt: now.toISOString(),
