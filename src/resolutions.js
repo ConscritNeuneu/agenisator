@@ -1,5 +1,5 @@
 // Pure resolution working list. No DOM, no storage, no voting maths.
-// List shape: { nextId, items: [{ id, title, text, rule, keyId, recurrent, completion, groupId, templateId, passerelle, competitionId }] }
+// List shape: { nextId, items: [{ id, title, text, rule, keyId, recurrent, completion, groupId, templateId, passerelle, competitionId, kind? }] }
 // IDs are "r<number>" from a counter that never goes back, so they stay stable.
 // Grouping: items sharing the same non-null groupId ("g<number>") form one group.
 // A group is always a run of consecutive items of 2 to 26 members. Grouping affects
@@ -24,6 +24,10 @@ const COMPLETION_IDS = COMPLETIONS.map((c) => c.id);
 export function emptyResolutionList() {
   return { nextId: 1, items: [] };
 }
+
+// Explicit resolution type. Only 'council' exists: the card then carries the council candidates UI.
+export const KINDS = [{ id: 'council', label: 'Désignation du conseil syndical' }];
+const KIND_IDS = KINDS.map((k) => k.id);
 
 export const MAX_COMPETITION_LENGTH = 40;
 // A competition marker is a short label chosen by the secretary; blank means none.
@@ -57,6 +61,7 @@ function make(id, fields, defaultKeyId) {
     competitionId: normalizeCompetition(fields.competitionId),
     // « Cotisation au fonds de travaux » only: 'information', 'increase' or absent (= à choisir).
     ...(typeof fields.fondsChoice === 'string' ? { fondsChoice: fields.fondsChoice } : {}),
+    ...(KIND_IDS.includes(fields.kind) ? { kind: fields.kind } : {}),
     ...(normalizeReason(fields.dismissReason) ? { dismissReason: normalizeReason(fields.dismissReason) } : {}),
   };
 }
@@ -210,6 +215,7 @@ export function updateResolution(list, id, patch) {
   const { id: _ignored, groupId: _g, templateId: _t, ...rest } = patch;
   if ('competitionId' in rest) rest.competitionId = normalizeCompetition(rest.competitionId);
   if (rest.fondsChoice === null) rest.fondsChoice = undefined;
+  if ('kind' in rest && !KIND_IDS.includes(rest.kind)) rest.kind = undefined;
   if ('dismissReason' in rest) rest.dismissReason = normalizeReason(rest.dismissReason) ?? undefined;
   return { ...list, items: list.items.map((r) => (r.id === id ? { ...r, ...rest } : r)) };
 }
@@ -264,7 +270,10 @@ export function validateResolutionList(input) {
     if (dismissReason !== null && typeof dismissReason !== 'string') errors.push(`${where} : le motif d'écart doit être du texte ou absent.`);
     const fondsChoice = r.fondsChoice ?? null;
     if (fondsChoice !== null && fondsChoice !== 'information' && fondsChoice !== 'increase') errors.push(`${where} : choix du fonds de travaux inconnu.`);
+    const kind = r.kind ?? null;
+    if (kind !== null && !KIND_IDS.includes(kind)) errors.push(`${where} : type de résolution inconnu.`);
     items.push({
+      ...(typeof kind === 'string' && KIND_IDS.includes(kind) ? { kind } : {}),
       ...(typeof fondsChoice === 'string' ? { fondsChoice } : {}),
       ...(typeof dismissReason === 'string' && dismissReason !== '' ? { dismissReason } : {}),
       templateId, passerelle, competitionId,

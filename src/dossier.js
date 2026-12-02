@@ -84,6 +84,20 @@ function isPlainObject(v) {
 
 // Returns { ok, errors, dossier }. Errors are French, for display to the secretary.
 // The returned dossier is a fresh copy containing only known fields.
+// Older dossiers have no kind: a resolution that carries candidate ballots or a council review, or that comes
+// from the council model while candidates exist, is the council resolution.
+export function markCouncilResolutions(resolutions, ballots, council) {
+  const hasCandidates = (council?.candidates?.length ?? 0) > 0;
+  const linked = new Set(ballots.items.filter((b) => b.candidateId || b.kind === 'council-review').map((b) => b.resolutionId));
+  let changed = false;
+  const items = resolutions.items.map((r) => {
+    if (r.kind || r.rule === 'information') return r;
+    if (linked.has(r.id) || (hasCandidates && r.templateId === 'conseil-syndical')) { changed = true; return { ...r, kind: 'council' }; }
+    return r;
+  });
+  return changed ? { ...resolutions, items } : resolutions;
+}
+
 export function validateDossier(input) {
   const errors = [];
   if (!isPlainObject(input)) {
@@ -170,6 +184,7 @@ export function validateDossier(input) {
     const cv = validateCouncil(input.council, reg.register);
     if (!cv.ok) errors.push(...cv.errors); else council = cv.council;
   }
+  if (reg.ok) resolutions = markCouncilResolutions(resolutions, ballots, council);
   let minutes = createEmptyMinutes();
   if (input.minutes !== undefined) {
     const mv = validateMinutes(input.minutes);

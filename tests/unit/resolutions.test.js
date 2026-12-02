@@ -107,3 +107,19 @@ test('validation drops unknown fields', () => {
   assert.equal(v.ok, true);
   assert.equal('extra' in v.list.items[0], false);
 });
+
+test('council kind: editable, validated and kept in a JSON round trip', async () => {
+  const { emptyResolutionList, insertResolution, updateResolution, validateResolutionList } = await import('../../src/resolutions.js');
+  let { list, id } = insertResolution(emptyResolutionList(), 0, { title: 'CS' }, null);
+  assert.equal(list.items[0].kind, undefined);
+  list = updateResolution(list, id, { kind: 'council' });
+  assert.equal(list.items[0].kind, 'council');
+  const back = validateResolutionList(JSON.parse(JSON.stringify(list)));
+  assert.equal(back.ok, true);
+  assert.equal(back.list.items[0].kind, 'council');
+  list = updateResolution(list, id, { kind: null });
+  assert.equal('kind' in validateResolutionList(JSON.parse(JSON.stringify(list))).list.items[0], false);
+  const bad = JSON.parse(JSON.stringify(updateResolution(list, id, {})));
+  bad.items[0].kind = 'autre';
+  assert.equal(validateResolutionList(bad).ok, false);
+});

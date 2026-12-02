@@ -158,3 +158,8 @@ test('a restored first comptes item rejoins its group', () => {
   assert.equal(new Set(out.items.filter((r) => r.groupId).map((r) => r.groupId)).size, 1);
   assert.equal(out.items.filter((r) => r.groupId).length, 3);
 });
+
+test('the council model sets the council kind and no other model does', () => {
+  const r = generateMissingModels(emptyResolutionList());
+  assert.deepEqual(r.list.items.filter((x) => x.kind === 'council').map((x) => x.templateId), ['conseil-syndical']);
+});

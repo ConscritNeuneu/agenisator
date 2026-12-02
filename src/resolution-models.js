@@ -92,7 +92,7 @@ export const MODELS = [
       text: 'L\'assemblée générale désigne [NOM DU SYNDIC] en qualité de syndic, aux conditions du contrat joint à la convocation, pour une durée de [DURÉE] à compter du [DATE].' },
   ] },
   { id: 'conseil-syndical', items: [
-    { templateId: 'conseil-syndical', title: 'Désignation du conseil syndical', rule: 'art25',
+    { templateId: 'conseil-syndical', kind: 'council', title: 'Désignation du conseil syndical', rule: 'art25',
       text: 'L\'assemblée générale désigne en qualité de membres du conseil syndical : [NOMS DES CANDIDATS], pour une durée de [DURÉE].' },
   ] },
 ];
@@ -136,6 +136,7 @@ export function generateMissingModels(list, { defaultKeyId = null } = {}) {
     if (present.has(m.templateId)) continue;
     const at = positionFor(cur.items, FLAT.indexOf(FLAT.find((x) => x.templateId === m.templateId)));
     const res = insertResolution(cur, at, { templateId: m.templateId, title: m.title, text: m.text, rule: m.rule, recurrent: true,
+      ...(m.kind ? { kind: m.kind } : {}),
       ...(m.templateId === FONDS_TEMPLATE_ID ? { fondsChoice: null } : {}) }, defaultKeyId);
     cur = res.list;
     added.push(res.id);
