@@ -11,7 +11,7 @@
 //   information: { id, kind:'information', resolutionId, title, text, rule, position, time, recordedAt }
 // position is the sequence among recorded items; time is the displayed clock time.
 import { calculateBallot, RULES as VOTING_RULES } from './voting.js';
-import { passerelleAllowedFor, passerelleStatus } from './passerelle.js';
+import { passerelleAllowedFor, findPasserelle } from './passerelle.js';
 import { correspondenceProvider } from './correspondence-treatment.js';
 
 const CHOICES = ['pour', 'contre', 'abstention'];
@@ -118,8 +118,8 @@ export function startDraft(dossier, resolutionId, { providers = DEFAULT_PROVIDER
 }
 
 // Starts the passerelle second round of a resolution whose first round qualified.
-export function startSecondRound(dossier, resolutionId, { providers = DEFAULT_PROVIDERS } = {}) {
-  const entry = passerelleStatus(dossier).find((e) => e.resolutionId === resolutionId);
+export function startSecondRound(dossier, resolutionId, { providers = DEFAULT_PROVIDERS, candidateId = null } = {}) {
+  const entry = findPasserelle(dossier, resolutionId, candidateId);
   if (!entry) return { ok: false, error: 'Aucun second vote possible pour cette résolution.' };
   if (entry.state === 'done') return { ok: false, error: 'Le second vote a déjà été enregistré.' };
   if (entry.state === 'skipped') return { ok: false, error: 'Le second vote a été écarté.' };
@@ -200,7 +200,7 @@ export function recordBallot(dossier, draft, { now = new Date() } = {}) {
   }
   const round = draft.round ?? 1;
   if (round === 2) {
-    const entry = passerelleStatus(dossier).find((e) => e.resolutionId === resolution.id);
+    const entry = findPasserelle(dossier, resolution.id, draft.candidateId ?? null);
     if (!entry || entry.state !== 'ready' || entry.firstBallotId !== draft.firstRoundId) {
       return { ok: false, error: 'Le second vote n\'est plus possible pour cette résolution.' };
     }
@@ -307,12 +307,12 @@ export function validateBallots(input, register) {
     const list = input[name] ?? [];
     if (!Array.isArray(list)) { errors.push(`Scrutins : ${label} invalides.`); return []; }
     return list.flatMap((x, i) => {
-      if (!isObj(x) || typeof x.resolutionId !== 'string' || typeof x.reason !== 'string' || !x.reason.trim()
+      if (!isObj(x) || typeof x.resolutionId !== 'string' || (x.candidateId !== undefined && typeof x.candidateId !== 'string') || typeof x.reason !== 'string' || !x.reason.trim()
         || typeof x.recordedAt !== 'string' || Number.isNaN(Date.parse(x.recordedAt))) {
         errors.push(`Scrutins : ${label} ${i + 1} invalide (motif obligatoire).`);
         return [];
       }
-      return [{ resolutionId: x.resolutionId, reason: x.reason, recordedAt: x.recordedAt }];
+      return [{ resolutionId: x.resolutionId, ...(x.candidateId ? { candidateId: x.candidateId } : {}), reason: x.reason, recordedAt: x.recordedAt }];
     });
   };
   const skips = records('skips', 'second votes écartés');

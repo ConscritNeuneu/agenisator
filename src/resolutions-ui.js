@@ -99,6 +99,8 @@ export function mountResolutions({ container, getList, commit, getKeys = () => [
       el('option', { value: 'true', textContent: 'Oui' }), el('option', { value: 'false', textContent: 'Non' }));
     pass.value = r.passerelle === null || r.passerelle === undefined ? '' : String(r.passerelle);
     pass.addEventListener('change', () => change(updateResolution(getList(), r.id, { passerelle: pass.value === '' ? null : pass.value === 'true' }), false));
+    const competition = el('input', { class: 'res-competition', type: 'text', value: r.competitionId ?? '', size: 18, maxLength: 40, ariaLabel: 'Mise en concurrence' });
+    competition.addEventListener('change', () => change(updateResolution(getList(), r.id, { competitionId: competition.value }), false));
     const completion = select('res-completion', COMPLETIONS, r.completion, 'Avancement');
     completion.addEventListener('change', () => change(updateResolution(getList(), r.id, { completion: completion.value }), false));
 
@@ -138,6 +140,7 @@ export function mountResolutions({ container, getList, commit, getKeys = () => [
         el('label', {}, 'Clé ', key),
         el('label', {}, recurrent, ' Récurrente'),
         el('label', {}, 'Second vote (passerelle) ', pass),
+        el('label', {}, 'Mise en concurrence (même repère = devis concurrents) ', competition),
         el('label', {}, 'Avancement ', completion)),
       el('div', { class: 'res-preview' }, el('strong', { textContent: 'Aperçu' }), display),
       controls);

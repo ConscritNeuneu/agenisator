@@ -211,7 +211,8 @@ export function buildMinutes(dossier) {
   for (const e of passerelleStatus(dossier)) {
     const r = byId.get(e.resolutionId);
     if (r && r.completion !== 'draft' && e.state !== 'done' && e.state !== 'skipped') {
-      warnings.push(`Le second vote de « ${r.title} » n'est ni enregistré ni écarté : le procès-verbal ne le mentionne pas.`);
+      const who = e.candidateId ? ` (candidat « ${dossier.council?.candidates.find((c) => c.id === e.candidateId)?.name ?? e.candidateId} »)` : '';
+      warnings.push(`Le second vote de « ${r.title} »${who} n'est ni enregistré ni écarté : le procès-verbal ne le mentionne pas.`);
     }
   }
 
