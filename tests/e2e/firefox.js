@@ -1,0 +1,151 @@
+// Minimal Marionette client (no dependencies). Starts headless Firefox with a throwaway profile.
+import { spawn } from 'node:child_process';
+import net from 'node:net';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const ELEMENT_KEY = 'element-6066-11e4-a52e-4f735466cecf';
+
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const s = net.createServer();
+    s.listen(0, '127.0.0.1', () => {
+      const { port } = s.address();
+      s.close(() => resolve(port));
+    });
+    s.on('error', reject);
+  });
+}
+
+async function connect(port, proc) {
+  for (let i = 0; i < 100; i++) {
+    if (proc.exitCode !== null) throw new Error('Firefox exited early');
+    try {
+      return await new Promise((resolve, reject) => {
+        const sock = net.connect(port, '127.0.0.1');
+        sock.once('connect', () => resolve(sock));
+        sock.once('error', reject);
+      });
+    } catch (e) {
+      await new Promise((r) => setTimeout(r, 200));
+    }
+  }
+  throw new Error('Could not connect to Marionette');
+}
+
+export class Firefox {
+  static async launch() {
+    const port = await freePort();
+    const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'agenisator-ff-'));
+    fs.writeFileSync(
+      path.join(profile, 'user.js'),
+      `user_pref("marionette.port", ${port});\nuser_pref("browser.shell.checkDefaultBrowser", false);\nuser_pref("datareporting.policy.dataSubmissionEnabled", false);\n`,
+    );
+    const proc = spawn(
+      process.env.FIREFOX_BIN || 'firefox',
+      ['--headless', '--marionette', '--no-remote', '--profile', profile, 'about:blank'],
+      { stdio: 'ignore' },
+    );
+    const ff = new Firefox(proc, profile);
+    ff.sock = await connect(port, proc);
+    ff.sock.on('data', (d) => ff.onData(d));
+    await ff.readHello();
+    await ff.send('WebDriver:NewSession', { capabilities: {} });
+    return ff;
+  }
+
+  constructor(proc, profile) {
+    this.proc = proc;
+    this.profile = profile;
+    this.buf = Buffer.alloc(0);
+    this.nextId = 1;
+    this.waiting = new Map();
+    this.helloResolve = null;
+  }
+
+  onData(d) {
+    this.buf = Buffer.concat([this.buf, d]);
+    for (;;) {
+      const colon = this.buf.indexOf(':');
+      if (colon < 0) return;
+      const len = Number(this.buf.subarray(0, colon).toString());
+      if (this.buf.length < colon + 1 + len) return;
+      const body = this.buf.subarray(colon + 1, colon + 1 + len).toString('utf8');
+      this.buf = this.buf.subarray(colon + 1 + len);
+      const msg = JSON.parse(body);
+      if (Array.isArray(msg)) {
+        const [, id, err, result] = msg;
+        const w = this.waiting.get(id);
+        this.waiting.delete(id);
+        if (w) err ? w.reject(new Error(`${err.error}: ${err.message}`)) : w.resolve(result);
+      } else if (this.helloResolve) {
+        this.helloResolve(msg);
+      }
+    }
+  }
+
+  readHello() {
+    return new Promise((resolve) => { this.helloResolve = resolve; });
+  }
+
+  send(name, params = {}) {
+    const id = this.nextId++;
+    const body = JSON.stringify([0, id, name, params]);
+    return new Promise((resolve, reject) => {
+      this.waiting.set(id, { resolve, reject });
+      this.sock.write(`${Buffer.byteLength(body)}:${body}`);
+    });
+  }
+
+  async goto(url) { await this.send('WebDriver:Navigate', { url }); }
+  async reload() { await this.send('WebDriver:Refresh'); }
+
+  async run(script, args = []) {
+    const r = await this.send('WebDriver:ExecuteScript', { script, args });
+    return r.value;
+  }
+
+  async find(selector) {
+    const r = await this.send('WebDriver:FindElement', { using: 'css selector', value: selector });
+    return r.value[ELEMENT_KEY];
+  }
+
+  async click(selector) {
+    await this.send('WebDriver:ElementClick', { id: await this.find(selector) });
+  }
+
+  // Replace an input's value by typing; fires real input events.
+  async type(selector, text) {
+    const id = await this.find(selector);
+    await this.send('WebDriver:ElementClear', { id });
+    if (text !== '') await this.send('WebDriver:ElementSendKeys', { id, text });
+  }
+
+  // Also used to choose a file in an <input type=file> (text is the absolute path).
+  async sendKeys(selector, text) {
+    await this.send('WebDriver:ElementSendKeys', { id: await this.find(selector), text });
+  }
+
+  async value(selector) {
+    return this.run('return document.querySelector(arguments[0]).value', [selector]);
+  }
+
+  async text(selector) {
+    return this.run('return document.querySelector(arguments[0]).textContent', [selector]);
+  }
+
+  async isVisible(selector) {
+    return this.run('const e=document.querySelector(arguments[0]); return !!e && !e.hidden', [selector]);
+  }
+
+  async quit() {
+    try { await this.send('Marionette:Quit'); } catch (e) { /* connection closes on quit */ }
+    await new Promise((resolve) => {
+      if (this.proc.exitCode !== null) return resolve();
+      const t = setTimeout(() => { this.proc.kill('SIGKILL'); }, 5000);
+      this.proc.once('exit', () => { clearTimeout(t); resolve(); });
+    });
+    fs.rmSync(this.profile, { recursive: true, force: true });
+  }
+}

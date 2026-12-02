@@ -1,0 +1,109 @@
+// Pure dossier model: shape, defaults and validation. No DOM, no storage.
+export const SCHEMA_VERSION = 1;
+
+export function createEmptyDossier() {
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    revision: 0,
+    // Building identity: reused from year to year.
+    building: { name: '', address: '' },
+    // Meeting details: cleared by the annual reset.
+    meeting: {
+      date: '',
+      place: '',
+      host: '',
+      openingTime: '',
+      closingTime: '',
+      accountingYear: null,
+      budgetYear: null,
+    },
+  };
+}
+
+const MIN_YEAR = 1900;
+const MAX_YEAR = 2200;
+
+function isRealDate(s) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if (!m) return false;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d;
+}
+
+function isTime(s) {
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
+}
+
+function isYear(v) {
+  return Number.isInteger(v) && v >= MIN_YEAR && v <= MAX_YEAR;
+}
+
+function isPlainObject(v) {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+// Returns { ok, errors, dossier }. Errors are French, for display to the secretary.
+// The returned dossier is a fresh copy containing only known fields.
+export function validateDossier(input) {
+  const errors = [];
+  if (!isPlainObject(input)) {
+    return { ok: false, errors: ['Le fichier ne contient pas un dossier (objet JSON attendu).'] };
+  }
+  if (input.schemaVersion !== SCHEMA_VERSION) {
+    return {
+      ok: false,
+      errors: [
+        `Version de dossier non prise en charge : ${JSON.stringify(input.schemaVersion)} (version attendue : ${SCHEMA_VERSION}).`,
+      ],
+    };
+  }
+  if (!Number.isInteger(input.revision) || input.revision < 0) {
+    errors.push('Le numéro de révision est invalide.');
+  }
+  for (const section of ['building', 'meeting']) {
+    if (!isPlainObject(input[section])) errors.push(`La section « ${section} » est absente ou invalide.`);
+  }
+  if (errors.length) return { ok: false, errors };
+
+  const { building, meeting } = input;
+  for (const f of ['name', 'address']) {
+    if (typeof building[f] !== 'string') errors.push(`Immeuble : le champ « ${f} » doit être du texte.`);
+  }
+  for (const f of ['place', 'host']) {
+    if (typeof meeting[f] !== 'string') errors.push(`Réunion : le champ « ${f} » doit être du texte.`);
+  }
+  if (typeof meeting.date !== 'string' || (meeting.date !== '' && !isRealDate(meeting.date))) {
+    errors.push('Réunion : la date doit être une date réelle au format AAAA-MM-JJ.');
+  }
+  for (const f of ['openingTime', 'closingTime']) {
+    if (typeof meeting[f] !== 'string' || (meeting[f] !== '' && !isTime(meeting[f]))) {
+      errors.push(`Réunion : l'heure « ${f} » doit être au format HH:MM.`);
+    }
+  }
+  for (const f of ['accountingYear', 'budgetYear']) {
+    if (meeting[f] !== null && !isYear(meeting[f])) {
+      errors.push(`Réunion : « ${f} » doit être une année entière entre ${MIN_YEAR} et ${MAX_YEAR}.`);
+    }
+  }
+  if (errors.length) return { ok: false, errors };
+
+  return {
+    ok: true,
+    errors: [],
+    dossier: {
+      schemaVersion: SCHEMA_VERSION,
+      revision: input.revision,
+      building: { name: building.name, address: building.address },
+      meeting: {
+        date: meeting.date,
+        place: meeting.place,
+        host: meeting.host,
+        openingTime: meeting.openingTime,
+        closingTime: meeting.closingTime,
+        accountingYear: meeting.accountingYear,
+        budgetYear: meeting.budgetYear,
+      },
+    },
+  };
+}
