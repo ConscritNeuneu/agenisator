@@ -1,6 +1,7 @@
 // DOM for the minutes (PV): editing form and read-only print preview.
 // Entered content is only put into the page with textContent. Preview never saves anything.
 import { buildMinutes } from './pv.js';
+import { pvVoteLines } from './vote-wording.js';
 import { completeVotedDrafts } from './ballots.js';
 import { setPrintPreview } from './print-preview.js';
 import { renderBlocks } from './agenda-ui.js';
@@ -27,16 +28,7 @@ const holderList = (list) => list.map((h) => `${h.name} (${nf(h.weight)})`).join
 
 function renderBallot(li, b, total) {
   const box = el('div', 'pv-ballot');
-  const row = (label, part) => box.append(el('p', 'pv-count', `${label} : ${part.count} copropriétaire${part.count > 1 ? 's' : ''} sur ${b.collegeCount}, représentant ${nf(part.weight)} / ${nf(b.collegeWeight)} tantièmes.`));
-  row('Votent POUR', b.pour);
-  row('Votent CONTRE', b.contre);
-  row('S\'abstiennent', b.abstention);
-  if (b.notParticipating.count) row('Ne participent pas au vote', b.notParticipating);
-  if (b.namedOpposition.holders.length) {
-    const label = b.namedOpposition.kind === 'contre' ? 'Opposants à la décision (voix contre)' : 'Copropriétaires favorables à la résolution rejetée (voix pour)';
-    box.append(el('p', 'pv-named', `${label} : ${holderList(b.namedOpposition.holders)}.`));
-  }
-  if (b.abstainers.length) box.append(el('p', 'pv-named', `Abstentionnistes : ${holderList(b.abstainers)}.`));
+  for (const line of pvVoteLines(b)) box.append(el('p', 'pv-count', line.text));
   if (b.correspondence.voters.count) {
     const n = b.correspondence.voters;
     box.append(el('p', 'pv-correspondence', `Dont ${n.count} copropriétaire${n.count > 1 ? 's' : ''} ayant voté par correspondance, représentant ${nf(n.weight)} tantièmes.`));

@@ -57,3 +57,26 @@ test('zero POUR is still shown, in the singular', () => {
   assert.equal(l[0], 'Vote POUR : 0 copropriétaire sur 27, représentant 0/10 024 tantièmes.');
   assert.equal(l.length, 2);
 });
+
+import { pvVoteLines } from '../../src/vote-wording.js';
+const withKind = (kind, o) => ({ ...summary(o), namedOpposition: { kind } });
+
+test('PV adopted: names after abstention and CONTRE, none after POUR', () => {
+  const t = texts(pvVoteLines(withKind('contre', { pour: part(['A', 700]), abstention: part(['B', 5], ['D', 6]), contre: part(['Dupont', 584]) })));
+  assert.equal(t[0].includes('('), false);
+  assert.equal(t[1], `S'abstiennent : 2 copropriétaires sur 27, représentant 11/10${T}024 tantièmes : B (5), D (6).`);
+  assert.equal(t[2], `Vote CONTRE : 1 copropriétaire sur 27, représentant 584/10${T}024 tantièmes : Dupont (584).`);
+});
+
+test('PV rejected: names after POUR and abstention, none after CONTRE', () => {
+  const t = texts(pvVoteLines(withKind('favorable', { pour: part(['A', 100], ['A2', 20]), abstention: part(['B', 5]), contre: part(['Dupont', 584], ['Martin', 700]) })));
+  assert.equal(t[0], `Votent POUR : 2 copropriétaires sur 27, représentant 120/10${T}024 tantièmes : A (100), A2 (20).`);
+  assert.equal(t[1], `S'abstient : 1 copropriétaire sur 27, représentant 5/10${T}024 tantièmes : B (5).`);
+  assert.equal(t[2].includes('('), false);
+});
+
+test('PV unanimous: single POUR line without names; no expressed vote: abstainers only', () => {
+  assert.deepEqual(texts(pvVoteLines(withKind('contre', { pour: part(['A', 100], ['B', 50]) }))), [`Votent POUR : 2 copropriétaires sur 27, représentant 150/10${T}024 tantièmes.`]);
+  const t = texts(pvVoteLines(withKind('favorable', { abstention: part(['B', 5]) })));
+  assert.deepEqual(t, [`Vote POUR : 0 copropriétaire sur 27, représentant 0/10${T}024 tantièmes.`, `S'abstient : 1 copropriétaire sur 27, représentant 5/10${T}024 tantièmes : B (5).`]);
+});

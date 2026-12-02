@@ -34,3 +34,7 @@ export function voteLines(summary, { named = [] } = {}) {
 
 // Rule of the resolution card: names after CONTRE only.
 export const cardVoteLines = (summary) => voteLines(summary, { named: ['contre'] });
+
+// Rule of the PV (décret art. 17): names of the opponents to the decision (CONTRE when adopted, POUR when rejected)
+// and of the abstainers. `namedOpposition.kind` is set by summarize() from the outcome, so both stay in step.
+export const pvVoteLines = (summary) => voteLines(summary, { named: ['abstention', summary.namedOpposition.kind === 'contre' ? 'contre' : 'pour'] });
