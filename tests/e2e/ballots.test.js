@@ -151,13 +151,23 @@ test('opening the vote again is a revote: prefilled, needs a reason and an expli
   assert.equal(items[1].linkedTo, items[0].id);
 });
 
-test('the competition marker is typed in the resolution settings and kept after reload', async () => {
+test('competition group is hidden when empty, chosen in advanced options, shared by id and kept after reload', async () => {
   await prepare();
-  await ff.type('.resolution[data-id="r1"] .res-competition', 'Devis toiture');
-  await ff.run('document.querySelector(".resolution[data-id=r1] .res-competition").dispatchEvent(new Event("change", {bubbles:true}))');
-  assert.equal((await stored()).resolutions.items[0].competitionId, 'Devis toiture');
+  const card = (id, sel) => `.resolution[data-id="${id}"] ${sel}`;
+  const pick = (sel, v) => ff.run('const e = document.querySelector(arguments[0]); e.value = arguments[1]; e.dispatchEvent(new Event("change", {bubbles:true}));', [sel, v]);
+  assert.equal(await ff.run('return document.querySelector(arguments[0]).open', [card('r1', '.res-advanced')]), false);
+  assert.equal(await ff.run('return !!document.querySelector(arguments[0] + " .res-competition-help p").textContent', [card('r1', '.res-advanced')]), true);
+  await ff.run('document.querySelector(arguments[0]).open = true', [card('r1', '.res-advanced')]);
+  await pick(card('r1', '.res-competition'), '__new');
+  const id = (await stored()).resolutions.items[0].competitionId;
+  assert.ok(id);
+  await ff.run('document.querySelector(arguments[0]).open = true', [card('r2', '.res-advanced')]);
+  await pick(card('r2', '.res-competition'), id);
+  assert.equal((await stored()).resolutions.items[1].competitionId, id);
+  assert.equal(await ff.isVisible(card('r1', '.res-competition-badge')), true);
   await ff.reload();
-  assert.equal(await ff.value('.resolution[data-id="r1"] .res-competition'), 'Devis toiture');
+  assert.equal(await ff.value(card('r2', '.res-competition')), id);
+  assert.equal(await ff.run('return document.querySelector(arguments[0]).open', [card('r2', '.res-advanced')]), true);
 });
 
 test('Escape closes the dialog but keeps the draft; Voter reopens it; a reload reopens it; backdrop dialog is modal', async () => {

@@ -6,6 +6,7 @@ import {
 } from './resolutions.js';
 import { parseText } from './richtext.js';
 import { passerelleAllowedFor } from './passerelle.js';
+import { competitionControls, competitionBadge } from './competition-ui.js';
 import { fondsChoiceControls } from './resolution-models-ui.js';
 
 function el(tag, props = {}, ...children) {
@@ -101,8 +102,7 @@ export function mountResolutions({ container, getList, commit, getKeys = () => [
       el('option', { value: 'true', textContent: 'Oui' }), el('option', { value: 'false', textContent: 'Non' }));
     pass.value = r.passerelle === null || r.passerelle === undefined ? '' : String(r.passerelle);
     pass.addEventListener('change', () => change(updateResolution(getList(), r.id, { passerelle: pass.value === '' ? null : pass.value === 'true' }), false));
-    const competition = el('input', { class: 'res-competition', type: 'text', value: r.competitionId ?? '', size: 18, maxLength: 40, ariaLabel: 'Mise en concurrence' });
-    competition.addEventListener('change', () => change(updateResolution(getList(), r.id, { competitionId: competition.value }), false));
+    const labels = new Map(numberResolutions(list).map((n) => [n.id, n.label]));
     const completion = select('res-completion', COMPLETIONS, r.completion, 'Avancement');
     completion.addEventListener('change', () => change(updateResolution(getList(), r.id, { completion: completion.value }), completion.value === 'dismissed' || r.completion === 'dismissed'));
 
@@ -166,9 +166,10 @@ export function mountResolutions({ container, getList, commit, getKeys = () => [
         el('label', {}, 'Clé ', key),
         el('label', {}, recurrent, ' Récurrente'),
         el('label', {}, 'Second vote (passerelle) ', pass),
-        el('label', {}, 'Mise en concurrence (même repère = devis concurrents) ', competition),
         el('label', {}, 'Avancement ', completion),
         ...(r.completion === 'dismissed' ? [el('label', {}, 'Motif de l\'écart ', reason)] : [])),
+      ...competitionBadge(r, { getList, labels }),
+      competitionControls(r, { getList, change, labels }),
       el('div', { class: 'res-preview' }, el('strong', { textContent: 'Aperçu' }), display),
       voteSlot,
       controls);
