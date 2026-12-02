@@ -76,3 +76,30 @@ test('information point marked discussed; register replacement clears ballots', 
   await ff.click('#register-confirm');
   assert.equal((await stored()).ballots.items.length, 0);
 });
+
+test('passerelle: a failed art 25 round stays pending, second round recorded in the dialog, survives reload', async () => {
+  await prepare();
+  const d = await stored();
+  d.resolutions.items[0].rule = 'art25';
+  d.revision += 1;
+  await ff.run('localStorage.setItem("agenisator.dossier", arguments[0])', [JSON.stringify(d)]);
+  await ff.reload();
+  await ff.click('.ballot-row[data-resolution="r1"] .ballot-open');
+  await choose('tr[data-holder="h1"] .ballot-choice', 'contre');
+  await choose('tr[data-holder="h2"] .ballot-choice', 'pour');
+  await ff.click('#ballot-record');
+  assert.match(await ff.text('.ballot-row[data-resolution="r1"] .passerelle-state'), /Second vote en attente/);
+  // skipping needs a reason
+  await ff.click('.ballot-row[data-resolution="r1"] .passerelle-skip');
+  assert.match(await ff.text('#ballots-error'), /pourquoi/);
+  await ff.click('.ballot-row[data-resolution="r1"] .passerelle-open');
+  await ff.click('#ballot-tout-pour');
+  await ff.click('#ballot-record');
+  await wait();
+  const b = (await stored()).ballots.items;
+  assert.deepEqual(b.map((x) => x.round), [1, 2]);
+  assert.equal(b[1].adopted, true);
+  assert.equal(b[1].linkedTo, b[0].id);
+  await ff.reload();
+  assert.match(await ff.text('.ballot-row[data-resolution="r1"] .passerelle-state'), /Second vote enregistré/);
+});

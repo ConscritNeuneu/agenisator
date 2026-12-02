@@ -5,25 +5,29 @@
 //   ballot:      { id, kind:'ballot', resolutionId, round, title, text, rule, votingRule, ruleVersion,
 //                  key:{name,general}, collegeConfirmed, entries:[{holderId,name,weight,effectiveWeight,
 //                  inCollege,participating,choice,reason,overridden}], calculation, outcome, adopted,
-//                  position, time:'HH:MM', recordedAt }
+//                  position, time:'HH:MM', recordedAt, linkedTo }
+//     round is 1, or 2 for a passerelle second round (linkedTo = the round-1 snapshot id, else null).
+//     rule is the resolution's rule; votingRule is the rule actually applied (art24 or art26-1 in round 2).
 //   information: { id, kind:'information', resolutionId, title, text, rule, position, time, recordedAt }
 // position is the sequence among recorded items; time is the displayed clock time.
 import { calculateBallot, RULES as VOTING_RULES } from './voting.js';
+import { passerelleAllowedFor, passerelleStatus } from './passerelle.js';
 
 const CHOICES = ['pour', 'contre', 'abstention'];
 const RULE_MAP = {
   art24: VOTING_RULES.ART24, art25: VOTING_RULES.ART25, art26: VOTING_RULES.ART26,
   unanimite: VOTING_RULES.UNANIMITY, information: VOTING_RULES.INFORMATION,
+  'art26-1': VOTING_RULES.ART26_1,
 };
 
 export function createEmptyBallots() {
-  return { nextId: 1, items: [] };
+  return { nextId: 1, items: [], skips: [], selections: [] };
 }
 
 const isObj = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 // ---- Participation providers: (dossier, resolution) -> [{ holderId, participating, reason }]
-// Providers are listed by precedence: the first proposal with participating = true wins;
+// Providers get (dossier, resolution, { round }) and are listed by precedence: the first proposal with participating = true wins;
 // otherwise the first proposal's reason is shown. Correspondence will be added to the list later.
 
 export function attendanceProvider(dossier) {
@@ -40,10 +44,10 @@ export function attendanceProvider(dossier) {
 
 export const DEFAULT_PROVIDERS = [attendanceProvider];
 
-export function proposeParticipation(dossier, resolution, providers = DEFAULT_PROVIDERS) {
+export function proposeParticipation(dossier, resolution, providers = DEFAULT_PROVIDERS, ctx = { round: 1 }) {
   const best = new Map();
   for (const provider of providers) {
-    for (const p of provider(dossier, resolution)) {
+    for (const p of provider(dossier, resolution, ctx)) {
       const cur = best.get(p.holderId);
       if (!cur || (!cur.participating && p.participating)) best.set(p.holderId, p);
     }
@@ -59,19 +63,20 @@ function keyFor(dossier, resolution) {
   return { name, general: name === keys[0] };
 }
 
-export function startDraft(dossier, resolutionId, { providers = DEFAULT_PROVIDERS } = {}) {
+export function startDraft(dossier, resolutionId, { providers = DEFAULT_PROVIDERS, round = 1, first = null } = {}) {
   const resolution = dossier.resolutions.items.find((r) => r.id === resolutionId);
   if (!resolution) return { ok: false, error: 'Résolution introuvable.' };
   if (resolution.rule === 'information') return { ok: false, error: 'Un point d\'information ne donne pas lieu à un vote.' };
   if (!RULE_MAP[resolution.rule]) return { ok: false, error: 'Règle de majorité inconnue.' };
   if (dossier.register.holders.length === 0) return { ok: false, error: 'Aucun registre de vote : importez-le d\'abord.' };
   const key = keyFor(dossier, resolution);
-  const proposals = proposeParticipation(dossier, resolution, providers);
+  const proposals = proposeParticipation(dossier, resolution, providers, { round });
+  const firstIn = new Map((first?.entries ?? []).map((e) => [e.holderId, e.inCollege]));
   const entries = dossier.register.holders.map((h) => {
     const p = proposals.get(h.id) ?? { participating: false, reason: 'Absent' };
     return {
       holderId: h.id, name: h.name, weight: h.weights[key.name],
-      inCollege: h.weights[key.name] > 0,
+      inCollege: firstIn.has(h.id) ? firstIn.get(h.id) : h.weights[key.name] > 0,
       participating: p.participating, proposedParticipating: p.participating, reason: p.reason,
       overridden: false, choice: null,
     };
@@ -80,11 +85,25 @@ export function startDraft(dossier, resolutionId, { providers = DEFAULT_PROVIDER
   return {
     ok: true,
     draft: {
-      resolutionId, rule: resolution.rule, key, entries,
+      resolutionId, rule: round === 2 ? first.calculation.passerelle.nextRule : resolution.rule, key, entries,
+      round, linkedTo: first ? first.id : null, passerelleAllowed: passerelleAllowedFor(resolution),
       requiresCollegeConfirmation: !key.general || generalZero,
-      collegeConfirmed: false,
+      // The college is the same in both rounds: keep the confirmation given in the first.
+      collegeConfirmed: first ? first.collegeConfirmed : false,
     },
   };
+}
+
+// Starts the passerelle second round of a resolution whose first round qualified.
+export function startSecondRound(dossier, resolutionId, { providers = DEFAULT_PROVIDERS } = {}) {
+  const entry = passerelleStatus(dossier).find((e) => e.resolutionId === resolutionId);
+  if (!entry) return { ok: false, error: 'Aucun second vote possible pour cette résolution.' };
+  if (entry.state === 'done') return { ok: false, error: 'Le second vote a déjà été enregistré.' };
+  if (entry.state === 'skipped') return { ok: false, error: 'Le second vote a été écarté.' };
+  if (entry.state === 'blocked') return { ok: false, error: 'Enregistrez d\'abord le premier vote de tous les candidats concurrents.' };
+  if (entry.state === 'needs-selection') return { ok: false, error: 'Plusieurs candidats peuvent passer au second vote : sélectionnez-en un.' };
+  const first = dossier.ballots.items.find((b) => b.id === entry.firstBallotId);
+  return startDraft(dossier, resolutionId, { providers, round: 2, first });
 }
 
 function mapEntry(draft, holderId, fn) {
@@ -129,6 +148,7 @@ export function calculateDraft(draft) {
       holderId: e.holderId, weight: e.weight, inCollege: e.inCollege,
       participating: e.participating, choice: e.choice,
     })),
+    passerelleAllowed: draft.passerelleAllowed !== false,
   });
 }
 
@@ -153,12 +173,19 @@ export function recordBallot(dossier, draft, { now = new Date() } = {}) {
   if (draft.requiresCollegeConfirmation && !draft.collegeConfirmed) {
     return { ok: false, error: 'Confirmez d\'abord le collège de vote (clé particulière ou collège à vérifier).' };
   }
+  const round = draft.round ?? 1;
+  if (round === 2) {
+    const entry = passerelleStatus(dossier).find((e) => e.resolutionId === resolution.id);
+    if (!entry || entry.state !== 'ready' || entry.firstBallotId !== draft.linkedTo) {
+      return { ok: false, error: 'Le second vote n\'est plus possible pour cette résolution.' };
+    }
+  }
   const calc = calculateDraft(draft);
   if (!calc.valid) return { ok: false, error: `Calcul impossible (${calc.errors.map((e) => e.code).join(', ')}).` };
   if (calc.status !== 'complete') return { ok: false, error: 'Des choix ne sont pas saisis : saisissez-les ou indiquez une abstention.' };
   const byId = new Map(calc.holders.map((h) => [h.holderId, h]));
   return appendItem(dossier, ({ id, position }) => ({
-    id, kind: 'ballot', resolutionId: resolution.id, round: 1,
+    id, kind: 'ballot', resolutionId: resolution.id, round, linkedTo: round === 2 ? draft.linkedTo : null,
     title: resolution.title, text: resolution.text,
     rule: resolution.rule, votingRule: calc.rule, ruleVersion: structuredClone(calc.ruleVersion),
     key: { ...draft.key }, collegeConfirmed: draft.collegeConfirmed,
@@ -195,6 +222,7 @@ export function validateBallots(input, register) {
   const holderIds = new Set(register.holders.map((h) => h.id));
   const errors = [];
   const ids = new Set();
+  const second = new Set();
   let maxN = 0;
   input.items.forEach((b, i) => {
     const bad = (m) => errors.push(`Scrutin ${i + 1} : ${m}`);
@@ -208,7 +236,16 @@ export function validateBallots(input, register) {
     if (typeof b.time !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(b.time)) bad('heure invalide.');
     if (typeof b.recordedAt !== 'string' || Number.isNaN(Date.parse(b.recordedAt))) bad('horodatage invalide.');
     if (b.kind === 'information') return;
-    if (!Number.isInteger(b.round) || b.round < 1) bad('tour invalide.');
+    if (b.round !== 1 && b.round !== 2) bad('tour invalide.');
+    const linkedTo = b.linkedTo ?? null;
+    if (b.round === 2) {
+      const first = input.items.find((x) => x.id === linkedTo);
+      if (!first || first.kind !== 'ballot' || first.round !== 1 || first.resolutionId !== b.resolutionId || first.position >= b.position) {
+        bad('le second tour doit se rattacher à un premier tour antérieur de la même résolution.');
+      }
+      if (second.has(linkedTo)) bad('un premier tour ne peut avoir qu\'un second tour.');
+      second.add(linkedTo);
+    } else if (linkedTo !== null) bad('un premier tour ne se rattache à aucun autre.');
     if (!isObj(b.key) || typeof b.key.name !== 'string' || typeof b.key.general !== 'boolean') bad('clé invalide.');
     if (!isObj(b.ruleVersion) || typeof b.ruleVersion.baseline !== 'string') bad('version de règle absente.');
     if (!isObj(b.calculation) || b.calculation.valid !== true) bad('calcul absent ou invalide.');
@@ -222,7 +259,21 @@ export function validateBallots(input, register) {
       if (!Number.isSafeInteger(e.weight) || e.weight < 0) bad(`poids invalide pour ${e.holderId}.`);
     }
   });
+  const records = (name, label) => {
+    const list = input[name] ?? [];
+    if (!Array.isArray(list)) { errors.push(`Scrutins : ${label} invalides.`); return []; }
+    return list.flatMap((x, i) => {
+      if (!isObj(x) || typeof x.resolutionId !== 'string' || typeof x.reason !== 'string' || !x.reason.trim()
+        || typeof x.recordedAt !== 'string' || Number.isNaN(Date.parse(x.recordedAt))) {
+        errors.push(`Scrutins : ${label} ${i + 1} invalide (motif obligatoire).`);
+        return [];
+      }
+      return [{ resolutionId: x.resolutionId, reason: x.reason, recordedAt: x.recordedAt }];
+    });
+  };
+  const skips = records('skips', 'second votes écartés');
+  const selections = records('selections', 'sélections de candidats');
   if (input.nextId <= maxN) errors.push('Scrutins : le compteur d\'identifiants est incohérent.');
   if (errors.length) return { ok: false, errors };
-  return { ok: true, errors: [], ballots: structuredClone({ nextId: input.nextId, items: input.items }) };
+  return { ok: true, errors: [], ballots: structuredClone({ nextId: input.nextId, items: input.items, skips, selections }) };
 }
