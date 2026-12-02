@@ -171,3 +171,16 @@ test('validateDossier accepts old JSON without comment and keeps comments in a r
   assert.equal(vo.ok, true);
   assert.equal(vo.dossier.register.holders[0].comment, '');
 });
+
+test('empty register exports a header-only template; importing it is refused as no-holders', () => {
+  const out = exportRegisterCsv(createEmptyRegister()).replace(/^﻿/, '');
+  assert.equal(out.trim().replaceAll('"', ''), 'Nom du copropriétaire;Numéro des lots;Commentaire;Tantièmes Généraux');
+  const r = parseRegisterCsv(out);
+  assert.equal(r.ok, false);
+  assert.equal(r.errors[0].code, 'no-holders');
+});
+
+test('empty register with extra keys keeps them in the template header', () => {
+  const out = exportRegisterCsv({ keys: ['Tantièmes Généraux', 'Ascenseur'], holders: [] });
+  assert.match(out.replaceAll('"', ''), /Commentaire;Tantièmes Généraux;Ascenseur/);
+});

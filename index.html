@@ -44,6 +44,7 @@
     <p id="register-review" role="alert" hidden>Registre conservé de l'année précédente : relisez-le (propriétaires, lots, tantièmes) ou importez-en un nouveau avant de l'utiliser.
       <button id="register-review-done" type="button">J'ai relu le registre</button></p>
     <label>Importer un registre (CSV, séparateur « ; ») <input id="register-file" type="file" accept=".csv,text/csv"></label>
+    <p id="register-format-hint" class="register-format-hint">Format attendu : fichier CSV encodé en UTF-8, séparateur point-virgule (;), une ligne par copropriétaire, lots séparés par des virgules, colonne « Commentaire » facultative, une colonne d'entiers par clé de tantièmes ; la colonne « Tantièmes Généraux » est obligatoire. Avec un registre vide, « Exporter le registre (CSV) » fournit un modèle à remplir (en-têtes seuls, refusé tel quel à l'import : aucun copropriétaire).</p>
     <section id="register-preview" hidden aria-live="polite">
       <h3>Aperçu de l'import</h3>
       <p id="register-summary"></p>
