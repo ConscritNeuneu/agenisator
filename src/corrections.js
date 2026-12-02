@@ -12,6 +12,7 @@
 //   position, time, recordedAt }.
 import { calculateBallot } from './voting.js';
 import { recordBallot } from './ballots.js';
+import { secondRoundOf } from './passerelle.js';
 
 const CHOICES = ['pour', 'contre', 'abstention'];
 const pad = (n) => String(n).padStart(2, '0');
@@ -24,11 +25,14 @@ function findBallot(dossier, id) {
   return b && b.kind === 'ballot' ? b : null;
 }
 
-export function correctBallot(dossier, ballotId, { choices = {}, title, text, reason } = {}, { now = new Date() } = {}) {
+export function correctBallot(dossier, ballotId, { choices = {}, title, text, reason } = {}, { now = new Date(), acknowledgeSecondRound = false } = {}) {
   if (blank(reason)) return fail('Indiquez le motif de la correction.');
   const next = structuredClone(dossier);
   const b = findBallot(next, ballotId);
   if (!b) return fail('Scrutin introuvable.');
+  if ((b.round ?? 1) === 1 && !acknowledgeSecondRound && secondRoundOf(dossier.ballots, b.id)) {
+    return { ok: false, needsAcknowledgement: true, error: 'Un second vote a déjà été enregistré à la suite de ce scrutin : la correction peut le rendre caduc. Confirmez pour corriger malgré tout.' };
+  }
   const previous = {
     reason: reason.trim(), correctedAt: now.toISOString(),
     title: b.title, text: b.text, entries: structuredClone(b.entries), calculation: structuredClone(b.calculation),
@@ -48,6 +52,7 @@ export function correctBallot(dossier, ballotId, { choices = {}, title, text, re
   const calc = calculateBallot({
     rule: b.votingRule, key: b.key,
     entries: b.entries.map((e) => ({ holderId: e.holderId, weight: e.weight, inCollege: e.inCollege, participating: e.participating, choice: e.choice })),
+    passerelleAllowed: b.passerelleAllowed !== false,
   });
   if (!calc.valid) return fail(`Calcul impossible (${calc.errors.map((e) => e.code).join(', ')}).`);
   if (calc.status !== 'complete') return fail('Des choix ne sont pas saisis.');
@@ -93,7 +98,11 @@ export function recordLinkedBallot(dossier, draft, { linkedTo, operative, reason
   const earlier = findBallot(dossier, linkedTo);
   if (!earlier) return fail('Scrutin précédent introuvable.');
   if (earlier.resolutionId !== draft.resolutionId) return fail('Le scrutin précédent concerne une autre résolution.');
-  const rec = recordBallot(dossier, draft, { now });
+  if ((draft.round ?? 1) !== (earlier.round ?? 1) || (draft.candidateId ?? null) !== (earlier.candidateId ?? null)
+    || (draft.round === 2 && draft.firstRoundId !== earlier.firstRoundId)) {
+    return fail('Le nouveau scrutin doit porter sur le même tour et le même candidat que le précédent.');
+  }
+  const rec = recordBallot(dossier, draft, { now, linked: true });
   if (!rec.ok) return rec;
   const next = rec.dossier;
   const created = next.ballots.items[next.ballots.items.length - 1];

@@ -11,7 +11,7 @@
 //   information: { id, kind:'information', resolutionId, title, text, rule, position, time, recordedAt }
 // position is the sequence among recorded items; time is the displayed clock time.
 import { calculateBallot, RULES as VOTING_RULES } from './voting.js';
-import { passerelleAllowedFor, findPasserelle } from './passerelle.js';
+import { passerelleAllowedFor, findPasserelle, firstRoundOf, secondRoundOf } from './passerelle.js';
 import { correspondenceProvider } from './correspondence-treatment.js';
 
 const CHOICES = ['pour', 'contre', 'abstention'];
@@ -73,7 +73,7 @@ function keyFor(dossier, resolution) {
   return { name, general: name === keys[0] };
 }
 
-export function startDraft(dossier, resolutionId, { providers = DEFAULT_PROVIDERS, round = 1, first = null, candidateId: wantedCandidate = null } = {}) {
+export function startDraft(dossier, resolutionId, { providers = DEFAULT_PROVIDERS, round = 1, first = null, candidateId: wantedCandidate = null, revote = false } = {}) {
   let candidateId = wantedCandidate;
   const resolution = dossier.resolutions.items.find((r) => r.id === resolutionId);
   if (!resolution) return { ok: false, error: 'Résolution introuvable.' };
@@ -85,7 +85,7 @@ export function startDraft(dossier, resolutionId, { providers = DEFAULT_PROVIDER
   if (candidateId !== null) {
     candidate = (dossier.council?.candidates ?? []).find((c) => c.id === candidateId);
     if (!candidate) return { ok: false, error: 'Candidat introuvable.' };
-    if (round === 1 && dossier.ballots.items.some((b) => b.kind === 'ballot' && b.resolutionId === resolutionId && b.candidateId === candidateId)) {
+    if (round === 1 && !revote && dossier.ballots.items.some((b) => b.kind === 'ballot' && b.resolutionId === resolutionId && b.candidateId === candidateId)) {
       return { ok: false, error: `Le candidat « ${candidate.name} » a déjà fait l'objet d'un scrutin.` };
     }
   }
@@ -127,6 +127,37 @@ export function startSecondRound(dossier, resolutionId, { providers = DEFAULT_PR
   if (entry.state === 'needs-selection') return { ok: false, error: 'Plusieurs candidats peuvent passer au second vote : sélectionnez-en un.' };
   const first = dossier.ballots.items.find((b) => b.id === entry.firstBallotId);
   return startDraft(dossier, resolutionId, { providers, round: 2, first });
+}
+
+// Opens the vote picker for a revote of an earlier operative ballot: same round, same candidate, same
+// first round (a round-2 revote stays under art. 24 after art. 25, or art. 26-1 after art. 26). The earlier
+// choices are prefilled and can be amended; record with recordLinkedBallot (corrections.js).
+export function startRevote(dossier, ballotId, { providers = DEFAULT_PROVIDERS } = {}) {
+  const earlier = dossier.ballots.items.find((b) => b.id === ballotId && b.kind === 'ballot');
+  if (!earlier) return { ok: false, error: 'Scrutin introuvable.' };
+  if (earlier.operative === false) return { ok: false, error: 'Ce scrutin n\'est plus retenu : revotez le scrutin retenu.' };
+  const round = earlier.round ?? 1;
+  const candidateId = earlier.candidateId ?? null;
+  let started;
+  if (round === 2) {
+    const first = dossier.ballots.items.find((b) => b.id === earlier.firstRoundId);
+    if (!first) return { ok: false, error: 'Premier vote introuvable.' };
+    started = startDraft(dossier, earlier.resolutionId, { providers, round: 2, first, revote: true });
+  } else {
+    if (secondRoundOf(dossier.ballots, earlier.id)) return { ok: false, error: 'Un second vote suit déjà ce scrutin : revotez le second vote, ou corrigez ce scrutin.' };
+    started = startDraft(dossier, earlier.resolutionId, { providers, round: 1, candidateId, revote: true });
+  }
+  if (!started.ok) return started;
+  const before = new Map(earlier.entries.map((e) => [e.holderId, e]));
+  const draft = started.draft;
+  for (const e of draft.entries) {
+    const old = before.get(e.holderId);
+    // Choices locked by a counted correspondence form stay as the form gives them.
+    if (old?.participating && e.participating && old.choice && !(e.correspondence?.treatment === 'counted' && !e.overridden)) e.choice = old.choice;
+  }
+  if (typeof earlier.passerelleAllowed === 'boolean') draft.passerelleAllowed = earlier.passerelleAllowed;
+  draft.linkedTo = earlier.id;
+  return { ok: true, draft };
 }
 
 function mapEntry(draft, holderId, fn) {
@@ -192,14 +223,18 @@ export function appendItem(dossier, build) {
   return { ok: true, dossier: next, ballot: item };
 }
 
-export function recordBallot(dossier, draft, { now = new Date() } = {}) {
+// `linked` is set only by recordLinkedBallot, which checks the link to the earlier ballot itself.
+export function recordBallot(dossier, draft, { now = new Date(), linked = false } = {}) {
   const resolution = dossier.resolutions.items.find((r) => r.id === draft.resolutionId);
   if (!resolution) return { ok: false, error: 'Résolution introuvable.' };
   if (draft.requiresCollegeConfirmation && !draft.collegeConfirmed) {
     return { ok: false, error: 'Confirmez d\'abord le collège de vote (clé particulière ou collège à vérifier).' };
   }
   const round = draft.round ?? 1;
-  if (round === 2) {
+  if (round === 1 && !linked && firstRoundOf(dossier.ballots, resolution.id, draft.candidateId ?? null)) {
+    return { ok: false, error: 'Un scrutin est déjà retenu pour ce tour : utilisez « Revoter » pour en enregistrer un nouveau, lié au précédent.' };
+  }
+  if (round === 2 && !linked) {
     const entry = findPasserelle(dossier, resolution.id, draft.candidateId ?? null);
     if (!entry || entry.state !== 'ready' || entry.firstBallotId !== draft.firstRoundId) {
       return { ok: false, error: 'Le second vote n\'est plus possible pour cette résolution.' };
@@ -213,6 +248,8 @@ export function recordBallot(dossier, draft, { now = new Date() } = {}) {
     id, kind: 'ballot', resolutionId: resolution.id, round, firstRoundId: round === 2 ? draft.firstRoundId : null,
     title: resolution.title, text: resolution.text,
     rule: resolution.rule, votingRule: calc.rule, ruleVersion: structuredClone(calc.ruleVersion),
+    // Frozen: a later correction recalculates with the permission that applied at the time.
+    passerelleAllowed: draft.passerelleAllowed !== false,
     ...(draft.candidateId ? { candidateId: draft.candidateId, candidateName: draft.candidateName } : {}),
     key: { ...draft.key }, collegeConfirmed: draft.collegeConfirmed,
     entries: draft.entries.map((e) => ({
@@ -326,6 +363,7 @@ export function validateBallots(input, register) {
     if (b.kind !== 'ballot') return;
     if (b.linkedTo !== undefined && b.linkedTo !== null && kindById.get(b.linkedTo) !== 'ballot') bad('scrutin lié introuvable.');
     if (b.operative !== undefined && typeof b.operative !== 'boolean') bad('indicateur de résultat retenu invalide.');
+    if (b.passerelleAllowed !== undefined && typeof b.passerelleAllowed !== 'boolean') bad('autorisation de passerelle invalide.');
     const o = b.override;
     if (o !== undefined && o !== null && (!isObj(o) || typeof o.adopted !== 'boolean' || typeof o.reason !== 'string' || !o.reason.trim() || typeof o.calculatedAdopted !== 'boolean')) bad('résultat forcé invalide.');
     if (b.revisions !== undefined) {

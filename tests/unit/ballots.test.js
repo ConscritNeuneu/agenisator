@@ -154,10 +154,8 @@ test('later edits to text or attendance do not change a recorded ballot', () => 
   edited.attendance = setEntry(edited.attendance, 'h3', { status: 'present' });
   edited.attendance = setEntry(edited.attendance, 'h1', { status: 'absent' });
   assert.equal(JSON.stringify(edited.ballots), frozen);
-  const again = recordBallot(edited, toutPour(start(edited)), { now: NOW });
-  assert.equal(JSON.stringify(again.dossier.ballots.items[0]), JSON.stringify(r.dossier.ballots.items[0]));
-  assert.equal(again.dossier.ballots.items[1].id, 'b2');
-  assert.equal(again.dossier.ballots.items[1].position, 2);
+  // A second, unlinked ballot for the same round is refused (see revote.test.js).
+  assert.equal(recordBallot(edited, toutPour(start(edited)), { now: NOW }).ok, false);
 });
 
 test('special key needs an explicit college confirmation before recording', () => {

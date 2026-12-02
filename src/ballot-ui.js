@@ -1,9 +1,9 @@
 // Ballot dialog and list of recorded ballots. Logic lives in ballots.js and voting.js.
 import {
   startDraft, setChoice, setParticipation, setInCollege, confirmCollege, toutPour,
-  calculateDraft, recordBallot, markDiscussed, startSecondRound,
+  calculateDraft, recordBallot, markDiscussed, startSecondRound, startRevote,
 } from './ballots.js';
-import { passerelleStatus, skipPasserelle, selectForPasserelle } from './passerelle.js';
+import { passerelleStatus, skipPasserelle, selectForPasserelle, firstRoundOf } from './passerelle.js';
 import {
   correctBallot, overrideOutcome, clearOverride, recordLinkedBallot, recordNoDecision,
 } from './corrections.js';
@@ -122,12 +122,16 @@ export function initBallotUi(ctx) {
       corr.append(el('label', {}, `${e.name} `, sel), ' ');
     }
     const correct = el('button', { type: 'button', className: 'tool-correct-go', textContent: 'Enregistrer la correction' });
+    const ack = el('input', { type: 'checkbox', className: 'tool-correct-ack' });
+    const ackLabel = el('label', { className: 'tool-correct-ack-box', hidden: true }, ack, ' Je confirme : un second vote suit ce scrutin et la correction peut le rendre caduc.');
     correct.addEventListener('click', () => {
       const choices = {};
       for (const [id, sel] of selects) choices[id] = sel.value;
-      run(correctBallot(ctx.getDossier(), b.id, { choices, reason: reason.value }), error);
+      const res = correctBallot(ctx.getDossier(), b.id, { choices, reason: reason.value }, { acknowledgeSecondRound: ack.checked });
+      if (res.needsAcknowledgement) ackLabel.hidden = false;
+      run(res, error);
     });
-    corr.append(correct);
+    corr.append(correct, ackLabel);
     // Override
     const forced = el('button', { type: 'button', className: 'tool-override-go', textContent: b.adopted ? 'Forcer le rejet' : 'Forcer l\'adoption' });
     forced.addEventListener('click', () => run(overrideOutcome(ctx.getDossier(), b.id, { adopted: !b.adopted, reason: reason.value }), error));
@@ -138,9 +142,9 @@ export function initBallotUi(ctx) {
       box.append(undo, el('p', { className: 'override-reason', textContent: `Résultat forcé (calcul : ${b.override.calculatedAdopted ? 'adoptée' : 'rejetée'}) : ${b.override.reason}` }));
     }
     // Linked new ballot
-    const relink = el('button', { type: 'button', className: 'tool-relink', textContent: 'Nouveau scrutin lié' });
+    const relink = el('button', { type: 'button', className: 'tool-relink', textContent: 'Revoter (nouveau scrutin lié)' });
     relink.addEventListener('click', () => {
-      const s = startDraft(ctx.getDossier(), b.resolutionId, ctx.providers ? { providers: ctx.providers } : undefined);
+      const s = startRevote(ctx.getDossier(), b.id, ctx.providers ? { providers: ctx.providers } : undefined);
       if (!s.ok) { error.textContent = s.error; return; }
       linking = { ballotId: b.id, reason: reason.value };
       setDraft(s.draft);
@@ -171,6 +175,19 @@ export function initBallotUi(ctx) {
     return box;
   }
 
+  // Opens the vote picker. When an operative ballot exists for this round (and candidate), it is a revote:
+  // the picker is prefilled with the earlier choices and the result is recorded as a linked ballot.
+  function openFor(resolutionId, candidateId) {
+    const d = ctx.getDossier();
+    const options = ctx.providers ? { providers: ctx.providers } : undefined;
+    const earlier = firstRoundOf(d.ballots, resolutionId, candidateId);
+    const s = earlier ? startRevote(d, earlier.id, options) : startDraft(d, resolutionId, { ...(options ?? {}), ...(candidateId ? { candidateId } : {}) });
+    if (!s.ok) return s.error;
+    linking = earlier ? { ballotId: earlier.id, reason: '' } : null;
+    setDraft(s.draft);
+    return '';
+  }
+
   function renderList() {
     const d = ctx.getDossier();
     const list = $('ballots-list');
@@ -196,12 +213,7 @@ export function initBallotUi(ctx) {
         li.append(el('em', { textContent: 'Voter candidat par candidat dans « Conseil syndical : candidats » ci-dessous.' }));
       } else {
         const btn = el('button', { type: 'button', className: 'ballot-open', textContent: 'Ouvrir le vote' });
-        btn.addEventListener('click', () => {
-          const s = startDraft(ctx.getDossier(), r.id, ctx.providers ? { providers: ctx.providers } : undefined);
-          if (!s.ok) { $('ballots-error').textContent = s.error; return; }
-          $('ballots-error').textContent = '';
-          setDraft(s.draft);
-        });
+        btn.addEventListener('click', () => openFor(r.id, null));
         li.append(btn);
       }
       for (const b of recorded) {
@@ -217,8 +229,7 @@ export function initBallotUi(ctx) {
         } else li.append(el('span', { className: 'ballot-recorded', textContent: ` ${b.time} — discuté` }));
       }
       if (r.rule !== 'information' && !recorded.some((b) => b.kind === 'no-decision')) li.append(noDecisionTool(r, recorded));
-      const entry = status.find((e) => e.resolutionId === r.id);
-      if (entry) li.append(passerelleControls(r, entry));
+      for (const entry of status.filter((e) => e.resolutionId === r.id)) li.append(passerelleControls(r, entry, d));
       if (status.newAssemblyFlags.some((f) => f.resolutionId === r.id)) {
         li.append(el('p', { className: 'ballot-new-assembly', textContent: 'Moins d\'un tiers des voix : pour des travaux de l\'article 25 f, une nouvelle assemblée convoquée dans les trois mois peut statuer à l\'article 24 (article 25-1, alinéa 2).' }));
       }
@@ -233,9 +244,14 @@ export function initBallotUi(ctx) {
     done: 'Second vote enregistré.',
   };
 
-  function passerelleControls(r, entry) {
+  function passerelleControls(r, entry, d) {
     const box = el('div', { className: 'ballot-passerelle' });
     box.dataset.state = entry.state;
+    const candidateId = entry.candidateId ?? null;
+    if (candidateId) {
+      box.dataset.candidate = candidateId;
+      box.append(el('strong', { textContent: `${d.council?.candidates.find((c) => c.id === candidateId)?.name ?? candidateId} : ` }));
+    }
     if (entry.state === 'skipped') {
       box.append(el('span', { className: 'passerelle-state', textContent: `Second vote écarté : ${entry.skipReason}` }));
       return box;
@@ -254,12 +270,12 @@ export function initBallotUi(ctx) {
       return b;
     };
     if (entry.state === 'ready') {
-      box.append(act('passerelle-open', 'Ouvrir le second vote', () => startSecondRound(ctx.getDossier(), r.id, ctx.providers ? { providers: ctx.providers } : undefined)));
+      box.append(act('passerelle-open', 'Ouvrir le second vote', () => startSecondRound(ctx.getDossier(), r.id, { candidateId, ...(ctx.providers ? { providers: ctx.providers } : {}) })));
     }
     if (entry.state === 'needs-selection') {
       box.append(act('passerelle-select', 'Sélectionner ce candidat', () => selectForPasserelle(ctx.getDossier(), r.id, reason.value)));
     }
-    box.append(reason, act('passerelle-skip', 'Écarter le second vote', () => skipPasserelle(ctx.getDossier(), r.id, reason.value)));
+    box.append(reason, act('passerelle-skip', 'Écarter le second vote', () => skipPasserelle(ctx.getDossier(), r.id, reason.value, { candidateId })));
     return box;
   }
 
@@ -285,11 +301,9 @@ export function initBallotUi(ctx) {
   renderList();
   // Opens the dialog for one council candidate. Returns an error message or ''.
   function openCandidate(resolutionId, candidateId) {
-    const s = startDraft(ctx.getDossier(), resolutionId, { candidateId, ...(ctx.providers ? { providers: ctx.providers } : {}) });
-    if (!s.ok) return s.error;
-    $('ballots-error').textContent = '';
-    setDraft(s.draft);
-    return '';
+    const error = openFor(resolutionId, candidateId);
+    if (!error) $('ballots-error').textContent = '';
+    return error;
   }
   return { refresh() { close(); renderList(); }, refreshList: renderList, openCandidate };
 }
