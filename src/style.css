@@ -25,3 +25,7 @@ fieldset { margin-bottom: 1rem; }
 .diff { font-family: monospace; white-space: pre-wrap; border-left: 3px solid #999; padding-left: .5rem; margin: .3rem 0; }
 .diff-added { background: #dfd; }
 .diff-removed { background: #fdd; text-decoration: line-through; }
+/* Ballots (ticket 12) */
+#ballot-panel { border: 1px solid #888; padding: 0.5rem 1rem; margin-top: 1rem; }
+#ballot-text { white-space: pre-wrap; }
+#ballots-error, #ballot-error { color: #a00; }

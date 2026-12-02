@@ -2,6 +2,7 @@
 import { emptyResolutionList, validateResolutionList } from './resolutions.js';
 import { createEmptyAttendance, validateAttendance } from './attendance.js';
 import { createEmptyPublications, validatePublications } from './publications.js';
+import { createEmptyBallots, validateBallots } from './ballots.js';
 import { createEmptyRegister, validateRegister } from './register.js';
 
 export const SCHEMA_VERSION = 1;
@@ -30,6 +31,8 @@ export function createEmptyDossier() {
     attendance: createEmptyAttendance(),
     // Notified agenda editions (ticket 10); kept by register replacement, cleared by annual reset.
     publications: createEmptyPublications(),
+    // Recorded ballots and discussed information points (ticket 12): frozen snapshots.
+    ballots: createEmptyBallots(),
   };
 }
 
@@ -120,6 +123,11 @@ export function validateDossier(input) {
     const pv = validatePublications(input.publications);
     if (!pv.ok) errors.push(...pv.errors); else publications = pv.publications;
   }
+  let ballots = createEmptyBallots();
+  if (reg.ok && input.ballots !== undefined) {
+    const bv = validateBallots(input.ballots, reg.register);
+    if (!bv.ok) errors.push(...bv.errors); else ballots = bv.ballots;
+  }
   if (errors.length) return { ok: false, errors };
 
   return {
@@ -142,6 +150,7 @@ export function validateDossier(input) {
       resolutions,
       attendance,
       publications,
+      ballots,
     },
   };
 }
