@@ -84,7 +84,9 @@ export function validateCouncil(input, register) {
 // Roster rows with the recorded ballot status: 'pending' (no ballot), 'adopted' or 'rejected'.
 export function candidateRows(dossier, resolutionId) {
   return dossier.council.candidates.map((c) => {
-    const ballot = dossier.ballots.items.find((b) => b.kind === 'ballot' && b.resolutionId === resolutionId && b.candidateId === c.id) ?? null;
+    // The last operative round of the candidate decides (a passerelle second round replaces the first result).
+    const ballot = dossier.ballots.items.filter((b) => b.kind === 'ballot' && b.operative !== false && b.resolutionId === resolutionId && b.candidateId === c.id)
+      .sort((a, b) => (b.round ?? 1) - (a.round ?? 1) || b.position - a.position)[0] ?? null;
     return { ...c, ballotId: ballot ? ballot.id : null, status: !ballot ? 'pending' : ballot.adopted ? 'adopted' : 'rejected' };
   });
 }

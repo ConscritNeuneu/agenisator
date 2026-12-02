@@ -46,7 +46,10 @@ function renderCouncil(li, c) {
   for (const cand of c.candidates) {
     const sub = el('div', 'pv-candidate');
     sub.append(el('h4', '', `Candidat : ${cand.name} — ${STATUS_LABELS[cand.status]}${cand.reason ? ` (${cand.reason})` : ''}`));
-    renderBallot(sub, cand.ballot);
+    for (const rd of cand.rounds) {
+      if (rd.roundLabel) sub.append(el('p', 'pv-round', rd.roundLabel));
+      renderBallot(sub, rd.ballot);
+    }
     li.append(sub);
   }
   if (c.reviewed) {
@@ -96,8 +99,18 @@ export function renderMinutes(target, pv) {
   const list = el('div', 'pv-items');
   for (const item of pv.items) {
     const li = el('div', `pv-item pv-${item.kind}`);
-    li.append(el('h3', '', `Résolution n° ${item.label} — ${item.title}`));
-    renderBlocks(li, item.blocks);
+    if (item.kind === 'event') {
+      li.append(el('p', 'pv-event-headline', item.headline));
+      const ul = el('ul', 'pv-event-lines'); for (const t of item.lines) ul.append(el('li', '', t)); li.append(ul);
+      list.append(li);
+      continue;
+    }
+    if (item.round === 2) li.append(el('h4', 'pv-round', `Résolution n° ${item.label} — ${item.roundLabel}`));
+    else {
+      li.append(el('h3', '', `Résolution n° ${item.label} — ${item.title}`));
+      renderBlocks(li, item.blocks);
+      if (item.roundLabel) li.append(el('h4', 'pv-round', item.roundLabel));
+    }
     if (item.kind === 'information') li.append(el('p', 'pv-outcome', 'Point d\'information, n\'ayant pas fait l\'objet d\'un vote.'));
     else if (item.kind === 'council') renderCouncil(li, item.council);
     else if (item.kind === 'no-decision') {
@@ -107,6 +120,7 @@ export function renderMinutes(target, pv) {
       }
       li.append(el('p', 'pv-outcome', `Aucune décision n'a été prise sur cette question. Motif : ${item.noDecision.reason}`));
     } else renderBallot(li, item.ballot);
+    if (item.passerelleNote) li.append(el('p', 'pv-passerelle', item.passerelleNote));
     list.append(li);
   }
   target.append(list);

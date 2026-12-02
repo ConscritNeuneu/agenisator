@@ -171,6 +171,8 @@ export function replacementEffects(dossier) {
   if (forms > 0) lines.push(`${forms} formulaire(s) de correspondance enregistré(s) seront effacés.`);
   const links = dossier.council ? dossier.council.candidates.filter((c) => c.holderId !== null).length : 0;
   if (links > 0) lines.push(`${links} lien(s) entre candidats au conseil syndical et copropriétaires seront effacés (les noms des candidats sont conservés).`);
+  const events = dossier.attendance ? dossier.attendance.events.length : 0;
+  if (events > 0) lines.push(`${events} événement(s) de présence (arrivées, départs, changements de mandataire) seront effacés.`);
   lines.push('Seront effacés : scrutins et résultats, présences, mandats, correspondance, rôles attribués à des copropriétaires et événements associés.');
   lines.push('Seront conservés : textes et ordre des résolutions, immeuble, détails de la réunion, notes et modèles de candidats.');
   return lines;

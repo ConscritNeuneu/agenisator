@@ -234,3 +234,21 @@ test('PV warns about a roster candidate who never had a ballot', () => {
   dossier = vote(dossier, ids[0], 5);
   assert.ok(buildMinutes(dossier).warnings.some((w) => /Bob/.test(w) && /scrutin/.test(w)));
 });
+
+test('a candidate with an art. 25-1 second round shows both rounds in the PV and counts by the last round', async () => {
+  const { startSecondRound } = await import('../../src/ballots.js');
+  let { dossier, ids } = withCandidates(setup(), ['Alice']);
+  dossier = vote(dossier, ids[0], 2);   // 200 of 500: below majority, above one third: passerelle
+  const s = startSecondRound(dossier, 'r1');
+  assert.equal(s.ok, true, s.error);
+  assert.equal(s.draft.candidateId, ids[0]);
+  let draft = s.draft;
+  draft.entries.forEach((e) => { draft = setChoice(draft, e.holderId, 'pour'); });
+  const r = recordBallot(dossier, draft, { now: NOW });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(candidateRows(r.dossier, 'r1')[0].status, 'adopted');
+  const pv = buildMinutes(r.dossier);
+  const c = pv.items.find((i) => i.kind === 'council').council.candidates[0];
+  assert.equal(c.rounds.length, 2);
+  assert.equal(c.status, 'adopted');
+});

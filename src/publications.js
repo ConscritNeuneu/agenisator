@@ -31,12 +31,18 @@ function snapshotContent(dossier) {
     text: byId.get(i.id).text,
     rule: i.rule,
     groupId: byId.get(i.id).groupId ?? null,
+    // The printed procedure line is frozen with the edition (key and passerelle wording).
+    procedure: i.procedure,
   }));
   return { header, items };
 }
 
-const sameContent = (edition, content) =>
-  JSON.stringify({ header: edition.header, items: edition.items }) === JSON.stringify(content);
+// Editions saved before procedure lines were frozen have no procedure: ignore it when comparing with them.
+const sameContent = (edition, content) => {
+  const items = content.items.map((i, n) => (edition.items[n] && edition.items[n].procedure === undefined
+    ? Object.fromEntries(Object.entries(i).filter(([k]) => k !== 'procedure')) : i));
+  return JSON.stringify({ header: edition.header, items: edition.items }) === JSON.stringify({ ...content, items });
+};
 
 // Returns { status: 'created'|'unchanged'|'needs-confirmation'|'invalid', publications, edition?, error? }.
 // Never mutates its input. Unchanged content (compared with the latest edition) creates nothing.
@@ -138,7 +144,8 @@ export function validatePublications(input) {
         || !(i.groupId === null || typeof i.groupId === 'string')) {
         return bad(`point invalide dans l'édition ${e.id}.`);
       }
-      items.push({ id: i.id, label: i.label, title: i.title, text: i.text, rule: i.rule, groupId: i.groupId });
+      items.push({ id: i.id, label: i.label, title: i.title, text: i.text, rule: i.rule, groupId: i.groupId,
+        ...(typeof i.procedure === 'string' ? { procedure: i.procedure } : {}) });
     }
     editions.push({ id: e.id, number: e.number, notifiedAt: e.notifiedAt, createdAt: e.createdAt, header, items });
   }

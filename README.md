@@ -61,3 +61,4 @@ localStorage and survives a reload, and JSON import via the file input works.
 Not verified: persistence across a full Firefox restart for `file://` pages.
 localStorage is per origin, so a `file://` copy and the served copy keep
 separate dossiers; use JSON export/import to move between them.
+Attendance events (arrivals, departures, proxy changes): `src/attendance.js` (`proposeEventChanges`, `recordAttendanceEvent`, `openingEntries`, `describeEvent`) and `src/attendance-events-ui.js`; tests in `tests/unit/attendance-events.test.js` and `tests/e2e/attendance.test.js`.

@@ -2,17 +2,23 @@
 // edits to the working resolutions or later attendance changes never rewrite a recorded ballot.
 // Deliberately carries no override data: that stays in the interface and the JSON.
 import { numberResolutions, RULES } from './resolutions.js';
-import { openingTotals } from './attendance.js';
+import { openingTotals, openingEntries, describeEvent } from './attendance.js';
 import { parseText } from './richtext.js';
+import { passerelleStatus } from './passerelle.js';
 
 const lines = (s) => s.split('\n').map((l) => l.trim()).filter(Boolean);
 
+// "Majorité requise : N tantièmes (article X)": N is the exact smallest integer weight that meets the
+// condition, computed from the frozen calculation (integers only). Art. 24 counts expressed votes (P + C).
+const half = (n) => Math.floor(n / 2) + 1;
 const REQUIREMENTS = {
-  art24: () => 'Majorité des suffrages exprimés : voix pour supérieures aux voix contre (article 24).',
-  art25: (c) => `Majorité absolue : plus de la moitié des ${c.T} tantièmes du collège (article 25).`,
-  art26: (c) => `Double majorité : plus de la moitié des ${c.N} copropriétaires du collège et au moins les deux tiers des ${c.T} tantièmes (article 26).`,
-  unanimite: (c) => `Unanimité des ${c.N} copropriétaires du collège.`,
+  art24: (c) => `Majorité requise : ${half(c.P + c.C)} tantièmes (article 24)`,
+  art25: (c) => `Majorité requise : ${half(c.T)} tantièmes (article 25)`,
+  art26: (c) => `Majorité requise : ${Math.ceil((2 * c.T) / 3)} tantièmes et plus de la moitié des ${c.N} copropriétaires, soit au moins ${half(c.N)} (article 26)`,
+  'art26-1': (c) => `Majorité requise : ${half(c.T)} tantièmes (article 26-1)`,
+  unanimity: (c) => `Majorité requise : ${c.T} tantièmes (unanimité)`,
 };
+const PASSERELLE_ARTICLE = { art25: '25-1', art26: '26-1' };
 
 function summarize(snapshot) {
   const c = snapshot.calculation;
@@ -35,7 +41,7 @@ function summarize(snapshot) {
     // Opponents are named: on adoption the contre voters; on rejection those who voted in favour.
     namedOpposition: adopted ? { kind: 'contre', holders: contre } : { kind: 'favorable', holders: pour },
     abstainers,
-    requirement: (REQUIREMENTS[snapshot.rule] ?? (() => ''))({ T: c.T, N: c.N }),
+    requirement: (REQUIREMENTS[snapshot.votingRule] ?? (() => ''))(c),
   };
 }
 
@@ -43,12 +49,24 @@ function summarize(snapshot) {
 // without a review each candidate shows the ballot result only ('adopted' / 'rejected').
 function summarizeCouncil(ballots, review) {
   const byCandidate = new Map((review?.entries ?? []).map((e) => [e.candidateId, e]));
-  const candidates = ballots.map((b) => {
-    const r = byCandidate.get(b.candidateId);
-    const status = r ? (r.elected ? 'elected' : 'not-elected') : (b.adopted ? 'adopted' : 'rejected');
-    const ballot = summarize(b);
-    ballot.outcomeLabel = b.adopted ? 'Majorité requise atteinte pour cette candidature' : 'Majorité requise non atteinte pour cette candidature';
-    return { name: b.candidateName, status, reason: r ? r.reason : '', ballot };
+  // One entry per candidate: every round is shown, the last round decides.
+  const order = [];
+  const rounds = new Map();
+  for (const b of [...ballots].sort((x, y) => (x.round ?? 1) - (y.round ?? 1) || x.position - y.position)) {
+    if (!rounds.has(b.candidateId)) { rounds.set(b.candidateId, []); order.push(b.candidateId); }
+    rounds.get(b.candidateId).push(b);
+  }
+  const candidates = order.map((id) => {
+    const list = rounds.get(id);
+    const last = list[list.length - 1];
+    const r = byCandidate.get(id);
+    const status = r ? (r.elected ? 'elected' : 'not-elected') : (last.adopted ? 'adopted' : 'rejected');
+    const summaries = list.map((b) => {
+      const ballot = summarize(b);
+      ballot.outcomeLabel = b.adopted ? 'Majorité requise atteinte pour cette candidature' : 'Majorité requise non atteinte pour cette candidature';
+      return { round: b.round ?? 1, roundLabel: list.length > 1 ? ((b.round ?? 1) === 2 ? 'Second vote immédiat' : 'Premier vote') : null, ballot };
+    });
+    return { name: last.candidateName, status, reason: r ? r.reason : '', ballot: summaries[summaries.length - 1].ballot, rounds: summaries };
   });
   return {
     candidates,
@@ -77,44 +95,69 @@ export function buildMinutes(dossier) {
   const printed = (r) => recorded.has(r.id) && r.completion !== 'draft';
   const labels = new Map(numberResolutions(dossier.resolutions, printed).map((n) => [n.id, n.label]));
 
-  // Candidate ballots and the council review of one resolution print as a single item.
+  // Attendance events go where they happened: after the afterBallots-th recorded item (omitted drafts keep their slot).
+  const eventItem = (e) => ({ kind: 'event', time: e.time, ...describeEvent(e, register) });
+  const pending = [...dossier.attendance.events];
   const items = [];
   const councilItems = new Map();
+  const flushEvents = (before) => {
+    while (pending.length && pending[0].afterBallots < before) items.push(eventItem(pending.shift()));
+  };
+  const skips = new Map((dossier.ballots.skips ?? []).map((k) => [k.resolutionId, k.reason]));
+  const hasSecond = new Set(snapshots.filter((s) => s.round === 2).map((s) => s.firstRoundId));
   for (const s of snapshots) {
+    flushEvents(s.position);
     if (!labels.has(s.resolutionId)) continue;
+    // Candidate ballots and the council review of one resolution print as a single item.
     if (s.kind === 'council-review' || (s.kind === 'ballot' && s.candidateId)) {
       let item = councilItems.get(s.resolutionId);
       if (!item) {
-        item = { label: labels.get(s.resolutionId), title: s.title, kind: 'council', blocks: parseText(s.text), rule: s.rule, time: s.time, ballot: null, ballots: [], review: null };
+        item = { label: labels.get(s.resolutionId), title: s.title, kind: 'council', blocks: parseText(s.text), rule: s.rule, time: s.time, round: 1, roundLabel: null, passerelleNote: null, ballot: null, noDecision: null, ballots: [], review: null };
         councilItems.set(s.resolutionId, item);
         items.push(item);
       }
       if (s.kind === 'ballot') item.ballots.push(s); else item.review = s;
       continue;
     }
+    const article = PASSERELLE_ARTICLE[s.rule];
+    const second = s.round === 2;
+    const first = !second && s.kind === 'ballot' && hasSecond.has(s.id);
     items.push({
-      label: labels.get(s.resolutionId), title: s.title, kind: s.kind, blocks: parseText(s.text),
-      rule: s.rule, time: s.time, ballot: s.kind === 'ballot' ? summarize(s) : null,
+      label: labels.get(s.resolutionId),
+      title: s.title,
+      kind: s.kind,
+      // The second round does not repeat the text; its label says which round and which article.
+      blocks: second ? [] : parseText(s.text),
+      rule: s.rule,
+      time: s.time,
+      round: s.round ?? 1,
+      roundLabel: second ? `Second vote immédiat (article ${article})` : first ? `Premier vote (article ${s.rule.slice(3)})` : null,
+      passerelleNote: !second && article && skips.has(s.resolutionId) && s.calculation?.passerelle?.eligible
+        ? `Second vote (article ${article}) non organisé : ${skips.get(s.resolutionId)}` : null,
+      ballot: s.kind === 'ballot' ? summarize(s) : null,
       noDecision: s.kind === 'no-decision'
         ? { reason: s.reason, firstRound: s.firstRoundId ? summarize(byBallotId.get(s.firstRoundId)) : null }
         : null,
     });
   }
+  flushEvents(Infinity);
   for (const item of items) if (item.kind === 'council') {
     const { ballots, review } = item;
     delete item.ballots; delete item.review;
     item.council = summarizeCouncil(ballots, review);
   }
 
-  const totals = openingTotals(dossier.attendance, register);
+  // The attendance list is the opening attendance: later events are printed in the proceedings.
+  const opening = { ...dossier.attendance, entries: openingEntries(dossier.attendance) };
+  const totals = openingTotals(opening, register);
   const weight = (b) => b.weights[generalKey] ?? 0;
   const groupDefs = [['present', 'Copropriétaires présents'], ['represented', 'Copropriétaires représentés'], ['absent', 'Copropriétaires absents et non représentés']];
   const holderName = (id) => register.holders.find((h) => h.id === id)?.name ?? id;
   const groups = groupDefs.map(([kind, label]) => {
     const holders = register.holders
-      .filter((h) => (dossier.attendance.entries[h.id]?.status ?? 'absent') === kind)
+      .filter((h) => (opening.entries[h.id]?.status ?? 'absent') === kind)
       .map((h) => {
-        const e = dossier.attendance.entries[h.id];
+        const e = opening.entries[h.id];
         const proxy = kind === 'represented' && e?.proxy ? (e.proxy.type === 'holder' ? holderName(e.proxy.holderId) : e.proxy.name) : null;
         return { name: h.name, weight: h.weights[generalKey] ?? 0, proxy };
       });
@@ -145,6 +188,13 @@ export function buildMinutes(dossier) {
       if (!voted.has(c.name)) warnings.push(`Candidat « ${c.name} » : aucun scrutin enregistré ; il ne figurera pas dans le procès-verbal.`);
     }
   }
+  for (const e of passerelleStatus(dossier)) {
+    const r = byId.get(e.resolutionId);
+    if (r && r.completion !== 'draft' && e.state !== 'done' && e.state !== 'skipped') {
+      warnings.push(`Le second vote de « ${r.title} » n'est ni enregistré ni écarté : le procès-verbal ne le mentionne pas.`);
+    }
+  }
+
   const roles = minutes.roles;
   const signatures = [{ role: 'Le président de séance', name: roles.president }];
   if (roles.syndicIsSecretary) signatures.push({ role: 'Le syndic, secrétaire de séance', name: roles.syndic });
