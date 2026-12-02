@@ -8,7 +8,7 @@
 //   { id, kind:'council-review', resolutionId, title, text, rule, seats, noMember, notes,
 //     entries:[{candidateId, candidateName, adopted, eligible, elected, reason}], position, time, recordedAt }
 // The latest review of a resolution is the one that counts; earlier ones stay as history.
-import { appendItem } from './ballots.js';
+import { appendItem, completeResolution } from './ballots.js';
 import { isObj, clock } from './util.js';
 
 const norm = (s) => s.trim().replace(/\s+/g, ' ').toLowerCase();
@@ -125,7 +125,7 @@ export function recordCouncilReview(dossier, resolutionId, input, { now = new Da
     if (ineligible.has(r.id)) return 'Non éligible';
     return 'Majorité atteinte, mais sièges déjà pourvus ou candidat non retenu (sièges)';
   };
-  return appendItem(dossier, ({ id, position }) => ({
+  const appended = appendItem(dossier, ({ id, position }) => ({
     id, kind: 'council-review', resolutionId, title: resolution.title, text: resolution.text, rule: resolution.rule,
     seats: input.seats, seatsExceeded: overSeats, noMember, notes: String(input.notes ?? ''),
     entries: rows.map((r) => ({
@@ -134,4 +134,5 @@ export function recordCouncilReview(dossier, resolutionId, input, { now = new Da
     })),
     position, time: clock(now), recordedAt: now.toISOString(),
   }));
+  return { ...appended, dossier: completeResolution(appended.dossier, resolutionId) };
 }

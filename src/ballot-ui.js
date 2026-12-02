@@ -80,6 +80,7 @@ export function initBallotUi(ctx) {
     const res = ctx.getDossier().resolutions.items.find((r) => r.id === draft.resolutionId);
     $('ballot-title').textContent = (res ? res.title : draft.resolutionId) + (draft.candidateName ? ` — candidat : ${draft.candidateName}` : '') + (draft.round === 2 ? ` — second vote (article ${draft.round === 2 && votingArticleOf(draft.rule) === '26-1' ? '26-1' : '25-1'})` : '');
     $('ballot-text').textContent = res ? res.text : '';
+    $('ballot-draft-nudge').hidden = !(res && res.completion === 'draft');
     $('ballot-college-box').hidden = !draft.requiresCollegeConfirmation;
     $('ballot-college-confirmed').checked = draft.collegeConfirmed;
     $('ballot-calc').replaceChildren(...calcLines(calculateDraft(draft), draft).map((t) => el('li', { textContent: t })));

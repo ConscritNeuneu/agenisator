@@ -223,10 +223,10 @@ function init() {
   });
   attendanceUi = initAttendanceUi({ getDossier: () => dossier, commit: (next) => persist(next) });
   correspondenceUi = initCorrespondenceUi({ container: $('correspondence-section'), getDossier: () => dossier, commit: (next) => persist(next) });
-  ballotUi = initBallotUi({ getDossier: () => dossier, commit: (next) => persist(next) });
+  ballotUi = initBallotUi({ getDossier: () => dossier, commit: (next) => { const ok = persist(next); if (ok) resolutionsView?.render(); return ok; } });
   councilUi = initCouncilUi({
     container: $('council-section'), getDossier: () => dossier,
-    commit: (next) => { const ok = persist(next); ballotUi.refreshList(); return ok; },
+    commit: (next) => { const ok = persist(next); ballotUi.refreshList(); if (ok) resolutionsView?.render(); return ok; },
     openBallot: (rid, cid) => ballotUi.openCandidate(rid, cid),
   });
   registerUi = initRegisterUi({
@@ -258,7 +258,7 @@ function init() {
       minutesUi.refresh();
     },
   });
-  minutesUi = initMinutesUi({ getDossier: () => dossier, commit: (next) => persist(next) });
+  minutesUi = initMinutesUi({ getDossier: () => dossier, commit: (next) => persist(next), afterFix: () => resolutionsView?.render() });
   const agendaView = mountAgendaPreview({
     container: $('agenda-preview'), openButton: $('agenda-open'), closeButton: $('agenda-close'),
     printButton: $('agenda-print'), getDossier: () => dossier,
