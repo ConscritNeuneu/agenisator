@@ -44,3 +44,37 @@ test('opening the agenda preview shows drafts and tables and changes nothing', a
   assert.equal(await ff.isVisible('#agenda-preview'), false);
   assert.equal(await raw(), before);
 });
+
+test('long agenda prints to multi-page A4 PDF', async () => {
+  await ff.run(`
+    const rows = Array.from({length: 120}, (_, i) => '| Lot ' + i + ' | Montant ' + i + ' |').join('\\n');
+    const items = [];
+    for (let i = 0; i < 12; i++) items.push({ id: 'r' + (i + 1), title: 'Point ' + (i + 1), text: 'Texte du point ' + (i + 1) + '.\\n\\n' + (i === 2 ? '| Lot | Montant |\\n|---|---|\\n' + rows : ''), rule: i === 11 ? 'information' : 'art24', keyId: null, recurrent: false, completion: i % 2 ? 'draft' : 'ready', groupId: (i === 4 || i === 5) ? 'g1' : null });
+    const d = JSON.parse(localStorage.getItem('agenisator.dossier')) ?? {};
+    localStorage.clear();
+    window.__items = items;
+  `);
+  await ff.click('#add-resolution');
+  await ff.run(`
+    const d = JSON.parse(localStorage.getItem('agenisator.dossier'));
+    d.revision += 1;
+    d.resolutions = { nextId: 13, items: window.__items };
+    localStorage.setItem('agenisator.dossier', JSON.stringify(d));
+  `);
+  await ff.reload();
+  await ff.click('#agenda-open');
+  const pdf = await ff.printPdf();
+  if (process.env.AGENDA_SAMPLE_PDF) (await import('node:fs')).writeFileSync(process.env.AGENDA_SAMPLE_PDF, pdf);
+  // Cairo packs page objects in compressed streams: inflate every stream before searching.
+  const { inflateSync } = await import('node:zlib');
+  let s = pdf.toString('latin1');
+  for (const m of pdf.toString('latin1').matchAll(/stream\r?\n/g)) {
+    const start = m.index + m[0].length;
+    const end = pdf.indexOf('endstream', start);
+    try { s += '\n' + inflateSync(pdf.subarray(start, end)).toString('latin1'); } catch { /* not deflate */ }
+  }
+  assert.ok(pdf.length > 1000);
+  assert.match(s, /MediaBox\s*\[\s*0\s+0\s+59[56](\.\d+)?\s+84[12](\.\d+)?\s*\]/);
+  const pages = (s.match(/\/Type\s*\/Page(?![s\w])/g) || []).length;
+  assert.ok(pages >= 3, `pages: ${pages}`);
+});
