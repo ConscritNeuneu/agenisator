@@ -216,6 +216,20 @@ test('dossier workflow: register, resolutions, publication, correspondence, atte
   await ff.click('.council-record-review');
   await waitFor(async () => (await stored()).ballots.items.some((b) => b.kind === 'council-review'), 'council review');
 
+  // Revote of the president election: opening the vote again is prefilled and recorded as a linked ballot
+  await ff.click(row('r1', '.ballot-open'));
+  await waitFor(() => ff.isVisible('#ballot-panel'), 'revote panel');
+  assert.equal(await ff.value('tr[data-holder="h1"] .ballot-choice'), 'pour', 'earlier choices prefilled');
+  await ff.click('#ballot-tout-pour'); // the holder who arrived since has no earlier choice
+  await ff.type('#ballot-link-reason', 'Décompte à refaire');
+  await ff.click('input[name="ballot-operative"][value="new"]');
+  await ff.click('#ballot-record');
+  await waitFor(async () => (await stored()).ballots.items.filter((b) => b.resolutionId === 'r1').length === 2, 'revote ' + await ff.text('#ballot-error'));
+  { const [old, now] = (await stored()).ballots.items.filter((b) => b.resolutionId === 'r1'); assert.equal(old.operative, false); assert.equal(now.operative, true); assert.equal(now.linkedTo, old.id); }
+  // Competition marker set in the resolution settings
+  await setInput(res('r13', '.res-competition'), 'Devis ascenseur');
+  assert.equal((await stored()).resolutions.items.find((r) => r.id === 'r13').competitionId, 'Devis ascenseur');
+
   // Minutes
   await setInput('#pv-president', 'Mme Présidente');
   await setInput('#pv-scrutateur1', 'M. Premier');
