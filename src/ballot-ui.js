@@ -50,12 +50,13 @@ export function initBallotUi(ctx) {
   const panel = $('ballot-panel');
   const manageBox = el('div', { id: 'manage-panel', hidden: true });
   const infoBox = el('div', { id: 'info-panel', hidden: true });
+  const replaceBox = el('div', { id: 'replace-panel', hidden: true });
   // Escape closes the dialog but keeps the draft (in memory and in dossier.ballotDraft).
   const dialog = createDialog({
     id: 'vote-dialog',
     onClose: () => { $('ballot-cancel-confirm').hidden = true; focusCard(); },
   });
-  dialog.body.append(panel, manageBox, infoBox);
+  dialog.body.append(panel, manageBox, infoBox, replaceBox);
 
   function focusCard() {
     const row = document.querySelector(`.ballot-row[data-resolution="${currentResolution}"]`);
@@ -69,7 +70,7 @@ export function initBallotUi(ctx) {
   }
   function showMode(next, rid, title) {
     mode = next; currentResolution = rid;
-    panel.hidden = next !== 'vote'; manageBox.hidden = next !== 'manage'; infoBox.hidden = next !== 'info';
+    panel.hidden = next !== 'vote'; manageBox.hidden = next !== 'manage'; infoBox.hidden = next !== 'info'; replaceBox.hidden = next !== 'replace';
     dialog.open(title);
     dialog.setTitle(title);
   }
@@ -95,6 +96,21 @@ export function initBallotUi(ctx) {
     const saved = loadSaved();
     if (saved && (reopen || wasVoting)) renderPanel();
     else if (wasVoting) dialog.close();
+  }
+  // A kept draft with entered choices for another vote must not be dropped silently.
+  function conflictingDraft(resolutionId, candidateId, round) {
+    const dr = ctx.getDossier().ballotDraft?.draft;
+    if (!dr || !dr.entries.some((e) => e.choice)) return null;
+    if (dr.resolutionId === resolutionId && (dr.candidateId ?? null) === (candidateId ?? null) && (dr.round ?? 1) === round) return null;
+    return dr;
+  }
+  // Asks inline, in the dialog; proceed() opens the new vote, the other button reopens the kept draft.
+  function confirmReplace(kept, targetId, proceed) {
+    replaceBox.replaceChildren(
+      el('p', { className: 'replace-text', textContent: `Un vote en cours sur « ${titleFor(kept.resolutionId)} » sera abandonné.` }),
+      el('button', { type: 'button', id: 'replace-go', textContent: 'Abandonner et ouvrir ce vote', onclick: () => { clearDraft(); proceed(); } }),
+      el('button', { type: 'button', id: 'replace-resume', textContent: 'Reprendre le vote en cours', onclick: () => { loadSaved(); renderPanel(); } }));
+    showMode('replace', targetId, titleFor(targetId));
   }
   // Reopens a kept draft when it is for the same vote. Returns true when it did.
   function resume(resolutionId, candidateId, round) {
@@ -237,8 +253,10 @@ export function initBallotUi(ctx) {
   // Opens the vote picker. When an operative ballot exists for this round (and candidate), it is a revote:
   // the picker is prefilled with the earlier choices and the result is recorded as a linked ballot.
   // A draft kept after Escape for the same vote is reopened as it was.
-  function openFor(resolutionId, candidateId) {
+  function openFor(resolutionId, candidateId, force = false) {
     if (resume(resolutionId, candidateId, 1)) return '';
+    const kept = force ? null : conflictingDraft(resolutionId, candidateId, 1);
+    if (kept) { confirmReplace(kept, resolutionId, () => openFor(resolutionId, candidateId, true)); return ''; }
     const d = ctx.getDossier();
     const options = ctx.providers ? { providers: ctx.providers } : undefined;
     const earlier = firstRoundOf(d.ballots, resolutionId, candidateId);
@@ -333,6 +351,16 @@ export function initBallotUi(ctx) {
     row.append(error);
   }
 
+  function deferIfKept(rid, candidateId) {
+    const kept = conflictingDraft(rid, candidateId, 2);
+    if (!kept) return null;
+    confirmReplace(kept, rid, () => {
+      const res = startSecondRound(ctx.getDossier(), rid, { candidateId, ...(ctx.providers ? { providers: ctx.providers } : {}) });
+      if (res.ok) setDraft(res.draft);
+    });
+    return { deferred: true };
+  }
+
   const PASSERELLE_STATES = {
     ready: 'Second vote en attente.',
     blocked: 'Second vote en attente : enregistrez d\'abord le premier vote de tous les candidats concurrents.',
@@ -359,6 +387,7 @@ export function initBallotUi(ctx) {
       const b = el('button', { type: 'button', className: cls, textContent: label });
       b.addEventListener('click', () => {
         const res = fn();
+        if (res.deferred) return;
         if (!res.ok) { cardError.textContent = res.error; return; }
         cardError.textContent = '';
         if (res.dossier) ctx.commit(res.dossier); else setDraft(res.draft);
@@ -366,7 +395,7 @@ export function initBallotUi(ctx) {
       return b;
     };
     if (entry.state === 'ready') {
-      box.append(act('passerelle-open', 'Second vote', () => (resume(r.id, candidateId, 2) ? { ok: true, draft } : startSecondRound(ctx.getDossier(), r.id, { candidateId, ...(ctx.providers ? { providers: ctx.providers } : {}) }))));
+      box.append(act('passerelle-open', 'Second vote', () => (resume(r.id, candidateId, 2) ? { ok: true, draft } : deferIfKept(r.id, candidateId) ?? startSecondRound(ctx.getDossier(), r.id, { candidateId, ...(ctx.providers ? { providers: ctx.providers } : {}) }))));
     }
     if (entry.state === 'needs-selection') {
       box.append(act('passerelle-select', 'Sélectionner ce candidat', () => selectForPasserelle(ctx.getDossier(), r.id, reason.value)));

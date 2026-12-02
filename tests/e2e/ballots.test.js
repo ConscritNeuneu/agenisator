@@ -195,3 +195,39 @@ test('Annuler with choices asks first; keeping going leaves the draft; recording
   assert.equal(await ff.run('return document.querySelector(".ballot-row[data-resolution=r1] .ballot-open").textContent'), 'Revoter');
   await waitFor(async () => ff.run('return document.activeElement.classList.contains("ballot-open")'), 'focus back on the card button');
 });
+
+async function withKeptDraft() {
+  await prepare();
+  const d = await stored();
+  d.resolutions.nextId = 4;
+  d.resolutions.items.push({ id: 'r3', title: 'Budget', text: 'Texte budget', rule: 'art24', keyId: null, recurrent: true, completion: 'ready', groupId: null, templateId: null });
+  d.revision += 1;
+  await ff.run('localStorage.setItem("agenisator.dossier", arguments[0])', [JSON.stringify(d)]);
+  await ff.reload();
+  await ff.click('.ballot-row[data-resolution="r1"] .ballot-open');
+  await choose('tr[data-holder="h1"] .ballot-choice', 'pour');
+  await ff.sendKeys('#vote-dialog', '');
+  await waitFor(async () => !(await ff.isVisible('#vote-dialog[open]')), 'dialog closed');
+  await ff.click('.ballot-row[data-resolution="r3"] .ballot-open');
+  assert.match(await ff.text('#replace-text, .replace-text'), /Un vote en cours sur .*Comptes.* sera abandonné/);
+}
+
+test('opening another vote while a draft with choices is kept asks; « Reprendre » reopens the kept draft', async () => {
+  await withKeptDraft();
+  await ff.click('#replace-resume');
+  assert.equal((await stored()).ballotDraft.draft.resolutionId, 'r1');
+  assert.equal(await ff.value('tr[data-holder="h1"] .ballot-choice'), 'pour');
+});
+
+test('opening another vote while a draft with choices is kept: « Abandonner et ouvrir » replaces it; an empty kept draft is replaced silently', async () => {
+  await withKeptDraft();
+  await ff.click('#replace-go');
+  assert.equal((await stored()).ballotDraft.draft.resolutionId, 'r3');
+  assert.equal(await ff.isVisible('#ballot-panel'), true);
+  assert.equal(await ff.value('tr[data-holder="h1"] .ballot-choice'), '');
+  await ff.sendKeys('#vote-dialog', '');
+  await waitFor(async () => !(await ff.isVisible('#vote-dialog[open]')), 'closed');
+  await ff.click('.ballot-row[data-resolution="r1"] .ballot-open');
+  assert.equal(await ff.isVisible('#replace-panel'), false);
+  assert.equal((await stored()).ballotDraft.draft.resolutionId, 'r1');
+});
