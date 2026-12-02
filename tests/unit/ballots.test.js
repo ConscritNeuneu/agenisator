@@ -279,3 +279,85 @@ test('completeVotedDrafts only finishes draft resolutions that have a recorded r
   const fixed = completeVotedDrafts(rec);
   assert.deepEqual(fixed.resolutions.items.map((r) => r.completion), ['done', 'draft']);
 });
+
+// ---- Vote time (ticket 33)
+import { resolveTime, timeNudge, setDraftTime, editRecordedTime, validateBallotDraft } from '../../src/ballots.js';
+
+const VNOW = new Date(2026, 5, 1, 14, 5);
+function drafted(d) {
+  return toutPour(startDraft(d, 'r1').draft);
+}
+
+test('an explicit time is stored on the ballot; recordedAt stays the real timestamp', () => {
+  const d = setup();
+  const res = recordBallot(d, setDraftTime(drafted(d), '09:30'), { now: VNOW });
+  assert.equal(res.ok, true);
+  assert.equal(res.ballot.time, '09:30');
+  assert.equal(res.ballot.recordedAt, VNOW.toISOString());
+  assert.equal(recordBallot(d, drafted(d), { now: VNOW, time: '10:00' }).ballot.time, '10:00');
+});
+
+test('an invalid time is refused in French; without a time the current time is used', () => {
+  const d = setup();
+  for (const bad of ['25:00', '9:30', 'abc', '12:60']) {
+    const res = recordBallot(d, setDraftTime(drafted(d), bad), { now: VNOW });
+    assert.equal(res.ok, false);
+    assert.match(res.error, /Heure du vote invalide/);
+  }
+  const draft = drafted(d);
+  delete draft.time;
+  assert.equal(recordBallot(d, draft, { now: VNOW }).ballot.time, '14:05');
+  assert.equal(resolveTime(undefined, VNOW).time, '14:05');
+});
+
+test('markDiscussed accepts an explicit time, refuses an invalid one, defaults to now', () => {
+  const d = createEmptyDossier();
+  d.resolutions = { nextId: 2, items: [{ id: 'r1', title: 'Info', text: 'X', rule: 'information', keyId: null, recurrent: true, completion: 'ready', groupId: null, templateId: null }] };
+  assert.equal(markDiscussed(d, 'r1', { now: VNOW, time: '08:15' }).ballot.time, '08:15');
+  assert.equal(markDiscussed(d, 'r1', { now: VNOW, time: '8h' }).ok, false);
+  assert.equal(markDiscussed(d, 'r1', { now: VNOW }).ballot.time, '14:05');
+});
+
+test('editing a recorded time keeps counts and result, records the change, refuses invalid times', () => {
+  const d = setup();
+  const rec = recordBallot(d, drafted(d), { now: VNOW });
+  const before = rec.dossier.ballots.items[0];
+  const res = editRecordedTime(rec.dossier, before.id, '11:11', { now: VNOW });
+  assert.equal(res.ok, true);
+  const after = res.dossier.ballots.items[0];
+  assert.equal(after.time, '11:11');
+  assert.deepEqual(after.calculation, before.calculation);
+  assert.deepEqual(after.entries, before.entries);
+  assert.equal(after.outcome, before.outcome);
+  assert.deepEqual(after.timeEdits, [{ from: '14:05', to: '11:11', at: VNOW.toISOString() }]);
+  assert.equal(before.time, '14:05'); // input not mutated
+  assert.equal(editRecordedTime(rec.dossier, before.id, 'nope').ok, false);
+  assert.equal(validateBallots(res.dossier.ballots, res.dossier.register).ok, true);
+});
+
+test('the nudge is soft: only outside opening and closing times', () => {
+  const m = { openingTime: '09:00', closingTime: '12:00' };
+  assert.match(timeNudge('08:00', m), /antérieure/);
+  assert.match(timeNudge('13:00', m), /postérieure/);
+  assert.equal(timeNudge('10:00', m), '');
+  assert.equal(timeNudge('08:00', {}), '');
+});
+
+test('the draft time survives a JSON round trip of the dossier', () => {
+  const d = setup();
+  d.ballotDraft = { draft: setDraftTime(drafted(d), '07:45'), linking: null };
+  const back = validateDossier(JSON.parse(JSON.stringify(d)));
+  assert.equal(back.ok, true);
+  assert.equal(back.dossier.ballotDraft.draft.time, '07:45');
+  assert.equal(validateBallotDraft({ ...d.ballotDraft, draft: { ...d.ballotDraft.draft, time: '99:99' } }, d).ok, false);
+});
+
+test('the recorded time and its edit history survive a JSON round trip', () => {
+  const d = setup();
+  const rec = recordBallot(d, setDraftTime(drafted(d), '09:30'), { now: VNOW });
+  const edited = editRecordedTime(rec.dossier, rec.ballot.id, '09:40', { now: VNOW }).dossier;
+  const back = validateDossier(JSON.parse(JSON.stringify(edited)));
+  assert.equal(back.ok, true);
+  assert.equal(back.dossier.ballots.items[0].time, '09:40');
+  assert.equal(back.dossier.ballots.items[0].timeEdits[0].from, '09:30');
+});

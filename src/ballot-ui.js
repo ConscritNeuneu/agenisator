@@ -1,11 +1,12 @@
 // Vote dialog (modal) and the vote summary shown in each resolution card. Logic lives in ballots.js and voting.js.
 import {
   startDraft, setChoice, setParticipation, setInCollege, confirmCollege, toutPour,
-  calculateDraft, recordBallot, markDiscussed, startSecondRound, startRevote,
+  calculateDraft, recordBallot, markDiscussed, startSecondRound, startRevote, setDraftTime, timeNudge, editRecordedTime,
 } from './ballots.js';
 import { votingArticleOf } from './rules.js';
 import { numberResolutions } from './resolutions.js';
 import { createDialog } from './dialog.js';
+import { clock } from './util.js';
 import { passerelleStatus, skipPasserelle, selectForPasserelle, firstRoundOf } from './passerelle.js';
 import {
   correctBallot, overrideOutcome, clearOverride, recordLinkedBallot, recordNoDecision,
@@ -83,7 +84,8 @@ export function initBallotUi(ctx) {
   function clearDraft() { draft = null; linking = null; $('ballot-error').textContent = ''; }
   // Annuler: discards the draft. Recording uses clearDraft + closing itself.
   function discard() { clearDraft(); dialog.close(); saveDraft(); }
-  function setDraft(next) { draft = next; renderPanel(); saveDraft(); }
+  // A draft that has no time yet (a vote that just opened) is prefilled with the current time.
+  function setDraft(next) { draft = next.time === undefined ? setDraftTime(next, clock(new Date())) : next; renderPanel(); saveDraft(); }
   function loadSaved() {
     const saved = ctx.getDossier().ballotDraft;
     clearDraft();
@@ -136,6 +138,11 @@ export function initBallotUi(ctx) {
     if (linking && linking.reason !== undefined) { $('ballot-link-reason').value = linking.reason; linking.reason = undefined; }
   }
 
+  function showNudge(box, time) {
+    const msg = timeNudge(time, ctx.getDossier().meeting);
+    box.textContent = msg; box.hidden = !msg;
+  }
+
   function renderPanel() {
     if (!draft) return;
     renderLinkBox();
@@ -143,6 +150,8 @@ export function initBallotUi(ctx) {
     showMode('vote', draft.resolutionId, titleFor(draft.resolutionId, (draft.candidateName ? ` — candidat : ${draft.candidateName}` : '') + (draft.round === 2 ? ` — second vote (article ${votingArticleOf(draft.rule) === '26-1' ? '26-1' : '25-1'})` : '')));
     $('ballot-text').textContent = res ? res.text : '';
     $('ballot-draft-nudge').hidden = !(res && res.completion === 'draft');
+    $('ballot-time').value = draft.time ?? '';
+    showNudge($('ballot-time-nudge'), draft.time);
     $('ballot-college-box').hidden = !draft.requiresCollegeConfirmation;
     $('ballot-college-confirmed').checked = draft.collegeConfirmed;
     $('ballot-calc').replaceChildren(...calcLines(calculateDraft(draft), draft).map((t) => el('li', { textContent: t })));
@@ -234,6 +243,20 @@ export function initBallotUi(ctx) {
     return box;
   }
 
+  // Corrects the displayed time of a recorded item; counts are untouched.
+  function timeEditor(b) {
+    const input = el('input', { type: 'time', className: 'recorded-time', value: b.time });
+    const error = el('span', { className: 'tool-error', role: 'alert' });
+    const nudge = el('span', { className: 'time-nudge', hidden: true });
+    const show = () => { const m = timeNudge(input.value, ctx.getDossier().meeting); nudge.textContent = m; nudge.hidden = !m; };
+    input.addEventListener('input', show);
+    show();
+    const go = el('button', { type: 'button', className: 'recorded-time-go', textContent: 'Corriger l\'heure', onclick: () => run(editRecordedTime(ctx.getDossier(), b.id, input.value), error) });
+    const p = el('p', { className: 'time-editor' }, el('label', {}, 'Heure du vote : ', input), ' ', go, ' ', nudge, error);
+    p.dataset.ballot = b.id;
+    return p;
+  }
+
   function noDecisionTool(r, recorded) {
     const box = el('details', { className: 'nodecision-tools' });
     box.dataset.resolution = r.id;
@@ -278,8 +301,9 @@ export function initBallotUi(ctx) {
     manageBox.dataset.resolution = r.id;
     for (const b of recorded) {
       if (b.kind !== 'ballot') continue;
-      manageBox.append(el('p', { className: 'ballot-recorded', textContent: ballotText(b) }), ballotTools(b));
+      manageBox.append(el('p', { className: 'ballot-recorded', textContent: ballotText(b) }), timeEditor(b), ballotTools(b));
     }
+    for (const b of recorded.filter((x) => x.kind === 'information')) manageBox.append(timeEditor(b));
     if (!recorded.some((b) => b.kind === 'no-decision')) manageBox.append(noDecisionTool(r, recorded));
     manageBox.append(el('p', {}, el('button', { type: 'button', className: 'manage-close', textContent: 'Fermer', onclick: () => dialog.close() })));
   }
@@ -290,13 +314,15 @@ export function initBallotUi(ctx) {
     infoBox.replaceChildren(
       el('p', { className: 'info-text', textContent: r.text }),
       el('p', { textContent: 'Marquer ce point d\'information comme traité ?' }),
+      el('p', {}, el('label', {}, 'Heure du vote : ', el('input', { id: 'info-time', className: 'vote-time', type: 'time', value: clock(new Date()), oninput: (ev) => showNudge($('info-time-nudge'), ev.target.value) })), ' ', el('span', { id: 'info-time-nudge', className: 'time-nudge', hidden: true })),
       el('p', { id: 'info-error', role: 'alert', className: 'tool-error' }),
       el('button', { type: 'button', id: 'info-confirm', textContent: 'Marquer comme traité', onclick: () => {
-        const res = markDiscussed(ctx.getDossier(), r.id);
+        const res = markDiscussed(ctx.getDossier(), r.id, { time: $('info-time').value });
         if (!res.ok) { $('info-error').textContent = res.error; return; }
         if (ctx.commit(res.dossier)) dialog.close();
       } }),
       el('button', { type: 'button', id: 'info-cancel', textContent: 'Annuler', onclick: () => dialog.close() }));
+    showNudge($('info-time-nudge'), $('info-time').value);
     showMode('info', r.id, titleFor(r.id));
   }
 
@@ -404,6 +430,12 @@ export function initBallotUi(ctx) {
     return box;
   }
 
+  $('ballot-time').addEventListener('input', (ev) => {
+    if (!draft) return;
+    draft = setDraftTime(draft, ev.target.value);
+    showNudge($('ballot-time-nudge'), draft.time);
+    saveDraft();
+  });
   $('ballot-tout-pour').addEventListener('click', () => draft && setDraft(toutPour(draft)));
   $('ballot-college-confirmed').addEventListener('change', (ev) => {
     if (!draft) return;
