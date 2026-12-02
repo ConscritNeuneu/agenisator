@@ -64,6 +64,24 @@
     </div>
   </section>
 
+  <section id="ballots-section">
+    <h2>Votes en séance</h2>
+    <p id="ballots-empty">Aucune résolution à mettre aux voix.</p>
+    <p id="ballots-error" role="alert"></p>
+    <ul id="ballots-list"></ul>
+    <section id="ballot-panel" hidden aria-live="polite">
+      <h3 id="ballot-title"></h3>
+      <p id="ballot-text"></p>
+      <p><button id="ballot-tout-pour" type="button">Tout pour</button></p>
+      <table id="ballot-table"></table>
+      <p id="ballot-college-box" hidden><label><input id="ballot-college-confirmed" type="checkbox"> Je confirme le collège de vote</label></p>
+      <ul id="ballot-calc"></ul>
+      <p id="ballot-error" role="alert"></p>
+      <button id="ballot-record" type="button">Enregistrer le scrutin</button>
+      <button id="ballot-cancel" type="button">Annuler</button>
+    </section>
+  </section>
+
   <section>
     <h2>Résolutions</h2>
     <div id="resolutions"></div>

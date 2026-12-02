@@ -4,6 +4,7 @@ import { loadDossier } from './storage.js';
 import { initRegisterUi } from './register-ui.js';
 import { exportDossier, parseBackup } from './backup.js';
 import { initAttendanceUi } from './attendance-ui.js';
+import { initBallotUi } from './ballot-ui.js';
 import { mountResolutions } from './resolutions-ui.js';
 import { commitDossier } from './save.js';
 import { showSaveProblem, hideSaveProblem, wireSaveProblem } from './save-ui.js';
@@ -16,6 +17,7 @@ let pendingImport = null;
 let resolutionsView;
 let registerUi;
 let attendanceUi;
+let ballotUi;
 let unsaved = null; // edits that could not be saved; still shown in the form
 
 const FIELDS = [
@@ -132,6 +134,7 @@ function confirmImport() {
   resolutionsView.render();
   registerUi.refresh();
   attendanceUi.refresh();
+  ballotUi.refresh();
   notify('Dossier restauré.', 'info');
 }
 
@@ -157,6 +160,7 @@ function reloadStored() {
   resolutionsView.render();
   registerUi.refresh();
   attendanceUi.refresh();
+  ballotUi.refresh();
   notify('Dossier rechargé depuis l\'enregistrement.', 'info');
 }
 
@@ -175,16 +179,18 @@ function init() {
   resolutionsView = mountResolutions({
     container: $('resolutions'),
     getList: () => dossier.resolutions,
-    commit: (list) => persist({ ...dossier, resolutions: list }),
+    commit: (list) => { const ok = persist({ ...dossier, resolutions: list }); ballotUi.refreshList(); return ok; },
     getKeys: () => (dossier.register?.keys ?? []).map((k) => ({ id: k, label: k })),
   });
   attendanceUi = initAttendanceUi({ getDossier: () => dossier, commit: (next) => persist(next) });
+  ballotUi = initBallotUi({ getDossier: () => dossier, commit: (next) => persist(next) });
   registerUi = initRegisterUi({
     getDossier: () => dossier,
     commit: (next) => {
       const result = persist(next);
       resolutionsView.render(); // key options follow the register
       attendanceUi.refresh();
+      ballotUi.refresh();
       return result;
     },
     notify,

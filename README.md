@@ -44,6 +44,7 @@ headless Firefox through a small Marionette client in `tests/e2e/firefox.js`
 - Everything: `npm run test:all`.
 
 Voting register: import a semicolon CSV from the "Registre de vote" section (preview, then confirm); `src/csv.js` and `src/register.js` hold the pure logic, `src/register-ui.js` the UI.
+Ballot recording: `src/ballots.js` (logic, participation provider seam) and `src/ballot-ui.js`; tests in `tests/unit/ballots.test.js` and `tests/e2e/ballots.test.js`.
 Opening attendance and mandates: `src/attendance.js` (logic) and `src/attendance-ui.js`; tests in `tests/unit/attendance.test.js` and `tests/e2e/attendance.test.js`.
 Save failures and stale-tab conflicts are covered by `tests/unit/save.test.js` and `tests/e2e/save-failures.test.js`.
 
