@@ -14,3 +14,4 @@ fieldset { margin-bottom: 1rem; }
 .res-settings label { display: inline-block; margin-right: 1em; }
 .res-table { border-collapse: collapse; }
 .res-table th, .res-table td { border: 1px solid #666; padding: .2em .5em; }
+#save-problem { border: 2px solid #b00; background: #fee; padding: .5rem 1rem; margin: .5rem 0; }
