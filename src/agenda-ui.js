@@ -15,7 +15,7 @@ function frDate(iso) {
   return `${d}/${m}/${y}`;
 }
 
-function renderBlocks(target, blocks) {
+export function renderBlocks(target, blocks) {
   for (const block of blocks) {
     if (block.type === 'paragraph') {
       const p = el('p');

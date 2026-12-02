@@ -115,6 +115,33 @@
     <div class="agenda-page"></div>
   </section>
 
+  <section id="minutes-section">
+    <h2>Procès-verbal</h2>
+    <label>Président de séance <input id="pv-president" type="text"></label>
+    <label>Premier scrutateur <input id="pv-scrutateur1" type="text"></label>
+    <label>Deuxième scrutateur <input id="pv-scrutateur2" type="text"></label>
+    <label>Syndic <input id="pv-syndic" type="text"></label>
+    <label><input id="pv-syndic-is-secretary" type="checkbox"> Le syndic assure le secrétariat de séance</label>
+    <label id="pv-secretary-row">Secrétaire de séance <input id="pv-secretary" type="text"></label>
+    <label><input id="pv-additional-syndic" type="checkbox"> Ajouter un bloc de signature du syndic (s'il n'est pas secrétaire)</label>
+    <label>Réserves (une par ligne) <textarea id="pv-reservations" rows="3"></textarea></label>
+    <label>Incidents (un par ligne) <textarea id="pv-incidents" rows="3"></textarea></label>
+    <label>Texte de clôture <textarea id="pv-closing-text" rows="2"></textarea></label>
+    <label>Mentions légales <textarea id="pv-legal" rows="4"></textarea></label>
+    <label>Remarques de clôture <textarea id="pv-closing-remarks" rows="3"></textarea></label>
+    <label><input id="pv-feuille-external" type="checkbox"> La feuille de présence est annexée séparément par le secrétaire</label>
+    <button id="pv-open" type="button">Aperçu du procès-verbal</button>
+  </section>
+
+  <section id="pv-preview" hidden>
+    <div class="agenda-actions">
+      <button id="pv-print" type="button">Imprimer</button>
+      <button id="pv-close" type="button">Fermer l'aperçu</button>
+    </div>
+    <div id="pv-warnings" role="alert" class="pv-warnings" hidden></div>
+    <div class="pv-page"></div>
+  </section>
+
   <section>
     <h2>Sauvegarde</h2>
     <button id="export-button" type="button">Exporter le dossier (JSON)</button>

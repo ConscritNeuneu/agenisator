@@ -3,6 +3,7 @@ import { emptyResolutionList, validateResolutionList } from './resolutions.js';
 import { createEmptyAttendance, validateAttendance } from './attendance.js';
 import { createEmptyPublications, validatePublications } from './publications.js';
 import { createEmptyBallots, validateBallots } from './ballots.js';
+import { createEmptyMinutes, validateMinutes } from './minutes.js';
 import { createEmptyRegister, validateRegister } from './register.js';
 
 export const SCHEMA_VERSION = 1;
@@ -33,6 +34,8 @@ export function createEmptyDossier() {
     publications: createEmptyPublications(),
     // Recorded ballots and discussed information points (ticket 12): frozen snapshots.
     ballots: createEmptyBallots(),
+    // Procès-verbal fields typed by the secretary (ticket 13); cleared by the annual reset.
+    minutes: createEmptyMinutes(),
   };
 }
 
@@ -128,6 +131,11 @@ export function validateDossier(input) {
     const bv = validateBallots(input.ballots, reg.register);
     if (!bv.ok) errors.push(...bv.errors); else ballots = bv.ballots;
   }
+  let minutes = createEmptyMinutes();
+  if (input.minutes !== undefined) {
+    const mv = validateMinutes(input.minutes);
+    if (!mv.ok) errors.push(...mv.errors); else minutes = mv.minutes;
+  }
   if (errors.length) return { ok: false, errors };
 
   return {
@@ -151,6 +159,7 @@ export function validateDossier(input) {
       attendance,
       publications,
       ballots,
+      minutes,
     },
   };
 }

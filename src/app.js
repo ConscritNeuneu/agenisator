@@ -5,6 +5,7 @@ import { initRegisterUi } from './register-ui.js';
 import { exportDossier, parseBackup } from './backup.js';
 import { initAttendanceUi } from './attendance-ui.js';
 import { initBallotUi } from './ballot-ui.js';
+import { initMinutesUi } from './pv-ui.js';
 import { mountResolutions } from './resolutions-ui.js';
 import { mountAgendaPreview } from './agenda-ui.js';
 import { initPublicationUi } from './publication-ui.js';
@@ -22,6 +23,7 @@ let registerUi;
 let attendanceUi;
 let publicationUi;
 let ballotUi;
+let minutesUi;
 let unsaved = null; // edits that could not be saved; still shown in the form
 
 const FIELDS = [
@@ -141,6 +143,7 @@ function confirmImport() {
   attendanceUi.refresh();
   publicationUi.refresh();
   ballotUi.refresh();
+  minutesUi.refresh();
   notify('Dossier restauré.', 'info');
 }
 
@@ -168,6 +171,7 @@ function reloadStored() {
   attendanceUi.refresh();
   publicationUi.refresh();
   ballotUi.refresh();
+  minutesUi.refresh();
   notify('Dossier rechargé depuis l\'enregistrement.', 'info');
 }
 
@@ -210,6 +214,7 @@ function init() {
     },
     notify,
   });
+  minutesUi = initMinutesUi({ getDossier: () => dossier, commit: (next) => persist(next) });
   const agendaView = mountAgendaPreview({
     container: $('agenda-preview'), openButton: $('agenda-open'), closeButton: $('agenda-close'),
     printButton: $('agenda-print'), getDossier: () => dossier,

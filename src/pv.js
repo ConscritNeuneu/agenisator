@@ -1,0 +1,126 @@
+// Pure model of the printed procès-verbal. No DOM, no storage. Reads recorded snapshots only:
+// edits to the working resolutions or later attendance changes never rewrite a recorded ballot.
+// Deliberately carries no override data: that stays in the interface and the JSON.
+import { numberResolutions, RULES } from './resolutions.js';
+import { openingTotals } from './attendance.js';
+import { parseText } from './richtext.js';
+
+const lines = (s) => s.split('\n').map((l) => l.trim()).filter(Boolean);
+
+const REQUIREMENTS = {
+  art24: () => 'Majorité des suffrages exprimés : voix pour supérieures aux voix contre (article 24).',
+  art25: (c) => `Majorité absolue : plus de la moitié des ${c.T} tantièmes du collège (article 25).`,
+  art26: (c) => `Double majorité : plus de la moitié des ${c.N} copropriétaires du collège et au moins les deux tiers des ${c.T} tantièmes (article 26).`,
+  unanimite: (c) => `Unanimité des ${c.N} copropriétaires du collège.`,
+};
+
+function summarize(snapshot) {
+  const c = snapshot.calculation;
+  const inCollege = snapshot.entries.filter((e) => e.inCollege && e.effectiveWeight >= 0 && c.holders.find((h) => h.holderId === e.holderId)?.counted);
+  const named = (choice) => inCollege.filter((e) => e.participating && e.choice === choice).map((e) => ({ name: e.name, weight: e.effectiveWeight }));
+  const total = (list) => ({ count: list.length, weight: list.reduce((s, x) => s + x.weight, 0) });
+  const pour = named('pour');
+  const contre = named('contre');
+  const abstainers = named('abstention');
+  const away = inCollege.filter((e) => !e.participating).map((e) => ({ name: e.name, weight: e.effectiveWeight }));
+  const adopted = snapshot.adopted;
+  return {
+    adopted,
+    outcomeLabel: adopted ? 'Résolution adoptée' : snapshot.outcome === 'no-expressed-votes' ? 'Résolution rejetée (aucun suffrage exprimé)' : 'Résolution rejetée',
+    key: snapshot.key.name,
+    collegeCount: c.N,
+    collegeWeight: c.T,
+    pour: total(pour), contre: total(contre), abstention: total(abstainers),
+    notParticipating: total(away),
+    // Opponents are named: on adoption the contre voters; on rejection those who voted in favour.
+    namedOpposition: adopted ? { kind: 'contre', holders: contre } : { kind: 'favorable', holders: pour },
+    abstainers,
+    requirement: (REQUIREMENTS[snapshot.rule] ?? (() => ''))({ T: c.T, N: c.N }),
+  };
+}
+
+export function buildMinutes(dossier) {
+  const m = dossier.meeting;
+  const minutes = dossier.minutes;
+  const register = dossier.register;
+  const generalKey = register.keys[0];
+  const resolutions = dossier.resolutions.items;
+  const byId = new Map(resolutions.map((r) => [r.id, r]));
+  const snapshots = [...dossier.ballots.items].sort((a, b) => a.position - b.position);
+  const recorded = new Set(snapshots.map((s) => s.resolutionId));
+  // A recorded item is printed unless the resolution is back to draft.
+  const printed = (r) => recorded.has(r.id) && r.completion !== 'draft';
+  const labels = new Map(numberResolutions(dossier.resolutions, printed).map((n) => [n.id, n.label]));
+
+  const items = snapshots.filter((s) => labels.has(s.resolutionId)).map((s) => ({
+    label: labels.get(s.resolutionId),
+    title: s.title,
+    kind: s.kind,
+    blocks: parseText(s.text),
+    rule: s.rule,
+    time: s.time,
+    ballot: s.kind === 'ballot' ? summarize(s) : null,
+  }));
+
+  const totals = openingTotals(dossier.attendance, register);
+  const weight = (b) => b.weights[generalKey] ?? 0;
+  const groupDefs = [['present', 'Copropriétaires présents'], ['represented', 'Copropriétaires représentés'], ['absent', 'Copropriétaires absents et non représentés']];
+  const holderName = (id) => register.holders.find((h) => h.id === id)?.name ?? id;
+  const groups = groupDefs.map(([kind, label]) => {
+    const holders = register.holders
+      .filter((h) => (dossier.attendance.entries[h.id]?.status ?? 'absent') === kind)
+      .map((h) => {
+        const e = dossier.attendance.entries[h.id];
+        const proxy = kind === 'represented' && e?.proxy ? (e.proxy.type === 'holder' ? holderName(e.proxy.holderId) : e.proxy.name) : null;
+        return { name: h.name, weight: h.weights[generalKey] ?? 0, proxy };
+      });
+    return { kind, label, count: totals[kind].count, weight: weight(totals[kind]), holders };
+  });
+
+  const warnings = [];
+  if (register.holders.length === 0) warnings.push('Aucun registre de vote : les présences et les totaux seront vides.');
+  if (!m.closingTime) warnings.push('L\'heure de clôture n\'est pas renseignée.');
+  if (!minutes.roles.president.trim()) warnings.push('Le président de séance n\'est pas indiqué.');
+  for (const r of resolutions) {
+    if (!recorded.has(r.id) && r.completion !== 'draft') {
+      warnings.push(`La résolution « ${r.title} » n'a pas été mise aux voix ni marquée comme traitée : elle ne figurera pas dans le procès-verbal.`);
+    } else if (recorded.has(r.id) && r.completion === 'draft') {
+      warnings.push(`La résolution « ${r.title} » est un brouillon ayant un résultat enregistré : elle ne figurera pas dans le procès-verbal.`);
+    }
+  }
+
+  const roles = minutes.roles;
+  const signatures = [{ role: 'Le président de séance', name: roles.president }];
+  if (roles.syndicIsSecretary) signatures.push({ role: 'Le syndic, secrétaire de séance', name: roles.syndic });
+  else signatures.push({ role: 'Le secrétaire de séance', name: roles.secretary });
+  signatures.push({ role: 'Le premier scrutateur', name: roles.scrutateur1 }, { role: 'Le deuxième scrutateur', name: roles.scrutateur2 });
+  if (!roles.syndicIsSecretary && roles.additionalSyndicBlock) signatures.push({ role: 'Le syndic', name: roles.syndic });
+
+  return {
+    header: {
+      buildingName: dossier.building.name, buildingAddress: dossier.building.address,
+      date: m.date, place: m.place, host: m.host, openingTime: m.openingTime, closingTime: m.closingTime,
+      accountingYear: m.accountingYear, budgetYear: m.budgetYear,
+    },
+    roles: { ...roles },
+    attendance: {
+      key: generalKey ?? '',
+      groups,
+      participating: { count: totals.participating.count, weight: weight(totals.participating) },
+      total: { count: totals.total.count, weight: weight(totals.total) },
+      blankProxyAllocator: dossier.attendance.blankProxyAllocator ?? '',
+    },
+    items,
+    reservations: lines(minutes.reservations),
+    incidents: lines(minutes.incidents),
+    closingTime: m.closingTime,
+    closingText: minutes.closingText,
+    legalRemarks: minutes.legalRemarks,
+    closingRemarks: minutes.closingRemarks,
+    feuille: minutes.feuilleExternal
+      ? 'La feuille de présence, certifiée par le président de séance, est tenue séparément par le secrétaire et annexée au présent procès-verbal.'
+      : 'La feuille de présence, certifiée par le président de séance, est annexée au présent procès-verbal.',
+    signatures,
+    warnings,
+  };
+}
