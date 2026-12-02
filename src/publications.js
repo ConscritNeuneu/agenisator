@@ -162,5 +162,7 @@ export function resolutionEditionState(dossier, edition, resolutionId) {
   const cmp = compareToEdition(dossier, edition);
   if (cmp.removed.some((r) => r.id === resolutionId)) return { state: 'removed', item: null };
   const item = cmp.items.find((i) => i.id === resolutionId) ?? null;
+  // Dismissed stays on the agenda but its question was withdrawn: the notified edition is never changed.
+  if (dossier.resolutions.items.find((r) => r.id === resolutionId)?.completion === 'dismissed') return { state: 'dismissed', item };
   return { state: item ? item.status : 'unchanged', item };
 }

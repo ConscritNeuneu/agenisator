@@ -161,3 +161,15 @@ test('resolutionEditionState reports removed for a notified resolution now a dra
   d.resolutions = updateResolution(d.resolutions, 'r2', { text: 'autre' });
   assert.equal(resolutionEditionState(d, ed, 'r2').state, 'modified');
 });
+
+test('resolutionEditionState reports dismissed, and the edition itself is untouched', () => {
+  const d = dossierWith([{ title: 'A' }, { title: 'B' }]);
+  const ed = publishAgenda(createEmptyPublications(), d, opts()).publications.editions[0];
+  const before = JSON.stringify(ed);
+  d.resolutions = updateResolution(d.resolutions, 'r1', { completion: 'dismissed' });
+  assert.equal(resolutionEditionState(d, ed, 'r1').state, 'dismissed');
+  assert.equal(resolutionEditionState(d, ed, 'r2').state, 'unchanged');
+  assert.equal(JSON.stringify(ed), before);
+  d.resolutions = updateResolution(d.resolutions, 'r1', { completion: 'draft' });
+  assert.equal(resolutionEditionState(d, ed, 'r1').state, 'removed');
+});

@@ -82,6 +82,7 @@ export function initCorrespondenceUi({ container, getDossier, commit }) {
       const box = el('div', { className: 'ct-edition' });
       box.dataset.edition = id;
       if (state === 'removed') { box.append(el('p', { className: 'ct-removed', textContent: `Édition ${edition.number} : résolution retirée de l'ordre du jour depuis la notification.` })); body.append(box); continue; }
+      if (state === 'dismissed') { box.append(el('p', { className: 'ct-dismissed', textContent: `Édition ${edition.number} : résolution écartée (retirée de l'ordre du jour) ; les formulaires reçus ne sont pas pris en compte.` })); body.append(box); continue; }
       if (!cmp || cmp.status === 'unchanged') { box.append(el('p', { textContent: `Édition ${edition.number} : texte inchangé depuis la notification.` })); body.append(box); continue; }
       box.append(el('p', { className: 'ct-modified', textContent: cmp.status === 'added' ? `Édition ${edition.number} : question absente de l'ordre du jour notifié.` : `Édition ${edition.number} : texte modifié depuis la notification. Amendement au sens de l'art. 17-1 A, ou simple correction ?` }));
       const diff = el('pre', { className: 'ct-diff' });
