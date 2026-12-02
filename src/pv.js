@@ -2,7 +2,7 @@
 // edits to the working resolutions or later attendance changes never rewrite a recorded ballot.
 // Deliberately carries no override data: that stays in the interface and the JSON.
 import { numberResolutions, RULES } from './resolutions.js';
-import { openingTotals } from './attendance.js';
+import { openingTotals, openingEntries, describeEvent } from './attendance.js';
 import { parseText } from './richtext.js';
 
 const lines = (s) => s.split('\n').map((l) => l.trim()).filter(Boolean);
@@ -52,25 +52,39 @@ export function buildMinutes(dossier) {
   const printed = (r) => recorded.has(r.id) && r.completion !== 'draft';
   const labels = new Map(numberResolutions(dossier.resolutions, printed).map((n) => [n.id, n.label]));
 
-  const items = snapshots.filter((s) => labels.has(s.resolutionId)).map((s) => ({
-    label: labels.get(s.resolutionId),
-    title: s.title,
-    kind: s.kind,
-    blocks: parseText(s.text),
-    rule: s.rule,
-    time: s.time,
-    ballot: s.kind === 'ballot' ? summarize(s) : null,
-  }));
+  // Attendance events go where they happened: after the afterBallots-th recorded item (omitted drafts keep their slot).
+  const eventItem = (e) => ({ kind: 'event', time: e.time, ...describeEvent(e, register) });
+  const pending = [...dossier.attendance.events];
+  const items = [];
+  const flushEvents = (before) => {
+    while (pending.length && pending[0].afterBallots < before) items.push(eventItem(pending.shift()));
+  };
+  for (const s of snapshots) {
+    flushEvents(s.position);
+    if (!labels.has(s.resolutionId)) continue;
+    items.push({
+      label: labels.get(s.resolutionId),
+      title: s.title,
+      kind: s.kind,
+      blocks: parseText(s.text),
+      rule: s.rule,
+      time: s.time,
+      ballot: s.kind === 'ballot' ? summarize(s) : null,
+    });
+  }
+  flushEvents(Infinity);
 
-  const totals = openingTotals(dossier.attendance, register);
+  // The attendance list is the opening attendance: later events are printed in the proceedings.
+  const opening = { ...dossier.attendance, entries: openingEntries(dossier.attendance) };
+  const totals = openingTotals(opening, register);
   const weight = (b) => b.weights[generalKey] ?? 0;
   const groupDefs = [['present', 'Copropriétaires présents'], ['represented', 'Copropriétaires représentés'], ['absent', 'Copropriétaires absents et non représentés']];
   const holderName = (id) => register.holders.find((h) => h.id === id)?.name ?? id;
   const groups = groupDefs.map(([kind, label]) => {
     const holders = register.holders
-      .filter((h) => (dossier.attendance.entries[h.id]?.status ?? 'absent') === kind)
+      .filter((h) => (opening.entries[h.id]?.status ?? 'absent') === kind)
       .map((h) => {
-        const e = dossier.attendance.entries[h.id];
+        const e = opening.entries[h.id];
         const proxy = kind === 'represented' && e?.proxy ? (e.proxy.type === 'holder' ? holderName(e.proxy.holderId) : e.proxy.name) : null;
         return { name: h.name, weight: h.weights[generalKey] ?? 0, proxy };
       });

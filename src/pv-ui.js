@@ -78,6 +78,12 @@ export function renderMinutes(target, pv) {
   const list = el('div', 'pv-items');
   for (const item of pv.items) {
     const li = el('div', `pv-item pv-${item.kind}`);
+    if (item.kind === 'event') {
+      li.append(el('p', 'pv-event-headline', item.headline));
+      const ul = el('ul', 'pv-event-lines'); for (const t of item.lines) ul.append(el('li', '', t)); li.append(ul);
+      list.append(li);
+      continue;
+    }
     li.append(el('h3', '', `Résolution n° ${item.label} — ${item.title}`));
     renderBlocks(li, item.blocks);
     if (item.kind === 'information') li.append(el('p', 'pv-outcome', 'Point d\'information, n\'ayant pas fait l\'objet d\'un vote.'));

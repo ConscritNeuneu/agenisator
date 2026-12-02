@@ -166,6 +166,8 @@ export function replacementEffects(dossier) {
   if (ballots > 0) lines.push(`${ballots} scrutin(s) enregistré(s) et leurs résultats seront effacés.`);
   const forms = dossier.correspondence ? dossier.correspondence.forms.length : 0;
   if (forms > 0) lines.push(`${forms} formulaire(s) de correspondance enregistré(s) seront effacés.`);
+  const events = dossier.attendance ? dossier.attendance.events.length : 0;
+  if (events > 0) lines.push(`${events} événement(s) de présence (arrivées, départs, changements de mandataire) seront effacés.`);
   lines.push('Seront effacés : scrutins et résultats, présences, mandats, correspondance, rôles attribués à des copropriétaires et événements associés.');
   lines.push('Seront conservés : textes et ordre des résolutions, immeuble, détails de la réunion, notes et modèles de candidats.');
   return lines;
