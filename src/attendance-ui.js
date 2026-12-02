@@ -1,4 +1,5 @@
 // Opening attendance panel. Logic lives in attendance.js.
+import { initAttendanceEventsUi } from './attendance-events-ui.js';
 import { setEntry, setBlankProxyAllocator, mandateWarnings, acknowledgeWarning, openingTotals } from './attendance.js';
 
 const $ = (id) => document.getElementById(id);
@@ -40,6 +41,8 @@ export function initAttendanceUi(ctx) {
     return cell;
   }
 
+  const eventsUi = initAttendanceEventsUi({ container: $('attendance-events'), getDossier: ctx.getDossier, commit: (next) => { const ok = ctx.commit(next); render(); return ok; } });
+
   function render() {
     const d = ctx.getDossier();
     const reg = d.register;
@@ -50,6 +53,7 @@ export function initAttendanceUi(ctx) {
     $('attendance-body').hidden = reg.holders.length === 0;
     $('attendance-allocator').value = att.blankProxyAllocator;
     if (!reg.holders.length) return;
+    eventsUi.refresh();
     const head = table.createTHead().insertRow();
     for (const t of ['Copropriétaire', ...reg.keys, 'Présence', 'Mandataire']) head.append(el('th', { textContent: t }));
     const body = table.createTBody();

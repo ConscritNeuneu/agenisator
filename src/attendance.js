@@ -1,6 +1,10 @@
 // Opening attendance and mandates. Pure: no DOM, no storage.
 // Shape: { blankProxyAllocator, entries: { [holderId]: { status, proxy, flags } },
-//          acknowledgments: { [warningKey]: { disposition, explanation } } }
+//          acknowledgments: { [warningKey]: { disposition, explanation } },
+//          events: [{ id:'a<n>', kind, subject, time, afterBallots, note, changes:[{holderId,before,after}], participating }],
+//          nextEventId }
+// entries is the CURRENT attendance; events are the ordered history of arrivals, departures and
+// proxy changes (afterBallots = number of ballots recorded when the event happened).
 // A holder with no entry counts as absent. Exactly one channel per holder.
 export const STATUSES = ['present', 'absent', 'represented'];
 export const DISPOSITIONS = ['retained', 'set-aside'];
@@ -8,7 +12,7 @@ const FLAGS = ['ineligible', 'subdelegated', 'unusual'];
 const MAX_MANDATES = 3;
 
 export function createEmptyAttendance() {
-  return { blankProxyAllocator: '', entries: {}, acknowledgments: {} };
+  return { blankProxyAllocator: '', entries: {}, acknowledgments: {}, events: [], nextEventId: 1 };
 }
 
 const isObj = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -62,6 +66,8 @@ export function validateAttendance(input, register) {
     }
     entries[id] = n;
   }
+  const ev = validateEvents(input.events, input.nextEventId, ids);
+  errors.push(...ev.errors);
   const acknowledgments = {};
   for (const [k, a] of Object.entries(input.acknowledgments)) {
     if (!isObj(a) || !DISPOSITIONS.includes(a.disposition) || typeof a.explanation !== 'string' || a.explanation.trim() === '') {
@@ -70,7 +76,146 @@ export function validateAttendance(input, register) {
     acknowledgments[k] = { disposition: a.disposition, explanation: a.explanation };
   }
   if (errors.length) return { ok: false, errors };
-  return { ok: true, errors: [], attendance: { blankProxyAllocator: input.blankProxyAllocator, entries, acknowledgments } };
+  return { ok: true, errors: [], attendance: { blankProxyAllocator: input.blankProxyAllocator, entries, acknowledgments, events: ev.events, nextEventId: ev.nextEventId } };
+}
+
+// ---- Events: arrivals, departures and proxy changes during the meeting.
+
+export const EVENT_KINDS = ['arrival', 'departure', 'proxy-change'];
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const ABSENT = () => ({ status: 'absent', proxy: null, flags: { ineligible: false, subdelegated: false, unusual: false } });
+const sameEntry = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const currentEntry = (attendance, id) => normalizeEntry(attendance.entries[id] ?? ABSENT());
+
+function validateEvents(events, nextEventId, ids) {
+  if (events === undefined) return { errors: [], events: [], nextEventId: 1 }; // older backups
+  const errors = [];
+  if (!Array.isArray(events) || !Number.isInteger(nextEventId) || nextEventId < 1) {
+    return { errors: ['Présences : liste des événements invalide.'], events: [], nextEventId: 1 };
+  }
+  const out = [];
+  const seen = new Set();
+  let maxN = 0;
+  let lastAfter = 0;
+  const entryOk = (e) => isObj(e) && STATUSES.includes(e.status) && (e.status === 'represented' || e.proxy == null)
+    && (e.proxy == null || (e.proxy.type === 'holder' && ids.has(e.proxy.holderId)) || (e.proxy.type === 'external' && typeof e.proxy.name === 'string'));
+  events.forEach((e, i) => {
+    const bad = (m) => errors.push(`Présences : événement ${i + 1} : ${m}`);
+    if (!isObj(e)) return bad('objet attendu.');
+    const m = typeof e.id === 'string' ? /^a([1-9]\d*)$/.exec(e.id) : null;
+    if (!m || seen.has(e.id)) return bad('identifiant invalide ou en double.');
+    seen.add(e.id); maxN = Math.max(maxN, Number(m[1]));
+    if (!EVENT_KINDS.includes(e.kind)) return bad('type invalide.');
+    if (typeof e.time !== 'string' || !TIME_RE.test(e.time)) return bad('heure invalide.');
+    if (!Number.isInteger(e.afterBallots) || e.afterBallots < lastAfter) return bad('position par rapport aux scrutins invalide.');
+    lastAfter = e.afterBallots;
+    if (typeof e.note !== 'string') return bad('note invalide.');
+    const s = e.subject;
+    if (!isObj(s) || !((s.type === 'holder' && ids.has(s.holderId)) || (s.type === 'external' && typeof s.name === 'string'))) return bad('personne concernée invalide.');
+    if (!Array.isArray(e.changes) || e.changes.length === 0) return bad('aucun changement.');
+    for (const c of e.changes) {
+      if (!isObj(c) || !ids.has(c.holderId) || !entryOk(c.before) || !entryOk(c.after)) return bad('changement invalide.');
+    }
+    const p = e.participating;
+    if (!isObj(p) || typeof p.key !== 'string' || !Number.isInteger(p.count) || !Number.isSafeInteger(p.weight)) return bad('totaux invalides.');
+    out.push({
+      id: e.id, kind: e.kind, subject: structuredClone(s), time: e.time, afterBallots: e.afterBallots, note: e.note,
+      changes: e.changes.map((c) => ({ holderId: c.holderId, before: normalizeEntry(c.before), after: normalizeEntry(c.after) })),
+      participating: { key: p.key, count: p.count, weight: p.weight },
+    });
+  });
+  if (nextEventId <= maxN) errors.push('Présences : le compteur d\'événements est incohérent.');
+  return { errors, events: out, nextEventId };
+}
+
+// Proposed new channels for confirmation: [{holderId, reason, after}]. The secretary may change any of them.
+export function proposeEventChanges(attendance, register, { kind, subject }) {
+  const out = [];
+  const add = (holderId, reason, after) => out.push({ holderId, reason, after });
+  const mandantsOf = (match) => Object.entries(attendance.entries)
+    .filter(([, e]) => e.status === 'represented' && e.proxy && match(e.proxy)).map(([id]) => id);
+  if (kind === 'proxy-change') {
+    if (subject.type === 'holder') add(subject.holderId, 'Nouveau mandataire à indiquer.', { status: 'represented', proxy: null });
+  } else if (kind === 'arrival') {
+    if (subject.type === 'holder') add(subject.holderId, 'Participe désormais en personne.', { status: 'present', proxy: null });
+  } else if (kind === 'departure') {
+    if (subject.type === 'holder') {
+      add(subject.holderId, 'N\'est plus présent en séance.', { status: 'absent', proxy: null });
+      for (const id of mandantsOf((p) => p.type === 'holder' && p.holderId === subject.holderId)) {
+        add(id, `Son mandataire ${nameOf(register, subject.holderId)} est parti : le mandat n'est plus effectif.`, { status: 'absent', proxy: null });
+      }
+    } else {
+      for (const id of mandantsOf((p) => p.type === 'external' && p.name === subject.name)) {
+        add(id, `Son mandataire ${subject.name} est parti : le mandat n'est plus effectif.`, { status: 'absent', proxy: null });
+      }
+    }
+  }
+  return out;
+}
+
+// Confirms an event: changes = [{holderId, after:{status, proxy, flags?}}]. Returns {ok, attendance} or {ok:false, error}.
+// Changes that leave the channel as it is are ignored. Acknowledgements are dropped (mandates changed).
+export function recordAttendanceEvent(attendance, register, { kind, subject, time, afterBallots, note = '', changes }) {
+  const ids = new Set(register.holders.map((h) => h.id));
+  if (!EVENT_KINDS.includes(kind)) return { ok: false, error: 'Type d\'événement inconnu.' };
+  if (typeof time !== 'string' || !TIME_RE.test(time)) return { ok: false, error: 'Heure invalide (HH:MM).' };
+  if (!isObj(subject) || !((subject.type === 'holder' && ids.has(subject.holderId)) || (subject.type === 'external' && typeof subject.name === 'string' && subject.name.trim()))) {
+    return { ok: false, error: 'Personne concernée inconnue.' };
+  }
+  const real = [];
+  for (const c of changes ?? []) {
+    if (!ids.has(c.holderId)) return { ok: false, error: `Copropriétaire inconnu « ${c.holderId} ».` };
+    const after = normalizeEntry(c.after);
+    if (!STATUSES.includes(after.status)) return { ok: false, error: 'Statut invalide.' };
+    if (after.proxy?.type === 'holder' && (!ids.has(after.proxy.holderId) || after.proxy.holderId === c.holderId)) return { ok: false, error: 'Mandataire invalide.' };
+    const before = currentEntry(attendance, c.holderId);
+    if (!sameEntry(before, after)) real.push({ holderId: c.holderId, before, after });
+  }
+  if (real.length === 0) return { ok: false, error: 'Aucun changement de présence à enregistrer.' };
+  let next = structuredClone(attendance);
+  for (const c of real) next = setEntry(next, c.holderId, c.after);
+  const t = openingTotals(next, register).participating;
+  const key = register.keys[0] ?? '';
+  const id = `a${next.nextEventId}`;
+  next.nextEventId += 1;
+  next.events.push({
+    id, kind, subject: structuredClone(subject), time, afterBallots, note, changes: real,
+    participating: { key, count: t.count, weight: key ? t.weights[key] : 0 },
+  });
+  return { ok: true, attendance: next };
+}
+
+// Attendance as it was at opening: current entries with the events undone, latest first.
+export function openingEntries(attendance) {
+  const entries = structuredClone(attendance.entries);
+  for (const e of [...attendance.events].reverse()) {
+    for (const c of e.changes) {
+      if (c.before.status === 'absent') delete entries[c.holderId]; else entries[c.holderId] = structuredClone(c.before);
+    }
+  }
+  return entries;
+}
+
+function stateLabel(entry, register) {
+  if (entry.status === 'present') return 'présent';
+  if (entry.status === 'absent') return 'absent';
+  if (!entry.proxy) return 'représenté (mandataire non indiqué)';
+  return `représenté par ${entry.proxy.type === 'holder' ? nameOf(register, entry.proxy.holderId) : entry.proxy.name}`;
+}
+
+// French text of an event for the PV and the event list: {headline, lines}.
+export function describeEvent(event, register) {
+  const who = event.subject.type === 'holder' ? nameOf(register, event.subject.holderId) : event.subject.name;
+  const headline = {
+    arrival: `Arrivée de ${who} à ${event.time.replace(':', ' h ')}`,
+    departure: event.subject.type === 'holder' ? `Départ de ${who} à ${event.time.replace(':', ' h ')}` : `Départ du mandataire ${who} à ${event.time.replace(':', ' h ')}`,
+    'proxy-change': `Changement de mandataire pour ${who} à ${event.time.replace(':', ' h ')}`,
+  }[event.kind];
+  const lines = event.changes.map((c) => `${nameOf(register, c.holderId)} : ${stateLabel(c.before, register)} → ${stateLabel(c.after, register)}`);
+  const p = event.participating;
+  lines.push(`Participants après cet événement : ${p.count} copropriétaire(s)${p.key ? `, ${p.weight} tantièmes (${p.key})` : ''}.`);
+  if (event.note) lines.push(event.note);
+  return { headline, lines };
 }
 
 function nameOf(register, id) {
