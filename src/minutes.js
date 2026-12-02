@@ -14,6 +14,8 @@ export function createEmptyMinutes() {
     closingText: DEFAULT_CLOSING_TEXT,
     closingRemarks: '',
     feuilleExternal: false,
+    // Cosmetic: prints the "réputés ne pas avoir participé" sentence on the bureau resolutions (never changes a count).
+    bureauCorrespondenceSentence: false,
   };
 }
 
@@ -44,5 +46,8 @@ export function validateMinutes(input) {
   }
   if (typeof input.feuilleExternal !== 'boolean') errors.push('Procès-verbal : « feuilleExternal » doit être vrai ou faux.');
   else out.feuilleExternal = input.feuilleExternal;
+  // Added after the first version of the minutes: absent in older backups.
+  if (input.bureauCorrespondenceSentence !== undefined && typeof input.bureauCorrespondenceSentence !== 'boolean') errors.push('Procès-verbal : « bureauCorrespondenceSentence » doit être vrai ou faux.');
+  else out.bureauCorrespondenceSentence = input.bureauCorrespondenceSentence ?? false;
   return errors.length ? { ok: false, errors } : { ok: true, errors: [], minutes: out };
 }

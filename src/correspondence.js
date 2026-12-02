@@ -6,6 +6,7 @@
 // follows later republication, and it does not depend on the working resolution still
 // existing. The original choice is kept as entered; how a form is counted per ballot
 // (applicable, assimilé à défaillant, set aside...) is a separate treatment (ticket 17).
+import { validateDecisions } from './correspondence-treatment.js';
 export const CHOICES = ['pour', 'contre', 'abstention', 'blank', 'ambiguous'];
 export const CHANNELS = ['email', 'post', 'hand', 'other'];
 export const ROUNDS = [1, 2];
@@ -13,7 +14,7 @@ export const ROUNDS = [1, 2];
 export const JOURS_FRANCS_REQUIRED = 3;
 
 export function createEmptyCorrespondence() {
-  return { nextId: 1, forms: [] };
+  return { nextId: 1, forms: [], amendments: {}, treatments: {} };
 }
 
 const isObj = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -91,7 +92,7 @@ export function addForm(correspondence, ctx, fields) {
   const withId = { id: `f${correspondence.nextId}`, ...form };
   return {
     ok: true, form: withId,
-    correspondence: { nextId: correspondence.nextId + 1, forms: [...correspondence.forms, withId] },
+    correspondence: { ...correspondence, nextId: correspondence.nextId + 1, forms: [...correspondence.forms, withId] },
   };
 }
 
@@ -108,7 +109,9 @@ export function updateForm(correspondence, ctx, id, patch) {
 }
 
 export function deleteForm(correspondence, id) {
-  return { ...correspondence, forms: correspondence.forms.filter((f) => f.id !== id) };
+  // Decisions that pointed at the deleted form go with it.
+  const treatments = Object.fromEntries(Object.entries(correspondence.treatments ?? {}).filter(([, t]) => t.formId !== id));
+  return { ...correspondence, forms: correspondence.forms.filter((f) => f.id !== id), treatments };
 }
 
 // Returns { ok, errors (French), correspondence }.
@@ -130,5 +133,7 @@ export function validateCorrespondence(input, ctx) {
     forms.push({ id: f.id, ...clean });
   }
   if (input.nextId <= maxId) return bad('compteur de formulaires incohérent.');
-  return { ok: true, errors: [], correspondence: { nextId: input.nextId, forms } };
+  const dec = validateDecisions(input, forms);
+  if (!dec.ok) return { ok: false, errors: dec.errors };
+  return { ok: true, errors: [], correspondence: { nextId: input.nextId, forms, amendments: dec.amendments, treatments: dec.treatments } };
 }

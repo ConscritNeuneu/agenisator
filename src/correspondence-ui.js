@@ -1,8 +1,14 @@
 // Correspondence forms panel. Logic lives in correspondence.js; text goes in via textContent.
 import { addForm, deleteForm, formLateness, CHOICES, CHANNELS } from './correspondence.js';
+import { compareToEdition } from './publications.js';
+import {
+  correspondenceReview, setAmendmentDecision, clearAmendmentDecision, chooseForm, overrideTreatment, clearTreatmentOverride,
+  amendmentKey,
+} from './correspondence-treatment.js';
 
 const CHOICE_LABELS = { pour: 'Pour', contre: 'Contre', abstention: 'Abstention', blank: 'Blanc', ambiguous: 'Ambigu' };
 const CHANNEL_LABELS = { email: 'Courriel', post: 'Courrier', hand: 'Remis en main propre', other: 'Autre' };
+const TREATMENT_LABELS = { counted: 'Compté', defaillant: 'Assimilé à défaillant', 'set-aside': 'Écarté (présent ou représenté)', 'not-counted': 'Non compté' };
 const frDate = (iso) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso.split('-').reverse().join('/') : iso);
 
 function el(tag, props = {}, ...kids) {
@@ -44,6 +50,90 @@ export function initCorrespondenceUi({ container, getDossier, commit }) {
     fillResolutions();
     syncEmailFields();
     renderList(d);
+    renderTreatment(d);
+  }
+
+  // Treatment per resolution and round: comparison with the notified text, amendment qualification, form choice, override.
+  function renderTreatment(d) {
+    const sel = $('.ct-resolution');
+    const keep = sel.value;
+    fill('.ct-resolution', d.resolutions.items.filter((r) => r.rule !== 'information').map((r) => [r.id, r.title]));
+    if (!sel.value && sel.options.length) sel.value = sel.options[0].value;
+    if (keep && [...sel.options].some((o) => o.value === keep)) sel.value = keep;
+    const body = $('.ct-body');
+    body.replaceChildren();
+    const resolution = d.resolutions.items.find((r) => r.id === sel.value);
+    if (!resolution) return;
+    const round = Number($('.ct-round').value);
+    const apply = (nextCorr) => { commit({ ...getDossier(), correspondence: nextCorr }); refresh(); };
+    const rows = correspondenceReview(d, resolution, { round });
+    if (!rows.length) { body.append(el('p', { textContent: 'Aucun formulaire à traiter pour ce vote.' })); return; }
+    // Text comparison per notified edition used by the forms.
+    const editionIds = [...new Set(rows.flatMap((r) => r.candidates.map((f) => f.editionId)))];
+    for (const id of editionIds) {
+      const edition = d.publications.editions.find((e) => e.id === id);
+      const cmp = compareToEdition(d, edition).items.find((i) => i.id === resolution.id);
+      const box = el('div', { className: 'ct-edition' });
+      box.dataset.edition = id;
+      if (!cmp || cmp.status === 'unchanged') { box.append(el('p', { textContent: `Édition ${edition.number} : texte inchangé depuis la notification.` })); body.append(box); continue; }
+      box.append(el('p', { className: 'ct-modified', textContent: cmp.status === 'added' ? `Édition ${edition.number} : question absente de l'ordre du jour notifié.` : `Édition ${edition.number} : texte modifié depuis la notification. Amendement au sens de l'art. 17-1 A, ou simple correction ?` }));
+      const diff = el('pre', { className: 'ct-diff' });
+      for (const l of cmp.textDiff) if (l.type !== 'same') diff.append(el('div', { textContent: `${l.type === 'added' ? '+ ' : '- '}${l.text}` }));
+      box.append(diff);
+      if (cmp.status === 'modified') {
+        const cur = d.correspondence.amendments?.[amendmentKey(id, resolution.id)];
+        for (const [status, label] of [['amendment', 'Amendement'], ['correction', 'Correction sans amendement']]) {
+          const b = el('button', { type: 'button', className: `ct-qualify ct-${status}`, textContent: label, disabled: cur?.status === status });
+          b.addEventListener('click', () => apply(setAmendmentDecision(getDossier().correspondence, getDossier(), { editionId: id, resolutionId: resolution.id, status }).correspondence));
+          box.append(b);
+        }
+        if (cur) {
+          const b = el('button', { type: 'button', className: 'ct-unqualify', textContent: 'Retirer la qualification' });
+          b.addEventListener('click', () => apply(clearAmendmentDecision(getDossier().correspondence, { editionId: id, resolutionId: resolution.id })));
+          box.append(b);
+        }
+      }
+      body.append(box);
+    }
+    const holderName = (id) => d.register.holders.find((h) => h.id === id)?.name ?? id;
+    for (const row of rows) {
+      const c = row.correspondence;
+      const wrap = el('div', { className: 'ct-row' });
+      wrap.dataset.holder = row.holderId;
+      wrap.append(el('strong', { textContent: holderName(row.holderId) }));
+      wrap.append(el('span', { className: 'ct-treatment', textContent: ` — ${TREATMENT_LABELS[c.treatment]} : ${c.reason}` }));
+      if (row.candidates.length > 1) {
+        const pick = el('select', { className: 'ct-form' });
+        pick.append(el('option', { value: '', textContent: 'Choisir le formulaire…' }));
+        for (const f of row.candidates) pick.append(el('option', { value: f.id, textContent: `${f.id} : ${CHOICE_LABELS[f.choice]}, reçu le ${frDate(f.receivedOn)}` }));
+        pick.value = c.formId ?? '';
+        pick.addEventListener('change', () => {
+          if (pick.value) apply(chooseForm(getDossier().correspondence, { holderId: row.holderId, resolutionId: resolution.id, round, formId: pick.value }).correspondence);
+        });
+        wrap.append(' ', pick);
+      }
+      if (c.formId && c.treatment !== 'set-aside') {
+        const kind = el('select', { className: 'ct-override-kind' });
+        kind.append(el('option', { value: 'counted', textContent: 'Compter' }), el('option', { value: 'defaillant', textContent: 'Assimiler à défaillant' }), el('option', { value: 'not-counted', textContent: 'Ne pas compter' }));
+        const choice = el('select', { className: 'ct-override-choice' });
+        choice.append(el('option', { value: '', textContent: 'Choix du formulaire' }), ...['pour', 'contre', 'abstention'].map((v) => el('option', { value: v, textContent: CHOICE_LABELS[v] })));
+        const reason = el('input', { type: 'text', className: 'ct-override-reason', placeholder: 'Motif (obligatoire)', size: 30 });
+        const err = el('span', { className: 'ct-error', role: 'alert' });
+        const go = el('button', { type: 'button', className: 'ct-override', textContent: 'Décider' });
+        go.addEventListener('click', () => {
+          const r = overrideTreatment(getDossier().correspondence, { holderId: row.holderId, resolutionId: resolution.id, round, formId: c.formId, treatment: kind.value, choice: choice.value || null, reason: reason.value });
+          if (!r.ok) { err.textContent = r.error; return; }
+          apply(r.correspondence);
+        });
+        wrap.append(' ', kind, ' ', choice, ' ', reason, ' ', go, err);
+      }
+      if (c.overridden) {
+        const undo = el('button', { type: 'button', className: 'ct-clear', textContent: 'Revenir au traitement proposé' });
+        undo.addEventListener('click', () => apply(clearTreatmentOverride(getDossier().correspondence, { holderId: row.holderId, resolutionId: resolution.id, round })));
+        wrap.append(' ', undo);
+      }
+      body.append(wrap);
+    }
   }
 
   function renderList(d) {
@@ -85,6 +175,8 @@ export function initCorrespondenceUi({ container, getDossier, commit }) {
   $('.corr-choice-input').replaceChildren(...CHOICES.map((c) => el('option', { value: c, textContent: CHOICE_LABELS[c] })));
   $('.corr-channel').addEventListener('change', syncEmailFields);
   $('.corr-edition').addEventListener('change', fillResolutions);
+  $('.ct-resolution').addEventListener('change', () => renderTreatment(getDossier()));
+  $('.ct-round').addEventListener('change', () => renderTreatment(getDossier()));
   $('.corr-add').addEventListener('click', () => {
     const d = getDossier();
     const r = addForm(d.correspondence, d, {

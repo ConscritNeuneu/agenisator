@@ -35,6 +35,13 @@ function renderBallot(li, b, total) {
     box.append(el('p', 'pv-named', `${label} : ${holderList(b.namedOpposition.holders)}.`));
   }
   if (b.abstainers.length) box.append(el('p', 'pv-named', `Abstentionnistes : ${holderList(b.abstainers)}.`));
+  if (b.correspondence.voters.count) {
+    const n = b.correspondence.voters;
+    box.append(el('p', 'pv-correspondence', `Dont ${n.count} copropriétaire${n.count > 1 ? 's' : ''} ayant voté par correspondance, représentant ${nf(n.weight)} tantièmes.`));
+  }
+  if (b.defaillants.length) {
+    box.append(el('p', 'pv-named pv-defaillants', `Copropriétaires assimilés à défaillants (article 17-1 A, vote favorable par correspondance sur une résolution amendée) : ${holderList(b.defaillants)}.`));
+  }
   if (b.requirement) box.append(el('p', 'pv-requirement', b.requirement));
   box.append(el('p', 'pv-outcome', b.outcomeLabel));
   li.append(box);
@@ -92,6 +99,7 @@ export function renderMinutes(target, pv) {
       }
       li.append(el('p', 'pv-outcome', `Aucune décision n'a été prise sur cette question. Motif : ${item.noDecision.reason}`));
     } else renderBallot(li, item.ballot);
+    if (item.bureauSentence) li.append(el('p', 'pv-bureau-sentence', item.bureauSentence));
     if (item.passerelleNote) li.append(el('p', 'pv-passerelle', item.passerelleNote));
     list.append(li);
   }
@@ -139,7 +147,7 @@ const TEXT_IDS = {
   'pv-reservations': ['reservations'], 'pv-incidents': ['incidents'], 'pv-legal': ['legalRemarks'],
   'pv-closing-text': ['closingText'], 'pv-closing-remarks': ['closingRemarks'],
 };
-const BOOL_IDS = { 'pv-syndic-is-secretary': ['roles', 'syndicIsSecretary'], 'pv-additional-syndic': ['roles', 'additionalSyndicBlock'], 'pv-feuille-external': ['feuilleExternal'] };
+const BOOL_IDS = { 'pv-syndic-is-secretary': ['roles', 'syndicIsSecretary'], 'pv-additional-syndic': ['roles', 'additionalSyndicBlock'], 'pv-feuille-external': ['feuilleExternal'], 'pv-bureau-sentence': ['bureauCorrespondenceSentence'] };
 
 // Editing form and preview. Handlers read fresh state at event time (getDossier).
 export function initMinutesUi({ getDossier, commit }) {
