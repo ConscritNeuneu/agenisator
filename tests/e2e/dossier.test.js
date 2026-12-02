@@ -289,10 +289,10 @@ test('printed agenda and minutes: A4, totals, no votes in the agenda, no overrid
   assert.match(at, /Fin du tableau/);
   assert.match(at, /135 000 euros/);
   assert.doesNotMatch(at, /Pour|Contre|Abstention|Adoptée|Rejetée|MOTIF-INTERNE/);
-  // drafts stay on the agenda: the accounts group is 6-A to 6-C
-  assert.match(at, /\b6-A\./);
-  assert.match(at, /\b6-C\./);
-  assert.doesNotMatch(at, /6-D/);
+  // drafts are left out of the agenda: the accounts group (r8 is a draft) is 3-A and 3-B
+  assert.match(at, /\b3-A\./);
+  assert.match(at, /\b3-B\./);
+  assert.doesNotMatch(at, /3-C/);
 
   // Minutes
   await ff.click('#pv-open');

@@ -2,25 +2,36 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildAgenda } from '../../src/agenda.js';
 import { createEmptyDossier } from '../../src/dossier.js';
-import { insertResolution, groupWithNext } from '../../src/resolutions.js';
+import { insertResolution, groupWithNext, numberResolutions } from '../../src/resolutions.js';
 
 function dossierWith(fields) {
   let d = createEmptyDossier();
   d.building = { name: 'Résidence Test', address: '1 rue Exemple' };
   d.meeting = { ...d.meeting, date: '2026-03-10', place: 'Salle', host: 'M. Hôte', openingTime: '18:00', accountingYear: 2025, budgetYear: 2026 };
   let list = d.resolutions;
-  for (const f of fields) list = insertResolution(list, list.items.length, f).list;
+  for (const f of fields) list = insertResolution(list, list.items.length, { completion: 'ready', ...f }).list;
   d.resolutions = list;
   return d;
 }
 
-test('agenda includes drafts, numbers items and keeps meeting details', () => {
-  const d = dossierWith([{ title: 'Budget', rule: 'art24', completion: 'draft' }, { title: 'Travaux', rule: 'art25' }]);
+test('agenda leaves out drafts, keeps other states and carries meeting details', () => {
+  const d = dossierWith([{ title: 'Budget', rule: 'art24', completion: 'draft' }, { title: 'Travaux', rule: 'art25' }, { title: 'Fait', completion: 'done' }]);
   const a = buildAgenda(d);
   assert.equal(a.header.buildingName, 'Résidence Test');
   assert.equal(a.header.date, '2026-03-10');
-  assert.deepEqual(a.items.map((i) => [i.label, i.title]), [['1', 'Budget'], ['2', 'Travaux']]);
-  assert.match(a.items[1].procedure, /article 25/);
+  assert.deepEqual(a.items.map((i) => [i.label, i.title]), [['1', 'Travaux'], ['2', 'Fait']]);
+  assert.deepEqual(a.omittedDrafts.map((x) => x.title), ['Budget']);
+  assert.match(a.items[0].procedure, /article 25/);
+});
+
+test('agenda numbering matches the PV numbering with a draft in the middle and one inside a group', () => {
+  let d = dossierWith([{ title: 'A' }, { title: 'D1', completion: 'draft' }, { title: 'B' }, { title: 'C' }, { title: 'D2', completion: 'draft' }, { title: 'E' }]);
+  d.resolutions = groupWithNext(d.resolutions, d.resolutions.items[2].id).list; // B + C
+  d.resolutions = groupWithNext(d.resolutions, d.resolutions.items[3].id).list; // B + C + D2
+  const a = buildAgenda(d);
+  assert.deepEqual(a.items.map((i) => [i.label, i.title]), [['1', 'A'], ['2-A', 'B'], ['2-B', 'C'], ['3', 'E']]);
+  const pv = numberResolutions(d.resolutions, (r) => r.completion !== 'draft').map((n) => [n.label, d.resolutions.items.find((r) => r.id === n.id).title]);
+  assert.deepEqual(a.items.map((i) => [i.label, i.title]), pv);
 });
 
 test('procedure lines follow the samples: majority condition, passerelle mention and special key', () => {

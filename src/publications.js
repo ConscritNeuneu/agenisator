@@ -2,7 +2,7 @@
 // dossier.publications = { nextId, editions: [{ id:'e<n>', number, notifiedAt, createdAt,
 //   header, items:[{ id, label, title, text, rule, groupId }] }] }
 // An edition holds copies only: later working edits or deletions never touch it.
-import { buildAgenda } from './agenda.js';
+import { buildAgenda, isOnAgenda, draftsOmitted } from './agenda.js';
 import { isObj } from './util.js';
 
 export function createEmptyPublications() {
@@ -45,16 +45,18 @@ const sameContent = (edition, content) => {
   return JSON.stringify({ header: edition.header, items: edition.items }) === JSON.stringify({ ...content, items });
 };
 
-// Returns { status: 'created'|'unchanged'|'needs-confirmation'|'invalid', publications, edition?, error? }.
+// Returns { status: 'created'|'unchanged'|'needs-confirmation'|'invalid', publications, edition?, error?, omittedDrafts }.
+// omittedDrafts lists the drafts left out (a non-blocking nudge for the UI).
 // Never mutates its input. Unchanged content (compared with the latest edition) creates nothing.
 export function publishAgenda(publications, dossier, { notifiedAt, now, confirmNewEdition = false }) {
   if (typeof notifiedAt !== 'string' || !isRealDate(notifiedAt)) {
     return { status: 'invalid', publications, error: 'Indiquez une date de notification valide avant de publier.' };
   }
   const content = snapshotContent(dossier);
+  const omittedDrafts = draftsOmitted(dossier);
   const latest = publications.editions[publications.editions.length - 1];
-  if (latest && sameContent(latest, content)) return { status: 'unchanged', publications, edition: latest };
-  if (latest && !confirmNewEdition) return { status: 'needs-confirmation', publications };
+  if (latest && sameContent(latest, content)) return { status: 'unchanged', publications, edition: latest, omittedDrafts };
+  if (latest && !confirmNewEdition) return { status: 'needs-confirmation', publications, omittedDrafts };
   const edition = {
     id: `e${publications.nextId}`,
     number: publications.editions.length + 1,
@@ -64,6 +66,7 @@ export function publishAgenda(publications, dossier, { notifiedAt, now, confirmN
   };
   return {
     status: 'created',
+    omittedDrafts,
     edition,
     publications: { nextId: publications.nextId + 1, editions: [...publications.editions, edition] },
   };
@@ -96,7 +99,8 @@ export function diffLines(oldText, newText) {
 export function compareToEdition(dossier, edition) {
   const notified = new Map(edition.items.map((i) => [i.id, i]));
   const seen = new Set();
-  const items = dossier.resolutions.items.map((r) => {
+  // A resolution moved back to draft is off the agenda: it counts as removed from the edition.
+  const items = dossier.resolutions.items.filter(isOnAgenda).map((r) => {
     const n = notified.get(r.id) ?? null;
     seen.add(r.id);
     const working = { title: r.title, text: r.text, rule: r.rule };

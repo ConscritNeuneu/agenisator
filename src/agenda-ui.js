@@ -1,6 +1,6 @@
 // DOM for the agenda preview/print. Read-only: never commits or saves anything.
 // Entered content is only put into the page with textContent.
-import { buildAgenda } from './agenda.js';
+import { buildAgenda, draftsNote } from './agenda.js';
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -75,8 +75,13 @@ export function mountAgendaPreview({ container, openButton, closeButton, printBu
     container.hidden = !open;
     document.body.classList.toggle('agenda-previewing', open);
   };
+  const note = container.querySelector('.agenda-drafts-note');
   const show = (agenda) => {
     renderAgenda(page, agenda);
+    // Screen-only note (it sits in the actions bar, which is not printed).
+    const omitted = agenda.omittedDrafts ?? [];
+    note.hidden = !omitted.length;
+    note.textContent = omitted.length ? draftsNote(omitted) : '';
     setOpen(true);
   };
   openButton.addEventListener('click', () => show(buildAgenda(getDossier())));

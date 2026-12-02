@@ -33,6 +33,7 @@ test('amended text turns a favourable form into a défaillant named in the PV; t
   await ff.click('#add-resolution');
   await setInput('.res-title', 'Budget');
   await setInput('.res-text', 'Texte notifié');
+  await ff.run("const c = document.querySelector('.res-completion'); c.value = 'ready'; c.dispatchEvent(new Event('change', {bubbles: true}));");
   await setInput('.pub-date', '2026-08-01');
   await ff.click('.pub-publish');
   // Gamma (h3) sent a favourable form; Alpha and Beta are present.
