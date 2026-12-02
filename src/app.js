@@ -1,6 +1,7 @@
 // Browser UI. Voting and validation logic live in other modules.
 import { createEmptyDossier, validateDossier } from './dossier.js';
 import { loadDossier, saveDossier } from './storage.js';
+import { initRegisterUi } from './register-ui.js';
 import { exportDossier, parseBackup } from './backup.js';
 
 const $ = (id) => document.getElementById(id);
@@ -8,6 +9,7 @@ const storage = window.localStorage;
 
 let dossier;
 let pendingImport = null;
+let registerUi;
 
 const FIELDS = [
   ['building-name', 'building', 'name', 'text'],
@@ -117,6 +119,7 @@ function confirmImport() {
   dossier = replacement;
   closePreview();
   render();
+  registerUi.refresh();
   notify('Dossier restauré.', 'info');
 }
 
@@ -132,6 +135,7 @@ function init() {
     }
   }
   render();
+  registerUi = initRegisterUi({ getDossier: () => dossier, commit: persist, notify });
   $('dossier-form').addEventListener('input', onEdit);
   $('export-button').addEventListener('click', exportCurrent);
   $('import-file').addEventListener('change', onImportFile);

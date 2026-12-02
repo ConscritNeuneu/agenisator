@@ -1,0 +1,124 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { parseRegisterCsv, exportRegisterCsv, validateRegister, createEmptyRegister, applyRegister } from '../../src/register.js';
+import { createEmptyDossier, validateDossier } from '../../src/dossier.js';
+
+const HEAD = 'Nom du copropriétaire;Numéro des lots;Tantièmes Généraux';
+
+test('parses a simple register with stable holder IDs and text lots', () => {
+  const r = parseRegisterCsv(`${HEAD}\nDupont;001,002;150\nMartin;3;250\n`);
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.register.keys, ['Tantièmes Généraux']);
+  assert.deepEqual(r.register.holders.map((h) => h.id), ['h1', 'h2']);
+  assert.deepEqual(r.register.holders[0].lots, ['001', '002']);
+  assert.equal(r.register.holders[0].weights['Tantièmes Généraux'], 150);
+  assert.equal(r.summary.ownerCount, 2);
+  assert.deepEqual(r.summary.totals, { 'Tantièmes Généraux': 400 });
+});
+
+test('accepts BOM, CRLF, quoted cells with doubled quotes, separators and newlines', () => {
+  const csv = '﻿' + `${HEAD};Tantièmes Ascenseur\r\n"Dupont ""Jo""; fils";"1,2";10;5\r\n"Mar\ntin";3;20;0\r\n`;
+  const r = parseRegisterCsv(csv);
+  assert.equal(r.ok, true, JSON.stringify(r.errors));
+  assert.equal(r.register.holders[0].name, 'Dupont "Jo"; fils');
+  assert.deepEqual(r.register.holders[0].lots, ['1', '2']);
+  assert.equal(r.register.holders[1].name, 'Mar\ntin');
+  assert.deepEqual(r.summary.totals, { 'Tantièmes Généraux': 30, 'Tantièmes Ascenseur': 5 });
+});
+
+test('equal names are different holders', () => {
+  const r = parseRegisterCsv(`${HEAD}\nDupont;1;10\nDupont;2;10\n`);
+  assert.equal(r.ok, true);
+  assert.notEqual(r.register.holders[0].id, r.register.holders[1].id);
+});
+
+function errs(csv) { const r = parseRegisterCsv(csv); assert.equal(r.ok, false); return r.errors; }
+
+test('reports errors with row and column context', () => {
+  let e = errs(`${HEAD}\n;1;10\n`);
+  assert.deepEqual([e[0].row, e[0].column, e[0].code], [2, 'Nom du copropriétaire', 'missing-name']);
+  e = errs(`${HEAD}\nA;;10\n`);
+  assert.deepEqual([e[0].row, e[0].column, e[0].code], [2, 'Numéro des lots', 'missing-lots']);
+  e = errs(`${HEAD}\nA;1;\n`);
+  assert.deepEqual([e[0].row, e[0].column, e[0].code], [2, 'Tantièmes Généraux', 'blank-weight']);
+  for (const bad of ['-5', '1.5', 'abc', '99999999999']) {
+    e = errs(`${HEAD}\nA;1;${bad}\n`);
+    assert.equal(e[0].column, 'Tantièmes Généraux', bad);
+    assert.match(e[0].code, /invalid-weight|weight-out-of-range/, bad);
+  }
+  e = errs(`${HEAD}\nA;1;5\nB;1;6\n`);
+  assert.equal(e[0].code, 'lot-conflict');
+  assert.equal(e[0].row, 3);
+  assert.match(e[0].message, /lot 1/i);
+  e = errs(`${HEAD}\nA;1;5\nA;1;5\n`);
+  assert.equal(e[0].code, 'duplicate-row');
+  assert.equal(e[0].row, 3);
+});
+
+test('header errors: duplicate, missing required, blank', () => {
+  assert.equal(errs(`${HEAD};Tantièmes Généraux\nA;1;1;1\n`)[0].code, 'duplicate-header');
+  assert.equal(errs('Nom;Numéro des lots;Tantièmes Généraux\nA;1;1\n')[0].code, 'bad-header');
+  assert.equal(errs('Nom du copropriétaire;Numéro des lots\nA;1\n')[0].code, 'bad-header');
+  assert.equal(errs(`${HEAD};\nA;1;1;1\n`)[0].code, 'blank-header');
+});
+
+test('wrong cell count, unterminated quote, empty file', () => {
+  assert.equal(errs(`${HEAD}\nA;1\n`)[0].code, 'cell-count');
+  assert.equal(errs(`${HEAD}\n"A;1;5\n`)[0].code, 'bad-csv');
+  assert.equal(errs('')[0].code, 'empty');
+  assert.equal(errs(`${HEAD}\n`)[0].code, 'no-holders');
+});
+
+test('general-key zero is flagged for review but valid; explicit zero required', () => {
+  const r = parseRegisterCsv(`${HEAD}\nA;1;0\nB;2;10\n`);
+  assert.equal(r.ok, true);
+  assert.equal(r.warnings.length, 1);
+  assert.equal(r.warnings[0].row, 2);
+  assert.equal(r.warnings[0].code, 'general-zero');
+});
+
+test('export is quoted CSV and round-trips identically; formulas stay text', () => {
+  const csv = `${HEAD};Tantièmes Ascenseur\n"=1+1;x";"001,002";10;0\n"+cmd ""q""";"3";20;7\n`;
+  const r = parseRegisterCsv(csv);
+  assert.equal(r.ok, true);
+  const out = exportRegisterCsv(r.register);
+  assert.equal(out.charCodeAt(0), 0xfeff);
+  assert.match(out, /"=1\+1;x"/);
+  const r2 = parseRegisterCsv(out);
+  assert.equal(r2.ok, true);
+  assert.deepEqual(r2.register, r.register);
+  assert.equal(exportRegisterCsv(r2.register), out);
+  assert.equal(r2.register.holders[0].name, '=1+1;x');
+});
+
+test('validateRegister rejects broken shapes', () => {
+  assert.equal(validateRegister(createEmptyRegister()).ok, true);
+  assert.equal(validateRegister({ keys: [], holders: [] }).ok, true);
+  assert.equal(validateRegister({ keys: ['A'], holders: [] }).ok, false);
+  assert.equal(validateRegister({ keys: ['Tantièmes Généraux'], holders: [{ id: 'h1', name: 'x', lots: ['1'], weights: {} }] }).ok, false);
+});
+
+test('dossier carries a register; older dossiers without one get an empty register', () => {
+  const d = createEmptyDossier();
+  assert.deepEqual(d.register, createEmptyRegister());
+  const { register, ...old } = d;
+  const v = validateDossier(old);
+  assert.equal(v.ok, true);
+  assert.deepEqual(v.dossier.register, createEmptyRegister());
+  const parsed = parseRegisterCsv(`${HEAD}\nA;1;10\n`);
+  const withReg = { ...d, register: parsed.register };
+  assert.deepEqual(validateDossier(withReg).dossier.register, parsed.register);
+  assert.equal(validateDossier({ ...d, register: { keys: ['x'], holders: 3 } }).ok, false);
+});
+
+test('applyRegister keeps text, building and meeting details; replaces register only', () => {
+  const d = createEmptyDossier();
+  d.building.name = 'Rés';
+  d.meeting.place = 'Salle';
+  const parsed = parseRegisterCsv(`${HEAD}\nA;1;10\n`);
+  const next = applyRegister(d, parsed.register);
+  assert.equal(next.building.name, 'Rés');
+  assert.equal(next.meeting.place, 'Salle');
+  assert.deepEqual(next.register, parsed.register);
+  assert.deepEqual(d.register, createEmptyRegister());
+});
