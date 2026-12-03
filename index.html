@@ -35,6 +35,7 @@
       <label>Heure d'ouverture <input id="meeting-opening" name="meeting.openingTime" type="text" data-fr="time"></label>
       <label>Heure de clôture <input id="meeting-closing" name="meeting.closingTime" type="text" data-fr="time"></label>
       <label>Exercice comptable <input id="meeting-accounting-year" name="meeting.accountingYear" type="number" min="1900" max="2200" step="1"></label>
+      <label>Titre courant (pied de page des impressions) <input id="meeting-running-title" name="meeting.runningTitle" type="text"></label>
       <label>Année du budget <input id="meeting-budget-year" name="meeting.budgetYear" type="number" min="1900" max="2200" step="1"></label>
     </fieldset>
   </form>
@@ -161,6 +162,7 @@
       <p class="agenda-drafts-note" hidden></p>
       <ul class="agenda-warnings" hidden></ul>
     </div>
+    <p class="print-help"></p>
     <div class="agenda-page"></div>
   </section>
 
@@ -189,6 +191,7 @@
       <button id="pv-close" type="button">Fermer l'aperçu</button>
     </div>
     <div id="pv-warnings" role="alert" class="pv-warnings" hidden></div>
+    <p class="print-help"></p>
     <div class="pv-page"></div>
   </section>
 

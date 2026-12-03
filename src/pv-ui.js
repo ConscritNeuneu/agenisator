@@ -3,7 +3,9 @@
 import { buildMinutes } from './pv.js';
 import { pvVoteLines } from './vote-wording.js';
 import { completeVotedDrafts } from './ballots.js';
-import { setPrintPreview } from './print-preview.js';
+import { setPrintPreview, setPreviewTitle } from './print-preview.js';
+import { wrapInFrame } from './print-frame.js';
+import { runningTitle } from './running-title.js';
 import { renderBlocks } from './agenda-ui.js';
 import { createEmptyMinutes } from './minutes.js';
 
@@ -221,17 +223,21 @@ export function initMinutesUi({ getDossier, commit, afterFix = () => {} }) {
       if (commit(completeVotedDrafts(getDossier()))) afterFix();
     });
     renderMinutes(page, pv);
+    const title = runningTitle({ runningTitle: getDossier().meeting.runningTitle, date: pv.header.date, accountingYear: pv.header.accountingYear });
+    wrapInFrame(page, title);
+    return title;
   }
   // Rebuild only a preview that is already open, keeping the scroll position.
   function rebuild() {
     if (container.hidden) return;
     const y = window.scrollY;
-    showPreview();
+    setPreviewTitle(showPreview());
     window.scrollTo(window.scrollX, y);
   }
   $('pv-open').addEventListener('click', () => {
-    showPreview();
+    const title = showPreview();
     setOpen(true);
+    setPreviewTitle(title);
   });
   $('pv-close').addEventListener('click', () => setOpen(false));
   $('pv-print').addEventListener('click', () => window.print());

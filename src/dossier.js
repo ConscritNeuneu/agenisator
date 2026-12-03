@@ -30,6 +30,8 @@ export function createEmptyDossier() {
       closingTime: '',
       accountingYear: null,
       budgetYear: null,
+      // Footer and document title of printouts; empty means the computed default (running-title.js).
+      runningTitle: '',
     },
     // Working list of resolutions (ticket 6).
     resolutions: emptyResolutionList(),
@@ -164,6 +166,7 @@ export function validateDossier(input) {
   if (typeof meeting.date !== 'string' || (meeting.date !== '' && !isRealDate(meeting.date))) {
     errors.push('Réunion : la date doit être une date réelle au format AAAA-MM-JJ.');
   }
+  if (meeting.runningTitle !== undefined && typeof meeting.runningTitle !== 'string') errors.push('Réunion : le titre courant doit être du texte.');
   for (const f of ['openingTime', 'closingTime']) {
     if (typeof meeting[f] !== 'string' || (meeting[f] !== '' && !isTime(meeting[f]))) {
       errors.push(`Réunion : l'heure « ${f} » doit être au format HH:MM.`);
@@ -242,6 +245,7 @@ export function validateDossier(input) {
         closingTime: meeting.closingTime,
         accountingYear: meeting.accountingYear,
         budgetYear: meeting.budgetYear,
+        runningTitle: meeting.runningTitle ?? '',
       },
       resolutions,
       attendance,

@@ -1,7 +1,9 @@
 // DOM for the agenda preview/print. Read-only: never commits or saves anything.
 // Entered content is only put into the page with textContent.
 import { buildAgenda, draftsNote } from './agenda.js';
-import { setPrintPreview } from './print-preview.js';
+import { setPrintPreview, setPreviewTitle } from './print-preview.js';
+import { wrapInFrame } from './print-frame.js';
+import { runningTitle } from './running-title.js';
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -81,6 +83,8 @@ export function mountAgendaPreview({ container, openButton, closeButton, printBu
   const show = (agenda, from = 'live') => {
     source = from;
     renderAgenda(page, agenda);
+    const title = runningTitle({ runningTitle: getDossier().meeting.runningTitle, date: agenda.header.date, accountingYear: agenda.header.accountingYear });
+    wrapInFrame(page, title);
     // Screen-only note (it sits in the actions bar, which is not printed).
     const omitted = agenda.omittedDrafts ?? [];
     note.hidden = !omitted.length;
@@ -90,6 +94,7 @@ export function mountAgendaPreview({ container, openButton, closeButton, printBu
     list.hidden = !warns.length;
     list.replaceChildren(...warns.map((w) => el('li', '', w)));
     setOpen(true);
+    setPreviewTitle(title);
   };
   // Refresh an open live agenda after a change; a published edition is left untouched.
   const rebuild = () => {
