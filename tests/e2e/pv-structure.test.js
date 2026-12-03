@@ -79,7 +79,7 @@ test('PV print: title, opening, five attendance groups, constitution, late arriv
     /Sont présents ou représentés : 2\/5 copropriétaires représentant 5 500\/10 024 tantièmes\./,
     /Copropriétaires absents et non représentés : 2\/5 copropriétaires représentant 3 024\/10 024 tantièmes : LEROY \(1 000\), ROBERT \(2 024\)/,
     /L'assemblée générale, se trouvant régulièrement constituée avec 5 500\/10 024 tantièmes généraux et 2\/5 copropriétaires présents ou représentés, peut valablement délibérer\./,
-    /Copropriétaires arrivés en cours d'assemblée : Arrivée au vote 2 : ROBERT \(2 024\)/,
+    /Copropriétaires arrivés en cours d'assemblée : Arrivée au vote 02 : ROBERT \(2 024\)/,
     /Arrivée de ROBERT\. La feuille de présence fait désormais état de 7 524\/10 024 tantièmes généraux et 3\/5 copropriétaires présents ou représentés\./,
     /La feuille de présence, certifiée par le président de séance, est annexée au présent procès-verbal\./,
     /Sur interpellation du Président, personne ne demandant la parole, la séance est levée à 21 h 15\./,

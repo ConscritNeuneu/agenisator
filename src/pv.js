@@ -1,7 +1,7 @@
 // Pure model of the printed procès-verbal. No DOM, no storage. Reads recorded snapshots only:
 // edits to the working resolutions or later attendance changes never rewrite a recorded ballot.
 // Deliberately carries no override data: that stays in the interface and the JSON.
-import { numberResolutions, RULES } from './resolutions.js';
+import { numberResolutions, RULES, printLabel } from './resolutions.js';
 import { openingTotals, openingEntries, eventAnchorIndex } from './attendance.js';
 import { parseText } from './richtext.js';
 import { passerelleStatus } from './passerelle.js';
@@ -17,13 +17,20 @@ const lines = (s) => s.split('\n').map((l) => l.trim()).filter(Boolean);
 
 // "Majorité requise : N tantièmes (article X)": N is read from the frozen calculation thresholds
 // (voting.js computes the smallest integer that meets each condition). The art. 26 line adds the headcount.
-const requiredOf = (th) => th?.required;
+const requiredOf = (th) => (th?.required === undefined ? '' : nf(th.required));
+// `k` names a non-general key (" ascenseur"); the figures already come from that key's own college.
 const REQUIREMENTS = {
-  art24: (c) => `Majorité requise : ${requiredOf(c.thresholds.adoption)} tantièmes (article 24)`,
-  art25: (c) => `Majorité requise : ${requiredOf(c.thresholds.adoption)} tantièmes (article 25)`,
-  art26: (c) => `Majorité requise : ${requiredOf(c.thresholds.adoptionWeight)} tantièmes et plus de la moitié des ${c.N} copropriétaires, soit au moins ${requiredOf(c.thresholds.adoptionHeadcount)} (article 26)`,
-  'art26-1': (c) => `Majorité requise : ${requiredOf(c.thresholds.adoption)} tantièmes (article 26-1)`,
-  unanimity: (c) => `Majorité requise : ${requiredOf(c.thresholds.adoption)} tantièmes (unanimité)`,
+  art24: (c, k) => `Majorité requise : ${requiredOf(c.thresholds.adoption)} tantièmes${k} (article 24)`,
+  art25: (c, k) => `Majorité requise : ${requiredOf(c.thresholds.adoption)} tantièmes${k} (article 25)`,
+  art26: (c, k) => `Majorité requise : ${requiredOf(c.thresholds.adoptionWeight)} tantièmes${k} et plus de la moitié des ${nf(c.N)} copropriétaires, soit au moins ${requiredOf(c.thresholds.adoptionHeadcount)} (article 26)`,
+  'art26-1': (c, k) => `Majorité requise : ${requiredOf(c.thresholds.adoption)} tantièmes${k} (article 26-1)`,
+  unanimity: (c, k) => `Majorité requise : ${requiredOf(c.thresholds.adoption)} tantièmes${k} (unanimité)`,
+};
+// "Tantièmes Ascenseur" / "Ascenseur" -> " ascenseur"; empty for the general key.
+const keyPhrase = (key) => {
+  if (!key || key.general) return '';
+  const name = String(key.name ?? '').trim().replace(/^tantièmes\s+/i, '');
+  return name ? ` ${name.charAt(0).toLowerCase()}${name.slice(1)}` : '';
 };
 // Cosmetic sentence for bureau resolutions (kind 'bureau') (checkbox in the minutes form). Never used in any count.
 const BUREAU_SENTENCE = 'Les copropriétaires ayant voté par correspondance sont réputés ne pas avoir participé au vote.';
@@ -70,7 +77,7 @@ export function summarize(snapshot) {
     abstainers,
     // Named lists per choice, for wording that lets the caller choose which lines carry names.
     holders: { pour, contre, abstention: abstainers },
-    requirement: (REQUIREMENTS[snapshot.votingRule] ?? (() => ''))(withRequiredFigures(c)),
+    requirement: (REQUIREMENTS[snapshot.votingRule] ?? (() => ''))(withRequiredFigures(c), keyPhrase(snapshot.key)),
   };
 }
 
@@ -212,6 +219,7 @@ export function buildMinutes(dossier) {
       rule: s.rule,
       time: s.time,
       round: s.round ?? 1,
+      roundHeading: second ? `Second vote (article ${article})` : null,
       roundLabel: second ? `Second vote immédiat (article ${article})` : first ? `Premier vote (article ${articleOf(s.rule)})` : null,
       passerelleNote: !second && article && skips.has(s.resolutionId) && s.calculation?.passerelle?.eligible
         ? `Second vote (article ${article}) non organisé : ${skips.get(s.resolutionId)}` : null,
@@ -262,6 +270,30 @@ export function buildMinutes(dossier) {
     item.council = summarizeCouncil(ballots, review);
   }
 
+  // Layout data: one band per agenda number, group members as sub-headings, information boxes.
+  const printedItems = items.filter((it) => it.kind !== 'event');
+  const infoOnly = new Map();
+  for (const it of printedItems) {
+    const n = parseInt(it.label, 10);
+    infoOnly.set(n, (infoOnly.get(n) ?? true) && it.kind === 'information');
+  }
+  const bandSeen = new Set();
+  const lastInfo = new Map();
+  for (const it of printedItems) if (it.kind === 'information') lastInfo.set(parseInt(it.label, 10), it);
+  for (const it of printedItems) {
+    const n = parseInt(it.label, 10);
+    it.number = n;
+    it.letter = /-([A-Z])$/.exec(it.label)?.[1] ?? null;
+    it.printLabel = printLabel(it.label);
+    it.band = !bandSeen.has(n);
+    bandSeen.add(n);
+    if (it.kind === 'information') {
+      const all = infoOnly.get(n) && it.letter;
+      // An all-information group gets one plural box, after its last member.
+      it.infoBox = all ? (lastInfo.get(n) === it ? 'plural' : null) : 'singular';
+    }
+  }
+
   // The attendance list is the opening attendance: later events are printed in the proceedings.
   const opening = { ...dossier.attendance, entries: openingEntries(dossier.attendance) };
   const totals = openingTotals(opening, register);
@@ -292,7 +324,7 @@ export function buildMinutes(dossier) {
       const p = c.after.status === 'represented' ? c.after.proxy : null;
       return { name: holderName(c.holderId), weight: weightOf(c.holderId), proxy: p ? (p.type === 'holder' ? holderName(p.holderId) : p.name) : null };
     });
-    return { label: it.beforeLabel ? `Arrivée au vote ${it.beforeLabel}` : 'Arrivée après le dernier vote', people };
+    return { label: it.beforeLabel ? `Arrivée au vote ${printLabel(it.beforeLabel)}` : 'Arrivée après le dernier vote', people };
   }).filter((a) => a.people.length);
 
   const warnings = [];

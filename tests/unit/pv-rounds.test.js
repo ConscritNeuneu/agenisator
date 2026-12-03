@@ -84,7 +84,7 @@ test('the required majority line reads the figures frozen in the calculation thr
   const d = vote(setup([90, 60, 80, 70], [res('r1', 'art24')]), 'r1', { h1: 'pour', h2: 'pour', h3: 'pour', h4: 'pour' });
   const snap = d.ballots.items[0];
   snap.calculation.thresholds.adoption.required = 9999;
-  assert.match(buildMinutes(d).items[0].ballot.requirement, /9999 tantièmes \(article 24\)/);
+  assert.match(buildMinutes(d).items[0].ballot.requirement, /9 999 tantièmes \(article 24\)/);
 });
 
 test('a snapshot recorded before thresholds carried their figures still prints the same requirement', () => {

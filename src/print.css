@@ -39,12 +39,22 @@
 .pv-item p { overflow-wrap: anywhere; }
 .pv-item h3 { font-size: 1.05em; margin: 0 0 .3em; break-after: avoid; }
 .pv-head { break-inside: avoid; }
-.pv-ballot { margin-top: .4em; }
-.pv-candidate { margin: .5em 0 .5em 1em; }
-.pv-candidate h4 { margin: 0 0 .2em; break-after: avoid; }
+.pv-ballot { margin-top: .4em; break-inside: avoid; }
+.pv-band { background: #d9d9d9; font-weight: bold; text-transform: uppercase; letter-spacing: .03em; padding: .15em .5em; margin: 0 0 .5em; break-after: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+/* Small caps are emulated with uppercase: the font's real small-cap glyphs are not extractable from the PDF (search, copy). */
+.pv-item h3.pv-title-line, .pv-item h3.pv-sub { text-transform: uppercase; font-weight: bold; font-size: .98em; }
+.pv-agenda-reference { font-style: italic; margin: 0 0 .3em; }
+.pv-vote-line { display: grid; grid-template-columns: 14em 1fr; gap: 0 .6em; text-align: left; }
+.pv-vote-label { font-weight: bold; }
+.pv-result-box { border: 1px solid #000; text-align: center; margin: .5em auto 0; padding: .3em .6em; break-inside: avoid; }
+.pv-result-box p { margin: .1em 0; }
+.pv-council-heading { font-weight: bold; margin: .6em 0 .2em; break-after: avoid; }
+.pv-council-list { margin: 0; padding-left: 1.5em; }
+.pv-candidate-name { font-weight: bold; margin: .2em 0; break-after: avoid; }
+.pv-candidate { margin: 0 0 .6em; break-inside: avoid; }
 .pv-count, .pv-named { margin: .15em 0; overflow-wrap: anywhere; }
-.pv-requirement { break-after: avoid; text-align: center; margin: .5em 0 0; }
-.pv-outcome { text-align: center; font-weight: bold; margin: .2em 0 0; }
+.pv-requirement { break-after: avoid; text-align: center; }
+.pv-outcome { text-align: center; font-weight: bold; }
 .pv-section { font-size: 1.1em; margin: 1.2em 0 .4em; break-after: avoid; }
 .pv-title { text-align: center; font-weight: bold; text-transform: uppercase; hyphens: none; margin: 0 0 1.2em; }
 .pv-title p { margin: 0; }
@@ -63,7 +73,7 @@
 @media print {
   body[data-print-preview="pv"] > *:not(#pv-preview) { display: none !important; }
   body[data-print-preview="pv"] { max-width: none; margin: 0; padding: 0; font-family: "EB Garamond", Garamond, "Linux Libertine O", serif; font-size: 11pt; text-align: justify; hyphens: auto; font-variant-ligatures: none; color: #000; }
-  .pv-warnings { display: none; }
+  .pv-warnings, .pv-screen-only { display: none; }
 }
 @media print { dialog { display: none !important; } }
 @media print { .res-insert-row, .ev-item { display: none !important; } }
