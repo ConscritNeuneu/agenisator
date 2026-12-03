@@ -1,6 +1,9 @@
 // Pure resolution working list. No DOM, no storage, no voting maths.
 // List shape: { nextId, items: [{ id, title, text, rule, keyId, recurrent, completion, groupId, templateId, passerelle, competitionId, kind? }] }
 // IDs are "r<number>" from a counter that never goes back, so they stay stable.
+// Section headings (intertitres): list.sections = [{ id: "s<n>", title, beforeId }], optional (absent when none).
+// A heading precedes the resolution `beforeId` (null = end of the list); `items` never holds headings.
+// list.nextSectionId (optional) is a counter that never goes back. The array is kept in display order.
 // Grouping: items sharing the same non-null groupId ("g<number>") form one group.
 // Group names: list.groupTitles = { [groupId]: string }, optional (absent when no group has a name).
 // A group is always a run of consecutive items of 2 to 26 members. Grouping affects
@@ -140,6 +143,7 @@ export function groupWithNext(list, id) {
   if (i === list.items.length - 1) return { ok: false, error: 'Il n\'y a pas de résolution suivante à regrouper.', list };
   const a = list.items[i];
   const b = list.items[i + 1];
+  if (sectionsOf(list).some((x) => x.beforeId === b.id)) return { ok: false, error: 'Un intertitre sépare ces résolutions : déplacez ou supprimez l\'intertitre avant de les regrouper.', list };
   if (a.groupId && a.groupId === b.groupId) return { ok: false, error: 'Ces résolutions sont déjà dans le même groupe.', list };
   const [s1] = runAt(list.items, i) ?? [i];
   const [, e2] = runAt(list.items, i + 1) ?? [0, i + 2];
@@ -251,8 +255,21 @@ export function moveResolution(list, id, newIndex) {
   if (from < 0) return list;
   const items = [...list.items];
   const [item] = items.splice(from, 1);
-  items.splice(Math.max(0, Math.min(items.length, newIndex)), 0, item);
-  return { ...list, items };
+  const to = Math.max(0, Math.min(items.length, newIndex));
+  if (!(list.sections ?? []).length) {
+    items.splice(to, 0, item);
+    return { ...list, items };
+  }
+  if (to === from) return list;
+  // Headings stay where they are: the card crosses them (those anchored to it now precede its successor).
+  const seq = displaySequence(list).filter((e) => !(e.type === 'item' && e.item.id === id));
+  let at = 0;
+  if (to > 0) {
+    const seen = items[to - 1].id;
+    at = seq.findIndex((e) => e.type === 'item' && e.item.id === seen) + 1;
+  }
+  seq.splice(at, 0, { type: 'item', item });
+  return applySequence(list, seq);
 }
 
 export function updateResolution(list, id, patch) {
@@ -265,8 +282,135 @@ export function updateResolution(list, id, patch) {
   return { ...list, items: list.items.map((r) => (r.id === id ? { ...r, ...rest } : r)) };
 }
 
+// Removes the resolutions accepted by `drop`; their headings move to the next remaining resolution.
+export function removeResolutions(list, drop) {
+  const seq = displaySequence(list).filter((e) => !(e.type === 'item' && drop(e.item)));
+  return normalizeSections(normalizeGroups(applySequence(list, seq)));
+}
+
 export function deleteResolution(list, id) {
-  return normalizeGroups({ ...list, items: list.items.filter((r) => r.id !== id) });
+  return removeResolutions(list, (r) => r.id === id);
+}
+
+// ---- Section headings ----
+
+const SECTION_ID = /^s([1-9]\d*)$/;
+export const sectionsOf = (list) => list.sections ?? [];
+
+// Interleaved display order: [{ type: 'section', section } | { type: 'item', item }].
+// A heading whose anchor matches no resolution is shown at the end.
+export function displaySequence(list) {
+  const known = new Set(list.items.map((r) => r.id));
+  const sections = sectionsOf(list);
+  const at = (id) => sections.filter((s) => s.beforeId === id);
+  const out = [];
+  for (const r of list.items) {
+    for (const section of at(r.id)) out.push({ type: 'section', section });
+    out.push({ type: 'item', item: r });
+  }
+  for (const section of sections) if (section.beforeId === null || !known.has(section.beforeId)) out.push({ type: 'section', section });
+  return out;
+}
+
+function nextSectionNumber(list) {
+  let max = 0;
+  for (const s of sectionsOf(list)) max = Math.max(max, Number(SECTION_ID.exec(s.id)?.[1] ?? 0));
+  return Math.max(list.nextSectionId ?? 1, max + 1);
+}
+
+// Same list with the given sections; `sections` is absent when empty, `nextSectionId` kept once it has moved.
+function withSections(list, sections, nextSectionId = list.nextSectionId) {
+  const { sections: _s, nextSectionId: _n, ...rest } = list;
+  return { ...rest, ...(nextSectionId > 1 ? { nextSectionId } : {}), ...(sections.length ? { sections } : {}) };
+}
+
+// Turns a display sequence back into the list: items in sequence order, each heading anchored to the next resolution.
+export function applySequence(list, seq) {
+  const items = seq.filter((e) => e.type === 'item').map((e) => e.item);
+  const sections = [];
+  let pending = [];
+  for (const e of seq) {
+    if (e.type === 'section') pending.push(e.section);
+    else {
+      for (const s of pending) sections.push({ ...s, beforeId: e.item.id });
+      pending = [];
+    }
+  }
+  for (const s of pending) sections.push({ ...s, beforeId: null });
+  return withSections({ ...list, items }, sections);
+}
+
+// Heading anchors that match nothing go to the end; a heading never stays inside a group
+// (it moves to just after the group).
+export function normalizeSections(list) {
+  if (!sectionsOf(list).length) return list;
+  const seq = displaySequence(list);
+  const items = list.items;
+  const fixed = seq.map((e, k) => {
+    if (e.type !== 'section') return e;
+    const prev = seq.slice(0, k).reverse().find((x) => x.type === 'item')?.item;
+    const next = seq.slice(k + 1).find((x) => x.type === 'item')?.item;
+    if (prev?.groupId && prev.groupId === next?.groupId) {
+      const [, end] = runAt(items, items.indexOf(next));
+      return { type: 'section', section: e.section, after: items[end]?.id ?? null };
+    }
+    return e;
+  });
+  const moved = fixed.filter((e) => 'after' in e);
+  if (!moved.length) return applySequence(list, seq);
+  const rest = fixed.filter((e) => !('after' in e));
+  for (const m of moved) {
+    const at = m.after === null ? rest.length : rest.findIndex((e) => e.type === 'item' && e.item.id === m.after);
+    rest.splice(at, 0, { type: 'section', section: m.section });
+  }
+  return applySequence(list, rest);
+}
+
+const SECTION_IN_GROUP = 'Un intertitre ne peut pas couper un groupe de résolutions : dégroupez d\'abord le groupe, ou placez l\'intertitre avant ou après.';
+
+// Inserts a heading just before the resolution at item index `index` (after the headings already there).
+// Returns { ok, error?, list, id? }.
+export function insertSection(list, index, title = '') {
+  const at = Math.max(0, Math.min(list.items.length, index));
+  const g = list.items[at - 1]?.groupId;
+  if (g && g === list.items[at]?.groupId) return { ok: false, error: SECTION_IN_GROUP, list };
+  const number = nextSectionNumber(list);
+  const section = { id: `s${number}`, title, beforeId: list.items[at]?.id ?? null };
+  const seq = displaySequence(list);
+  const pos = at < list.items.length ? seq.findIndex((e) => e.type === 'item' && e.item.id === list.items[at].id) : seq.length;
+  seq.splice(pos, 0, { type: 'section', section });
+  const next = applySequence(list, seq);
+  return { ok: true, list: withSections(next, sectionsOf(next), number + 1), id: section.id };
+}
+
+export function updateSection(list, id, title) {
+  if (!sectionsOf(list).some((s) => s.id === id)) return list;
+  return { ...list, sections: sectionsOf(list).map((s) => (s.id === id ? { ...s, title } : s)) };
+}
+
+export function deleteSection(list, id) {
+  return withSections(list, sectionsOf(list).filter((s) => s.id !== id));
+}
+
+// Moves a heading one step: over one resolution (or a whole group), or past another heading.
+// dir is -1 (up) or 1 (down). Unchanged at the ends of the list.
+export function moveSection(list, id, dir) {
+  const seq = displaySequence(list);
+  const k = seq.findIndex((e) => e.type === 'section' && e.section.id === id);
+  if (k < 0) return list;
+  const [me] = seq.splice(k, 1);
+  let at = k + dir;
+  const step = seq[dir < 0 ? k - 1 : k];
+  if (!step) return list;
+  if (step.type === 'item' && step.item.groupId) {
+    const items = list.items;
+    const [start, end] = runAt(items, items.indexOf(step.item));
+    const edge = dir < 0 ? items[start] : items[end - 1];
+    const ei = seq.findIndex((e) => e.type === 'item' && e.item.id === edge.id);
+    at = dir < 0 ? ei : ei + 1;
+  }
+  seq.splice(at, 0, me);
+  return applySequence(list, seq);
 }
 
 
@@ -352,7 +496,34 @@ export function validateResolutionList(input) {
       }
     }
   }
+  const sections = [];
+  let maxSection = 0;
+  if (input.sections !== undefined) {
+    if (!Array.isArray(input.sections)) errors.push('Résolutions : la liste des intertitres est invalide.');
+    else {
+      const sectionIds = new Set();
+      input.sections.forEach((s, i) => {
+        const where = `Intertitre ${i + 1}`;
+        const m = isObj(s) && typeof s.id === 'string' ? SECTION_ID.exec(s.id) : null;
+        if (!m) { errors.push(`${where} : identifiant invalide.`); return; }
+        if (sectionIds.has(s.id)) errors.push(`${where} : identifiant en double (${s.id}).`);
+        sectionIds.add(s.id);
+        maxSection = Math.max(maxSection, Number(m[1]));
+        if (typeof s.title !== 'string') errors.push(`${where} : le titre doit être du texte.`);
+        const beforeId = s.beforeId ?? null;
+        if (beforeId !== null && typeof beforeId !== 'string') errors.push(`${where} : position invalide.`);
+        else if (beforeId !== null && !seen.has(beforeId)) {
+          warnings.push(`${where} : la résolution qui le suit n'existe plus, l'intertitre est placé à la fin.`);
+          sections.push({ id: s.id, title: s.title, beforeId: null });
+        } else sections.push({ id: s.id, title: s.title, beforeId });
+      });
+    }
+  }
+  if (input.nextSectionId !== undefined && !(Number.isInteger(input.nextSectionId) && input.nextSectionId >= 1)) errors.push('Résolutions : le compteur des intertitres est invalide.');
+  else if (!errors.length && input.nextSectionId !== undefined && input.nextSectionId <= maxSection) errors.push('Résolutions : le compteur des intertitres est incohérent.');
   if (!errors.length && input.nextId <= maxNum) errors.push('Résolutions : le compteur d\'identifiants est incohérent.');
   if (errors.length) return { ok: false, errors };
-  return { ok: true, errors: [], warnings, list: normalizeGroups(withGroupTitles({ nextId: input.nextId, items }, groupTitles)) };
+  const grouped = normalizeGroups(withGroupTitles({ nextId: input.nextId, items }, groupTitles));
+  const withHeadings = withSections(grouped, sections, Math.max(input.nextSectionId ?? 1, maxSection ? maxSection + 1 : 1));
+  return { ok: true, errors: [], warnings, list: normalizeSections(withHeadings) };
 }
