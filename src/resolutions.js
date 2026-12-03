@@ -59,6 +59,8 @@ function make(id, fields, defaultKeyId) {
     id,
     title: fields.title ?? '',
     text: fields.text ?? '',
+    // Optional context printed in the agenda before the draft resolution; absent when empty.
+    ...(typeof fields.preamble === 'string' && fields.preamble.trim() !== '' ? { preamble: fields.preamble } : {}),
     rule: fields.rule ?? 'art24',
     // null means "the register's first key", resolved when the register is known.
     keyId: fields.keyId ?? defaultKeyId ?? null,
@@ -258,6 +260,7 @@ export function updateResolution(list, id, patch) {
   if ('competitionId' in rest) rest.competitionId = normalizeCompetition(rest.competitionId);
   if (rest.fondsChoice === null) rest.fondsChoice = undefined;
   if ('kind' in rest && !KIND_IDS.includes(rest.kind)) rest.kind = undefined;
+  if ('preamble' in rest && (typeof rest.preamble !== 'string' || rest.preamble.trim() === '')) rest.preamble = undefined;
   if ('dismissReason' in rest) rest.dismissReason = normalizeReason(rest.dismissReason) ?? undefined;
   return { ...list, items: list.items.map((r) => (r.id === id ? { ...r, ...rest } : r)) };
 }
@@ -309,6 +312,8 @@ export function validateResolutionList(input) {
     if (competitionId !== null && !(typeof competitionId === 'string' && normalizeCompetition(competitionId) === competitionId && competitionId.length <= MAX_COMPETITION_LENGTH)) {
       errors.push(`${where} : le repère de mise en concurrence doit être un texte court (${MAX_COMPETITION_LENGTH} caractères au plus) ou absent.`);
     }
+    const preamble = r.preamble ?? null;
+    if (preamble !== null && typeof preamble !== 'string') errors.push(`${where} : le contexte doit être du texte ou absent.`);
     const dismissReason = r.dismissReason ?? null;
     if (dismissReason !== null && typeof dismissReason !== 'string') errors.push(`${where} : le motif d'écart doit être du texte ou absent.`);
     const fondsChoice = r.fondsChoice ?? null;
@@ -318,6 +323,7 @@ export function validateResolutionList(input) {
     items.push({
       ...(typeof kind === 'string' && KIND_IDS.includes(kind) ? { kind } : {}),
       ...(typeof fondsChoice === 'string' ? { fondsChoice } : {}),
+      ...(typeof preamble === 'string' && preamble.trim() !== '' ? { preamble } : {}),
       ...(typeof dismissReason === 'string' && dismissReason !== '' ? { dismissReason } : {}),
       templateId, passerelle, competitionId,
       id: r.id, title: r.title, text: r.text, rule: r.rule, keyId: r.keyId,

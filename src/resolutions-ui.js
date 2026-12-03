@@ -89,6 +89,14 @@ export function mountResolutions({ container, getList, commit, getKeys = () => [
       renderDisplay(display, text.value);
     });
 
+    // Optional context: collapsed while empty, opened by the field's own details control.
+    const preamble = el('textarea', { class: 'res-preamble', rows: 4, wrap: 'soft', value: r.preamble ?? '', ariaLabel: 'Contexte (facultatif)' });
+    preamble.addEventListener('input', () => change(updateResolution(getList(), r.id, { preamble: preamble.value }), false));
+    const preambleBox = el('details', { class: 'res-preamble-box', open: Boolean(r.preamble) },
+      el('summary', { textContent: 'Contexte (facultatif)' }),
+      el('p', { class: 'res-hint', textContent: 'Imprimé dans l\'ordre du jour avant le projet de résolution ; non repris au procès-verbal.' }),
+      preamble);
+
     const rule = select('res-rule', RULES, r.rule, 'Règle');
     rule.addEventListener('change', () => change(updateResolution(getList(), r.id, { rule: rule.value })));
     const key = select('res-key', keyOptions, r.keyId ?? keyOptions[0].id, 'Clé de tantièmes');
@@ -163,6 +171,7 @@ export function mountResolutions({ container, getList, commit, getKeys = () => [
     return el('li', { class: 'resolution', 'data-id': r.id },
       el('h3', { class: 'res-number', textContent: `Résolution ${label} (numéro provisoire)` }),
       el('label', {}, 'Titre ', title),
+      preambleBox,
       el('label', {}, 'Texte ', text),
       el('div', { class: 'res-settings' },
         el('label', {}, 'Type ', kind),
