@@ -1,8 +1,9 @@
 // Standard resolution models and their generation. Pure: no DOM, no storage.
 // Each model item has a stable templateId stored on the generated resolution.
 // Placeholders are written in square brackets and are meant to be replaced.
-import { insertResolution, groupWithNext, updateResolution, FONDS_KIND } from './resolutions.js';
+import { insertResolution, groupWithNext, updateResolution, setGroupTitle, groupTitleOf, FONDS_KIND } from './resolutions.js';
 
+export const COMPTES_GROUP_TITLE = 'Approbation et répartition des comptes de l\'exercice [EXERCICE]';
 const SECRETARY_NOTE = 'Le syndic assure le secrétariat de séance, sauf décision contraire de l\'assemblée.';
 
 const bureau = (templateId, title, text) => ({ templateId, kind: 'bureau', title, text, rule: 'art24' });
@@ -153,6 +154,9 @@ export function generateMissingModels(list, { defaultKeyId = null } = {}) {
         const g = groupWithNext(cur, res.id);
         if (g.ok) cur = g.list;
       }
+      // The group of comptes items gets its default name unless it already has one.
+      const gid = cur.items.find((r) => r.id === res.id).groupId;
+      if (gid && !groupTitleOf(cur, gid)) cur = setGroupTitle(cur, gid, COMPTES_GROUP_TITLE);
     }
   }
   return { ok: true, list: cur, added };
