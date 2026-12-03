@@ -53,6 +53,7 @@ export function buildAgenda(dossier) {
       id: r.id,
       label: labels.get(r.id),
       title: r.title,
+      preambleBlocks: parseText(r.preamble ?? ''),
       blocks: parseText(r.text),
       rule: r.rule,
       procedure: procedureFor(r, dossier.register),
@@ -71,6 +72,7 @@ export function agendaFromEdition(edition) {
       id: r.id,
       label: r.label,
       title: r.title,
+      preambleBlocks: parseText(r.preamble ?? ''),
       blocks: parseText(r.text),
       rule: r.rule,
       // Frozen at publication; editions published before this field existed fall back to the rule alone.
