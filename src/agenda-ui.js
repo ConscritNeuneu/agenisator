@@ -1,6 +1,7 @@
 // DOM for the agenda preview/print. Read-only: never commits or saves anything.
 // Entered content is only put into the page with textContent.
-import { buildAgenda, draftsNote } from './agenda.js';
+import { buildAgenda, draftsNote, agendaEntries, isInformation } from './agenda.js';
+import { printLabel } from './resolutions.js';
 import { setPrintPreview, setPreviewTitle } from './print-preview.js';
 import { wrapInFrame } from './print-frame.js';
 import { runningTitle } from './running-title.js';
@@ -46,7 +47,7 @@ export function renderBlocks(target, blocks) {
 export function renderAgenda(target, agenda) {
   const h = agenda.header;
   target.replaceChildren();
-  target.append(el('h1', 'agenda-title', 'Ordre du jour'));
+  target.append(el('h1', 'agenda-title', 'ORDRE DU JOUR'));
   if (agenda.edition) target.append(el('p', 'agenda-edition', `Édition ${agenda.edition.number} notifiée le ${frDate(agenda.edition.notifiedAt)}`));
   target.append(el('p', 'agenda-building', [h.buildingName, h.buildingAddress].filter(Boolean).join(' — ')));
   const details = el('ul', 'agenda-details');
@@ -61,11 +62,31 @@ export function renderAgenda(target, agenda) {
   for (const [k, v] of rows) if (v) details.append(el('li', '', `${k} : ${v}`));
   target.append(details);
   const list = el('ol', 'agenda-items');
-  for (const item of agenda.items) {
+  const heading = (tag, label, title) => el(tag, '', `${printLabel(label)} –  ${title}`);
+  const procedureLine = (text) => el('p', 'agenda-procedure', text);
+  const label = (text) => el('p', 'agenda-label', text);
+  for (const entry of agendaEntries(agenda.items)) {
     const li = el('li', 'agenda-item');
-    li.append(el('h2', '', `${item.label}. ${item.title}`));
-    renderBlocks(li, item.blocks);
-    li.append(el('p', 'agenda-procedure', item.procedure));
+    if (entry.kind === 'single') {
+      const { item } = entry;
+      li.append(heading('h2', item.label, item.title), procedureLine(item.procedure));
+      if (!isInformation(item)) li.append(label('Projet de résolution :'));
+      renderBlocks(li, item.blocks);
+    } else {
+      li.classList.add('agenda-group');
+      li.append(heading('h2', entry.number, entry.name));
+      // A group without a name prints the first title; the secretary is told on screen only.
+      if (entry.unnamed && !agenda.edition) li.append(el('p', 'agenda-nudge', 'Ce groupe n\'a pas de nom : le titre de la première résolution est utilisé. Renseignez « Nom du groupe » dans la liste de travail.'));
+      if (entry.procedure) li.append(procedureLine(entry.procedure));
+      if (!entry.members.every(isInformation)) li.append(label('Projets de résolution :'));
+      for (const m of entry.members) {
+        const sub = el('div', 'agenda-member');
+        sub.append(heading('h3', m.label, m.title));
+        if (!entry.procedure) sub.append(procedureLine(m.procedure));
+        renderBlocks(sub, m.blocks);
+        li.append(sub);
+      }
+    }
     list.append(li);
   }
   target.append(list);

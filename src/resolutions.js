@@ -218,6 +218,10 @@ export function numberResolutions(list, include = () => true) {
   return out;
 }
 
+// Printed form of a resolution label, number zero-padded to 2 digits: '6' -> '06', '6-A' -> '06-A'.
+// Shared by the agenda and the minutes.
+export const printLabel = (label) => String(label).replace(/^\d+/, (n) => n.padStart(2, '0'));
+
 export function insertResolution(list, index, fields = {}, defaultKeyId = null) {
   const id = `r${list.nextId}`;
   const at = Math.max(0, Math.min(list.items.length, index));
