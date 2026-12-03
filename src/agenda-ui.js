@@ -27,16 +27,22 @@ function renderPreamble(target, blocks) {
   target.append(box);
 }
 
-export function renderBlocks(target, blocks) {
+// `lead` is an optional bold label (« Projet de résolution : ») kept on the same page as what follows:
+// it is placed inside the first paragraph, so the paragraph's orphan rule applies to it (Firefox
+// does not honour break-after: avoid between the label and the next block in the print frame).
+export function renderBlocks(target, blocks, lead = '') {
+  let pending = lead;
   for (const block of blocks) {
     if (block.type === 'paragraph') {
       const p = el('p');
+      if (pending) { p.append(el('span', 'agenda-label', pending), document.createElement('br')); pending = ''; }
       block.lines.forEach((line, i) => {
         if (i) p.append(document.createElement('br'));
         p.append(document.createTextNode(line));
       });
       target.append(p);
     } else {
+      if (pending) { target.append(el('p', 'agenda-label', pending)); pending = ''; }
       const table = el('table', 'agenda-table');
       const head = el('tr');
       for (const c of block.header) head.append(el('th', '', c));
@@ -50,6 +56,7 @@ export function renderBlocks(target, blocks) {
       target.append(table);
     }
   }
+  if (pending) target.append(el('p', 'agenda-label', pending));
 }
 
 export function renderAgenda(target, agenda) {
@@ -76,27 +83,35 @@ export function renderAgenda(target, agenda) {
   for (const entry of agendaEntries(agenda.items)) {
     for (const title of entryHeadings(entry)) list.append(el('li', 'agenda-section', title));
     const li = el('li', 'agenda-item');
+    // Firefox does not honour break-after: avoid, so a heading, its procedure line and the first
+    // paragraph that follows are wrapped in one box that is not split across pages.
+    const keep = (target, headEls, preamble, blocks, lead) => {
+      const rest = el('div');
+      renderPreamble(rest, preamble);
+      renderBlocks(rest, blocks, lead);
+      const head = el('div', 'agenda-keep');
+      head.append(...headEls);
+      let first = rest.firstElementChild;
+      if (first?.classList.contains('agenda-preamble')) first = first.firstElementChild;
+      if (first?.tagName === 'P') head.append(first);
+      target.append(head, ...rest.childNodes);
+    };
     if (entry.kind === 'single') {
       const { item } = entry;
-      li.append(heading('h2', item.label, item.title), procedureLine(item.procedure));
-      renderPreamble(li, item.preambleBlocks);
-      if (!isInformation(item)) li.append(label('Projet de résolution :'));
-      renderBlocks(li, item.blocks);
+      keep(li, [heading('h2', item.label, item.title), procedureLine(item.procedure)], item.preambleBlocks, item.blocks, isInformation(item) ? '' : 'Projet de résolution :');
     } else {
       li.classList.add('agenda-group');
-      li.append(heading('h2', entry.number, entry.name));
+      // The group heading, its procedure line and label stay with the first member's heading.
+      const groupHead = [heading('h2', entry.number, entry.name)];
       // A group without a name prints the first title; the secretary is told on screen only.
-      if (entry.unnamed && !agenda.edition) li.append(el('p', 'agenda-nudge', 'Ce groupe n\'a pas de nom : le titre de la première résolution est utilisé. Renseignez « Nom du groupe » dans la liste de travail.'));
-      if (entry.procedure) li.append(procedureLine(entry.procedure));
-      if (!entry.members.every(isInformation)) li.append(label('Projets de résolution :'));
-      for (const m of entry.members) {
+      if (entry.unnamed && !agenda.edition) groupHead.push(el('p', 'agenda-nudge', 'Ce groupe n\'a pas de nom : le titre de la première résolution est utilisé. Renseignez « Nom du groupe » dans la liste de travail.'));
+      if (entry.procedure) groupHead.push(procedureLine(entry.procedure));
+      if (!entry.members.every(isInformation)) groupHead.push(label('Projets de résolution :'));
+      entry.members.forEach((m, k) => {
         const sub = el('div', 'agenda-member');
-        sub.append(heading('h3', m.label, m.title));
-        if (!entry.procedure) sub.append(procedureLine(m.procedure));
-        renderPreamble(sub, m.preambleBlocks);
-        renderBlocks(sub, m.blocks);
+        keep(sub, [...(k === 0 ? groupHead : []), heading('h3', m.label, m.title), ...(entry.procedure ? [] : [procedureLine(m.procedure)])], m.preambleBlocks, m.blocks, '');
         li.append(sub);
-      }
+      });
     }
     list.append(li);
   }
