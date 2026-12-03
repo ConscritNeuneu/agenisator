@@ -84,7 +84,7 @@ test('a late correspondence form does not make a holder a correspondence voter',
 
 test('late arrivals and event prose use formatted counts, with the vote they precede', () => {
   const m = buildMinutes(withArrival(setup()));
-  assert.deepEqual(m.lateArrivals, [{ label: 'Arrivée au vote 2', people: [
+  assert.deepEqual(m.lateArrivals, [{ label: 'Arrivée au vote 02', people: [
     { name: 'Emma', weight: 1200, proxy: null }, { name: 'Fred', weight: 1800, proxy: 'Emma' }] }]);
   const ev = m.items.find((i) => i.kind === 'event');
   assert.equal(ev.prose, `Arrivée de Emma, qui représente par ailleurs Fred. La feuille de présence fait désormais état de ${nf(6000)}/${nf(10000)} tantièmes généraux et 4/6 copropriétaires présents ou représentés.`);

@@ -310,7 +310,7 @@ test('printed agenda and minutes: A4, totals, no votes in the agenda, no overrid
   pvText = pdfText(pvPdf);
   assert.match(pdfInfo(pvPdf), /Page size:\s+59[56] x 84[12] pts \(A4\)/);
   assert.ok(Number(pdfInfo(pvPdf).match(/Pages:\s+(\d+)/)[1]) >= 4, 'PV spans pages');
-  for (const re of [/Poste 1\b/, /Poste 60\b/, /Point d'information/, /Arrivée de Copro 8/, /Second vote|seconde|deuxième/i, /Candidat : Alice Exemple/, /Candidat : Bob Exemple/, /sans décision|Reportée à une prochaine/i, /défaillants?/, /Coupure de courant/, /Le président/, /Les Scrutateurs/, /Le secrétaire/]) {
+  for (const re of [/Poste 1\b/, /Poste 60\b/, /n'ayant pas fait l'objet d'un vote/, /Arrivée de Copro 8/, /Second vote|seconde|deuxième/i, /Sont élus :/, /Alice Exemple/, /Bob Exemple/, /sans décision|Reportée à une prochaine/i, /défaillants?/, /Coupure de courant/, /Le président/, /Les Scrutateurs/, /Le secrétaire/]) {
     assert.match(pvText, re);
   }
   assert.doesNotMatch(pvText, /MOTIF-INTERNE|forcé|Résultat forcé|Erreur de saisie/);
@@ -320,7 +320,7 @@ test('printed agenda and minutes: A4, totals, no votes in the agenda, no overrid
   const nPages = Number(pdfInfo(pvPdf).match(/Pages:\s+(\d+)/)[1]);
   for (let p = 1; p <= nPages; p++) {
     const lines = execFileSync('pdftotext', ['-f', String(p), '-l', String(p), '-layout', pvPdf, '-'], { encoding: 'utf8' }).split('\n').filter((l) => l.trim());
-    assert.doesNotMatch(lines.at(-1), /^\s*Résolution n° \S+ — /, `page ${p} ends with a heading`);
+    assert.doesNotMatch(lines.at(-1), /^\s*Résolution n°\d+\s*$/i, `page ${p} ends with a heading`);
   }
   // Usable signature space: a blank band of at least 50 pt (about 1.8 cm) under each name, above the next title.
   const w = pdfWords(pvPdf);

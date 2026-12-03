@@ -18,9 +18,18 @@ function el(tag, cls, text) {
 
 const holderList = (list) => list.map((h) => `${h.name} (${nf(h.weight)})`).join(', ');
 
-function renderBallot(li, b, total) {
-  const box = el('div', 'pv-ballot');
-  for (const line of pvVoteLines(b)) box.append(el('p', 'pv-count', line.text));
+// "Vote POUR : 3 copropriétaires ..." -> bold label in a fixed-width column, then the value.
+function voteLine(line) {
+  const row = el('p', 'pv-count pv-vote-line');
+  const at = line.text.indexOf(' : ');
+  if (at < 0) { row.append(el('span', 'pv-vote-value', line.text)); return row; }
+  row.append(el('span', 'pv-vote-label', `${line.text.slice(0, at)} :`), document.createTextNode(' '), el('span', 'pv-vote-value', line.text.slice(at + 3)));
+  return row;
+}
+
+function voteLinesOf(b) {
+  const box = el('div', 'pv-vote-lines');
+  for (const line of pvVoteLines(b)) box.append(voteLine(line));
   if (b.correspondence.voters.count) {
     const n = b.correspondence.voters;
     box.append(el('p', 'pv-correspondence', `Dont ${n.count} copropriétaire${n.count > 1 ? 's' : ''} ayant voté par correspondance, représentant ${nf(n.weight)} tantièmes.`));
@@ -28,30 +37,60 @@ function renderBallot(li, b, total) {
   if (b.defaillants.length) {
     box.append(el('p', 'pv-named pv-defaillants', `Copropriétaires assimilés à défaillants (article 17-1 A, vote favorable par correspondance sur une résolution amendée) : ${holderList(b.defaillants)}.`));
   }
-  if (b.requirement) box.append(el('p', 'pv-requirement', b.requirement));
-  box.append(el('p', 'pv-outcome', b.outcomeLabel));
-  li.append(box);
+  return box;
 }
 
-const STATUS_LABELS = { elected: 'Élu', 'not-elected': 'Non élu', adopted: 'Majorité atteinte', rejected: 'Majorité non atteinte' };
+// Bordered centred box: requirement then outcome. Never carries override data.
+function resultBox(lines) {
+  const box = el('div', 'pv-result-box');
+  for (const [cls, text] of lines) if (text) box.append(el('p', cls, text));
+  return box;
+}
 
-function renderCouncil(li, c) {
-  for (const cand of c.candidates) {
-    const sub = el('div', 'pv-candidate');
-    sub.append(el('h4', '', `Candidat : ${cand.name} — ${STATUS_LABELS[cand.status]}${cand.reason ? ` (${cand.reason})` : ''}`));
+// Vote lines and box kept together on one page.
+function renderBallot(li, b) {
+  const wrap = el('div', 'pv-ballot');
+  wrap.append(voteLinesOf(b), resultBox([['pv-requirement', b.requirement], ['pv-outcome', b.outcomeLabel]]));
+  li.append(wrap);
+}
+
+const INFO_SINGULAR = 'Résolution n\'ayant pas fait l\'objet d\'un vote';
+const INFO_PLURAL = 'Résolutions n\'ayant pas fait l\'objet d\'un vote';
+
+function candidateList(li, cls, heading, candidates) {
+  li.append(el('p', 'pv-council-heading', heading));
+  const ul = el('ul', cls);
+  for (const cand of candidates) {
+    const item = el('li', 'pv-candidate');
+    item.append(el('p', 'pv-candidate-name', cand.reason === 'Non éligible' ? `${cand.name} (non éligible)` : cand.name));
     for (const rd of cand.rounds) {
-      if (rd.roundLabel) sub.append(el('p', 'pv-round', rd.roundLabel));
-      renderBallot(sub, rd.ballot);
+      if (rd.roundLabel) item.append(el('p', 'pv-round', rd.roundLabel));
+      item.append(voteLinesOf(rd.ballot));
     }
-    li.append(sub);
+    ul.append(item);
   }
+  li.append(ul);
+}
+
+// Council: text, one box, the elected candidates then the others, then the closing sentence of the text.
+function renderCouncil(li, c, blocks) {
+  const closing = blocks.length > 1 && blocks[blocks.length - 1].type === 'paragraph' ? blocks[blocks.length - 1] : null;
+  renderBlocks(li, closing ? blocks.slice(0, -1) : blocks);
+  const adopted = c.candidates.filter((x) => x.ballot.adopted).length;
+  const last = c.candidates[0]?.ballot;
+  li.append(resultBox([['pv-requirement', last?.requirement], ['pv-outcome', adopted > 1 ? 'Résolutions adoptées' : adopted === 1 ? 'Résolution adoptée' : 'Résolution rejetée']]));
+  const inList = (x) => (c.reviewed ? x.status === 'elected' : x.status === 'adopted');
+  const yes = c.candidates.filter(inList);
+  const no = c.candidates.filter((x) => !inList(x));
+  if (yes.length) candidateList(li, 'pv-council-list pv-council-elected', c.reviewed ? 'Sont élus :' : 'Ont réuni la majorité requise :', yes);
+  if (no.length) candidateList(li, 'pv-council-list pv-council-not-elected', c.reviewed ? 'Ne sont pas élus :' : 'N\'ont pas réuni la majorité requise :', no);
   if (c.reviewed) {
-    li.append(el('p', 'pv-council-seats', `Nombre de sièges : ${c.seats}. Éligibilité et sièges vérifiés par le secrétaire.`));
+    // Internal verification: on screen only.
+    li.append(el('p', 'pv-council-seats pv-screen-only', `Nombre de sièges : ${c.seats}. Éligibilité et sièges vérifiés par le secrétaire.`));
     if (c.noMember) li.append(el('p', 'pv-council-none', 'Aucun membre du conseil syndical n\'a pu être désigné.'));
-    else li.append(el('p', 'pv-council-elected', `Membres du conseil syndical élus : ${c.elected.join(', ')}.`));
-    if (c.notElected.length) li.append(el('p', 'pv-council-not-elected', `Candidats non élus : ${c.notElected.join(', ')}.`));
     if (c.notes) li.append(el('p', 'pv-council-notes', c.notes));
   }
+  if (closing) renderBlocks(li, [closing]);
 }
 
 function para(target, cls, text) {
@@ -96,22 +135,27 @@ export function renderMinutes(target, pv) {
       list.append(li);
       continue;
     }
-    if (item.round === 2) li.append(el('h4', 'pv-round', `Résolution n° ${item.label} — ${item.roundLabel}`));
+    if (item.band) li.append(el('div', 'pv-band', `Résolution n°${String(item.number).padStart(2, '0')}`));
+    const second = item.round === 2;
+    const title = item.letter ? `${item.printLabel} – ${item.title}` : item.title;
+    // Keep the heading with the first paragraph: Firefox ignores break-after on its own.
+    const head = el('div', 'pv-head');
+    if (second) head.append(el('h4', 'pv-round', item.letter ? `${item.printLabel} – ${item.roundHeading}` : item.roundHeading));
     else {
-      // Keep the heading with the first paragraph: Firefox ignores break-after on its own.
-      const head = el('div', 'pv-head');
-      head.append(el('h3', '', `Résolution n° ${item.label} — ${item.title}`));
-      const firstIsParagraph = item.blocks[0]?.type === 'paragraph';
-      if (firstIsParagraph) renderBlocks(head, item.blocks.slice(0, 1));
-      li.append(head);
-      renderBlocks(li, firstIsParagraph ? item.blocks.slice(1) : item.blocks);
-      if (item.roundLabel) li.append(el('h4', 'pv-round', item.roundLabel));
+      head.append(el('h3', item.letter ? 'pv-sub' : 'pv-title-line', title));
+      if (item.agendaReference) head.append(el('p', 'pv-agenda-reference', item.agendaReference));
     }
-    if (item.time) li.append(el('p', 'pv-time', `À ${item.time.replace(':', ' h ')}.`));
-    if (item.agendaReference) li.append(el('p', 'pv-agenda-reference', item.agendaReference));
+    const blocks = item.kind === 'council' ? [] : item.blocks;
+    const firstIsParagraph = blocks[0]?.type === 'paragraph';
+    if (firstIsParagraph) renderBlocks(head, blocks.slice(0, 1));
+    li.append(head);
+    renderBlocks(li, firstIsParagraph ? blocks.slice(1) : blocks);
+    if (!second && item.roundLabel) li.append(el('h4', 'pv-round', item.roundLabel));
+    // Vote time: kept in the data and visible on screen, not printed.
+    if (item.time) li.append(el('p', 'pv-time pv-screen-only', `À ${item.time.replace(':', ' h ')}.`));
     if (item.kind === 'dismissed') li.append(el('p', 'pv-outcome pv-withdrawn', item.withdrawal));
-    else if (item.kind === 'information') li.append(el('p', 'pv-outcome', 'Point d\'information, n\'ayant pas fait l\'objet d\'un vote.'));
-    else if (item.kind === 'council') renderCouncil(li, item.council);
+    else if (item.kind === 'information') { if (item.infoBox) li.append(resultBox([['pv-outcome', item.infoBox === 'plural' ? INFO_PLURAL : INFO_SINGULAR]])); }
+    else if (item.kind === 'council') renderCouncil(li, item.council, item.blocks);
     else if (item.kind === 'no-decision') {
       if (item.noDecision.firstRound) {
         li.append(el('p', 'pv-count', 'Un premier tour a eu lieu avant que la question ne soit retirée ou reportée :'));

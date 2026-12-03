@@ -109,7 +109,7 @@ test('long PV prints to a multi-page A4 PDF with every section and signature spa
   const pages = execFileSync('pdfinfo', [out], { encoding: 'utf8' }).match(/Pages:\s+(\d+)/)[1];
   assert.ok(Number(pages) >= 4, `pages: ${pages}`);
   assert.match(execFileSync('pdfinfo', [out], { encoding: 'utf8' }), /Page size:\s+59[56] x 84[12] pts \(A4\)/);
-  for (const re of [/Procès-verbal/i, /Copropriétaires présents/, /Résolution n° 1 — /, /Résolution n° 2-A — Approbation/, /Résolution n° 2-B — A\S+ectation/, /Votent POUR/, /Vote CONTRE|Votent CONTRE/, /S.abstien/, /Point d'information/, /Poste 60/, /Réserves/, /Incidents/, /21 h 15/, /Important :/, /feuille de présence/, /Le président/, /Le secrétaire/, /Les Scrutateurs/]) {
+  for (const re of [/Procès-verbal/i, /Copropriétaires présents/, /Résolution n°01/i, /02-A – Approbation/i, /02-B – A\S+ectation/i, /Votent POUR/, /Vote CONTRE|Votent CONTRE/, /S.abstien/, /n'ayant pas fait l'objet d'un vote/, /Poste 60/, /Réserves/, /Incidents/, /21 h 15/, /Important :/, /feuille de présence/, /Le président/, /Le secrétaire/, /Les Scrutateurs/]) {
     assert.match(text, re);
   }
   assert.doesNotMatch(text, /Brouillon à ne pas imprimer|Point jamais traité|MOTIF-INTERNE-SECRET/);
@@ -122,7 +122,7 @@ test('long PV prints to a multi-page A4 PDF with every section and signature spa
   assert.match(flat, /Votent POUR : \d+ copropriétaires sur 30, représentant [^:]*tantièmes : COPRO1 \(\d+\)/, 'rejected: pour named');
   assert.match(flat, /Votent CONTRE : \d+ copropriétaires sur 30, représentant [^:]*tantièmes\. Ne participent/, 'rejected: contre not named');
   // numbering: 1, 2-A, 2-B, 3, 4, 5, 6, 7 (information points share it): no gaps
-  const nums = [...text.matchAll(/Résolution n° (\d+)(?:-[A-Z])? — /g)].map((m) => Number(m[1]));
+  const nums = [...text.matchAll(/Résolution n°(\d+)/gi)].map((m) => Number(m[1]));
   assert.deepEqual([...new Set(nums)], [1, 2, 3, 4, 5, 6, 7]);
 });
 

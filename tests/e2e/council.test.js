@@ -78,10 +78,8 @@ test('candidates voted one by one, reviewed, printed in the PV, and cleared of l
 
   await ff.click('#pv-open');
   const pv = await ff.text('#pv-preview');
-  assert.match(pv, /Candidat : Alice — Élu/);
-  assert.match(pv, /Candidat : Bob — Non élu/);
-  assert.match(pv, /Membres du conseil syndical élus : Alice/);
-  assert.match(pv, /Candidats non élus : Bob/);
+  assert.match(pv, /Sont élus :\s*Alice/);
+  assert.match(pv, /Ne sont pas élus :\s*Bob/);
   await ff.click('#pv-close');
 
   // Reload keeps everything.
