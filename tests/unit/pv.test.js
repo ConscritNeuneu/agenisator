@@ -123,13 +123,15 @@ test('roles, reservations, incidents, remarks and signature blocks', () => {
   assert.deepEqual(m.reservations, ['Copro 4 : réserve A', 'Copro 1 : réserve B']);
   assert.deepEqual(m.incidents, ['Coupure de courant']);
   assert.equal(m.closingRemarks, 'Remarque finale');
-  assert.deepEqual(m.signatures.map((s) => [s.role, s.name]), [
-    ['Le président de séance', 'Mme P'], ['Le syndic, secrétaire de séance', 'Syndic Z'], ['Le premier scrutateur', 'M. S1'], ['Le deuxième scrutateur', ''],
-  ]);
+  assert.deepEqual(m.signatures, {
+    president: { role: 'Le président', name: 'Mme P' }, scrutateurs: { role: 'Les Scrutateurs', names: ['M. S1'] },
+    secretary: { role: 'Le secrétaire', name: 'Syndic Z' }, syndic: null,
+  });
   assert.match(m.feuille, /séparément/);
   d.minutes.roles.syndicIsSecretary = false; d.minutes.roles.secretary = 'M. Sec'; d.minutes.roles.additionalSyndicBlock = true;
   const m2 = buildMinutes(d);
-  assert.deepEqual(m2.signatures.map((s) => s.role), ['Le président de séance', 'Le secrétaire de séance', 'Le premier scrutateur', 'Le deuxième scrutateur', 'Le syndic']);
+  assert.deepEqual(m2.signatures.secretary, { role: 'Le secrétaire', name: 'M. Sec' });
+  assert.deepEqual(m2.signatures.syndic, { role: 'Le syndic', name: 'Syndic Z' });
 });
 
 test('minutes survive dossier validation and reject bad shapes', () => {

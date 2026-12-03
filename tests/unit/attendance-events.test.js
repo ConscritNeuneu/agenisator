@@ -156,8 +156,8 @@ test('PV prints events in proceedings order with times and keeps opening attenda
   d = vote(d, 'r2', {}, at(9, 30));
   const pv = buildMinutes(d);
   assert.deepEqual(pv.items.map((i) => [i.kind, i.time]), [['event', '09:05'], ['ballot', '09:10'], ['event', '09:20'], ['ballot', '09:30']]);
-  assert.match(pv.items[0].headline, /Arrivée de Nom 4/);
-  assert.ok(pv.items[2].lines.some((l) => /représenté par Tiers.*présent/i.test(l)));
+  assert.match(pv.items[0].prose, /^Arrivée de Nom 4\./);
+  assert.match(pv.items[2].prose, /^Arrivée de Nom 1\./);
   const present = pv.attendance.groups.find((g) => g.kind === 'present').holders.map((h) => h.name);
   assert.deepEqual(present, ['Nom 3']);
 });
