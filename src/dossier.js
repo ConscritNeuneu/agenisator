@@ -143,11 +143,13 @@ export function validateDossier(input) {
   if (errors.length) return { ok: false, errors };
 
   // Backups made before the resolution list existed have no such field.
+  const warnings = [];
   let resolutions = emptyResolutionList();
   if (input.resolutions !== undefined) {
     const rv = validateResolutionList(input.resolutions);
     if (!rv.ok) return { ok: false, errors: rv.errors };
     resolutions = rv.list;
+    warnings.push(...(rv.warnings ?? []));
   }
 
   const { building, meeting } = input;
@@ -228,6 +230,7 @@ export function validateDossier(input) {
   return {
     ok: true,
     errors: [],
+    warnings,
     dossier: {
       schemaVersion: SCHEMA_VERSION,
       revision: input.revision,

@@ -4,6 +4,7 @@
 // An edition holds copies only: later working edits or deletions never touch it.
 import { buildAgenda, isOnAgenda, draftsOmitted } from './agenda.js';
 import { isObj } from './util.js';
+import { groupTitleOf } from './resolutions.js';
 
 export function createEmptyPublications() {
   return { nextId: 1, editions: [] };
@@ -34,14 +35,20 @@ function snapshotContent(dossier) {
     groupId: byId.get(i.id).groupId ?? null,
     // The printed procedure line is frozen with the edition (key and passerelle wording).
     procedure: i.procedure,
+    // The group name printed on the agenda, frozen with the edition ('' when none).
+    groupTitle: groupTitleOf(dossier.resolutions, byId.get(i.id).groupId),
   }));
   return { header, items };
 }
 
 // Editions saved before procedure lines were frozen have no procedure: ignore it when comparing with them.
+// The same goes for group names.
 const sameContent = (edition, content) => {
-  const items = content.items.map((i, n) => (edition.items[n] && edition.items[n].procedure === undefined
-    ? Object.fromEntries(Object.entries(i).filter(([k]) => k !== 'procedure')) : i));
+  const items = content.items.map((i, n) => {
+    const old = edition.items[n];
+    const skip = [...(old && old.procedure === undefined ? ['procedure'] : []), ...(old && old.groupTitle === undefined ? ['groupTitle'] : [])];
+    return skip.length ? Object.fromEntries(Object.entries(i).filter(([k]) => !skip.includes(k))) : i;
+  });
   return JSON.stringify({ header: edition.header, items: edition.items }) === JSON.stringify({ ...content, items });
 };
 
@@ -100,19 +107,29 @@ export function compareToEdition(dossier, edition) {
   const notified = new Map(edition.items.map((i) => [i.id, i]));
   const seen = new Set();
   // A resolution moved back to draft is off the agenda: it counts as removed from the edition.
+  // The group name change is shown once, on the first member of the group that is on the edition.
+  const groupShown = new Set();
   const items = dossier.resolutions.items.filter(isOnAgenda).map((r) => {
     const n = notified.get(r.id) ?? null;
     seen.add(r.id);
-    const working = { title: r.title, text: r.text, rule: r.rule };
+    const groupTitle = groupTitleOf(dossier.resolutions, r.groupId);
+    const working = { title: r.title, text: r.text, rule: r.rule, groupTitle };
+    let groupChanged = false;
+    if (n && r.groupId && !groupShown.has(r.groupId)) {
+      groupShown.add(r.groupId);
+      // Editions made before group names existed have none: nothing to compare.
+      groupChanged = n.groupTitle !== undefined && n.groupTitle !== groupTitle;
+    }
     let status = 'added';
-    if (n) status = n.title === r.title && n.text === r.text && n.rule === r.rule ? 'unchanged' : 'modified';
+    if (n) status = n.title === r.title && n.text === r.text && n.rule === r.rule && !groupChanged ? 'unchanged' : 'modified';
     return {
       id: r.id,
       status,
-      notified: n ? { title: n.title, text: n.text, rule: n.rule, label: n.label } : null,
+      notified: n ? { title: n.title, text: n.text, rule: n.rule, label: n.label, groupTitle: n.groupTitle ?? '' } : null,
       working,
       titleDiff: n ? diffLines(n.title, r.title) : [],
       textDiff: n ? diffLines(n.text, r.text) : [],
+      groupTitleDiff: groupChanged ? diffLines(n.groupTitle, groupTitle) : [],
     };
   });
   const removed = edition.items.filter((i) => !seen.has(i.id)).map((i) => ({ id: i.id, label: i.label, title: i.title }));
@@ -149,7 +166,8 @@ export function validatePublications(input) {
         return bad(`point invalide dans l'édition ${e.id}.`);
       }
       items.push({ id: i.id, label: i.label, title: i.title, text: i.text, rule: i.rule, groupId: i.groupId,
-        ...(typeof i.procedure === 'string' ? { procedure: i.procedure } : {}) });
+        ...(typeof i.procedure === 'string' ? { procedure: i.procedure } : {}),
+        ...(typeof i.groupTitle === 'string' ? { groupTitle: i.groupTitle } : {}) });
     }
     editions.push({ id: e.id, number: e.number, notifiedAt: e.notifiedAt, createdAt: e.createdAt, header, items });
   }

@@ -2,7 +2,7 @@
 // Entered content is only ever put into the page with textContent.
 import {
   RULES, COMPLETIONS, KINDS, ORDINARY_KIND, insertResolution, tryMoveResolution, updateResolution, deleteResolution,
-  groupWithNext, ungroup, numberResolutions,
+  groupWithNext, ungroup, numberResolutions, setGroupTitle, groupTitleOf,
 } from './resolutions.js';
 import { parseText } from './richtext.js';
 import { passerelleAllowedFor } from './passerelle.js';
@@ -190,6 +190,22 @@ export function mountResolutions({ container, getList, commit, getKeys = () => [
     }
   }
 
+  // Header of a group frame: group number and the editable « Nom du groupe » field.
+  function groupHeader(list, groupId, firstLabel) {
+    const number = parseInt(firstLabel, 10);
+    const input = el('input', { class: 'res-group-title', type: 'text', value: groupTitleOf(list, groupId), ariaLabel: 'Nom du groupe',
+      placeholder: 'Nom du groupe (imprimé dans l\'ordre du jour)' });
+    const nudge = el('span', { class: 'res-group-nudge', textContent: 'Donnez un nom à ce groupe : il titrera les points regroupés dans l\'ordre du jour.' });
+    nudge.hidden = input.value.trim() !== '';
+    input.addEventListener('input', () => {
+      change(setGroupTitle(getList(), groupId, input.value), false);
+      nudge.hidden = input.value.trim() !== '';
+    });
+    return el('li', { class: 'res-group-head', 'data-group': groupId },
+      el('strong', { class: 'res-group-number', textContent: `Groupe ${number}` }),
+      el('label', {}, 'Nom du groupe ', input), nudge);
+  }
+
   function render() {
     const list = getList();
     container.replaceChildren();
@@ -208,8 +224,19 @@ export function mountResolutions({ container, getList, commit, getKeys = () => [
       row.append(add, ev);
       return row;
     };
+    // A group is drawn as one frame: a header row, then its rows carry the frame classes.
     list.items.forEach((r, i) => {
-      ol.append(...eventRows(r.id), insertionRow(i, r.id, false), itemView(r, i, labels.get(r.id)));
+      const g = r.groupId;
+      const first = g && list.items[i - 1]?.groupId !== g;
+      const inside = g && list.items[i - 1]?.groupId === g;
+      const rows = [...eventRows(r.id), insertionRow(i, r.id, false)];
+      const card = itemView(r, i, labels.get(r.id));
+      if (first) ol.append(groupHeader(list, g, labels.get(r.id)));
+      if (inside) { rows.forEach((x) => x.classList.add('res-in-group')); }
+      if (g) card.classList.add('res-in-group');
+      const lastMember = g && list.items[i + 1]?.groupId !== g;
+      if (lastMember) card.classList.add('res-group-last');
+      ol.append(...rows, card);
     });
     ol.append(...eventRows(null), insertionRow(list.items.length, null, true));
     container.append(ol);

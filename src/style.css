@@ -49,3 +49,11 @@ label[hidden] { display: none; }
 .ev-voted-warning { border: 1px solid #b60; background: #ffe; padding: .3rem .6rem; }
 .ballot-result { display: block; margin: 0 0 .3rem 1rem; }
 .ballot-result-line { display: block; }
+/* Group frame in the working list (ticket 49) */
+.res-group-head { list-style: none; margin: 1rem 0 0; padding: .4rem .6rem; background: #eef3fb; border: 2px solid #3a63a8; border-bottom: 0; border-radius: .4rem .4rem 0 0; }
+.res-group-head label { display: inline-block; margin: 0 0 0 .6rem; width: calc(100% - 7rem); }
+.res-group-title { width: 100%; font-weight: bold; }
+.res-group-nudge { display: block; font-size: .85rem; color: #555; }
+.res-in-group { border-left: 2px solid #3a63a8; border-right: 2px solid #3a63a8; margin-left: 0; margin-right: 0; padding-left: .6rem; padding-right: .6rem; background: #f7f9fd; }
+.res-group-last { border-bottom: 2px solid #3a63a8; border-radius: 0 0 .4rem .4rem; margin-bottom: 1rem; }
+.resolution.res-in-group { border-top: 1px solid #999; }

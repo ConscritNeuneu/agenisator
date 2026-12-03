@@ -2,6 +2,7 @@
 // List shape: { nextId, items: [{ id, title, text, rule, keyId, recurrent, completion, groupId, templateId, passerelle, competitionId, kind? }] }
 // IDs are "r<number>" from a counter that never goes back, so they stay stable.
 // Grouping: items sharing the same non-null groupId ("g<number>") form one group.
+// Group names: list.groupTitles = { [groupId]: string }, optional (absent when no group has a name).
 // A group is always a run of consecutive items of 2 to 26 members. Grouping affects
 // printed labels only, never votes.
 
@@ -89,12 +90,34 @@ function newGroupId(items) {
   return `g${max + 1}`;
 }
 
-// Dissolve groups that have fewer than two members left.
+// Same list with the given group names; the field is absent when no group has a (non-blank) name.
+function withGroupTitles(list, titles) {
+  const { groupTitles: _old, ...rest } = list;
+  const kept = Object.fromEntries(Object.entries(titles).filter(([, t]) => typeof t === 'string' && t.trim() !== ''));
+  return Object.keys(kept).length ? { ...rest, groupTitles: kept } : rest;
+}
+
+export const groupTitleOf = (list, groupId) => (groupId ? list.groupTitles?.[groupId] ?? '' : '');
+
+// Set (or clear, with a blank value) the name of a group.
+export function setGroupTitle(list, groupId, title) {
+  if (!list.items.some((r) => r.groupId === groupId)) return list;
+  return withGroupTitles(list, { ...list.groupTitles, [groupId]: title });
+}
+
+// Dissolve groups that have fewer than two members left, and drop the names of groups that no longer exist.
 export function normalizeGroups(list) {
   const count = new Map();
   for (const r of list.items) if (r.groupId) count.set(r.groupId, (count.get(r.groupId) ?? 0) + 1);
-  if (![...count.values()].some((n) => n < 2)) return list;
-  return { ...list, items: list.items.map((r) => (r.groupId && count.get(r.groupId) < 2 ? { ...r, groupId: null } : r)) };
+  let out = list;
+  if ([...count.values()].some((n) => n < 2)) {
+    out = { ...list, items: list.items.map((r) => (r.groupId && count.get(r.groupId) < 2 ? { ...r, groupId: null } : r)) };
+  }
+  const titles = list.groupTitles ?? {};
+  if (Object.keys(titles).some((g) => (count.get(g) ?? 0) < 2)) {
+    out = withGroupTitles(out, Object.fromEntries(Object.entries(titles).filter(([g]) => (count.get(g) ?? 0) >= 2)));
+  }
+  return out;
 }
 
 // Index range [start, end) of the group run containing index i, or null.
@@ -124,14 +147,18 @@ export function groupWithNext(list, id) {
   }
   const gid = a.groupId ?? b.groupId ?? newGroupId(list.items);
   const items = list.items.map((r, k) => (k >= s1 && k < e2 ? { ...r, groupId: gid } : r));
-  return { ok: true, list: { ...list, items } };
+  // The first group's name wins; the second's fills an empty one.
+  const name = groupTitleOf(list, a.groupId) || groupTitleOf(list, b.groupId);
+  const { [b.groupId]: _gone, ...others } = list.groupTitles ?? {};
+  const merged = withGroupTitles({ ...list, items }, { ...others, ...(name ? { [gid]: name } : {}) });
+  return { ok: true, list: merged };
 }
 
 // Dissolve the whole group that contains the given item.
 export function ungroup(list, id) {
   const r = list.items.find((x) => x.id === id);
   if (!r || !r.groupId) return list;
-  return { ...list, items: list.items.map((x) => (x.groupId === r.groupId ? { ...x, groupId: null } : x)) };
+  return normalizeGroups({ ...list, items: list.items.map((x) => (x.groupId === r.groupId ? { ...x, groupId: null } : x)) });
 }
 
 // Move that never silently changes group membership: leaving a group's run or
@@ -242,6 +269,7 @@ export function validateResolutionList(input) {
     return { ok: false, errors: ['Résolutions : la liste est absente ou invalide.'] };
   }
   const errors = [];
+  const warnings = [];
   const seen = new Set();
   let maxNum = 0;
   const items = [];
@@ -302,7 +330,19 @@ export function validateResolutionList(input) {
     });
     for (const [g, n] of runs) if (n > MAX_GROUP_SIZE) errors.push(`Le groupe ${g} dépasse ${MAX_GROUP_SIZE} résolutions.`);
   }
+  const groupTitles = {};
+  if (input.groupTitles !== undefined) {
+    if (!isObj(input.groupTitles)) errors.push('Résolutions : les noms de groupe sont invalides.');
+    else {
+      const known = new Set(items.map((r) => r.groupId).filter(Boolean));
+      for (const [g, t] of Object.entries(input.groupTitles)) {
+        if (typeof t !== 'string') errors.push(`Nom du groupe ${g} : doit être du texte.`);
+        else if (!known.has(g)) warnings.push(`Nom du groupe ${g} ignoré : ce groupe n'existe pas.`);
+        else groupTitles[g] = t;
+      }
+    }
+  }
   if (!errors.length && input.nextId <= maxNum) errors.push('Résolutions : le compteur d\'identifiants est incohérent.');
   if (errors.length) return { ok: false, errors };
-  return { ok: true, errors: [], list: normalizeGroups({ nextId: input.nextId, items }) };
+  return { ok: true, errors: [], warnings, list: normalizeGroups(withGroupTitles({ nextId: input.nextId, items }, groupTitles)) };
 }

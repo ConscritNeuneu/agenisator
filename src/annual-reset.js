@@ -72,8 +72,15 @@ export function previewAnnualReset(dossier) {
   ];
   const names = holders.map((h) => h.name);
   const flags = [];
+  const groupSeen = new Set();
   for (const r of next.resolutions.items) {
-    for (const [field, value] of [['title', r.title], ['text', r.text]]) {
+    const fields = [['title', r.title], ['text', r.text]];
+    // A group name is checked once, on behalf of the first member of its group.
+    if (r.groupId && !groupSeen.has(r.groupId)) {
+      groupSeen.add(r.groupId);
+      fields.push(['groupTitle', next.resolutions.groupTitles?.[r.groupId] ?? '']);
+    }
+    for (const [field, value] of fields) {
       for (const f of findLiteralValues(value, names)) flags.push({ resolutionId: r.id, title: r.title, field, kind: f.kind, excerpt: f.excerpt });
     }
   }
