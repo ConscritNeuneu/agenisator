@@ -18,6 +18,9 @@ import { initPublicationUi } from './publication-ui.js';
 import { mountResolutionModels } from './resolution-models-ui.js';
 import { initAnnualResetUi } from './annual-reset-ui.js';
 import { commitDossier } from './save.js';
+import { defaultRunningTitle } from './running-title.js';
+import { installPrintUrl } from './print-url.js';
+import { PRINT_HELP } from './print-frame.js';
 import { showSaveProblem, hideSaveProblem, wireSaveProblem } from './save-ui.js';
 
 const $ = (id) => document.getElementById(id);
@@ -49,6 +52,7 @@ const FIELDS = [
   ['meeting-closing', 'meeting', 'closingTime', 'text'],
   ['meeting-accounting-year', 'meeting', 'accountingYear', 'year'],
   ['meeting-budget-year', 'meeting', 'budgetYear', 'year'],
+  ['meeting-running-title', 'meeting', 'runningTitle', 'text'],
 ];
 
 function notify(messages, kind = 'error') {
@@ -59,11 +63,17 @@ function notify(messages, kind = 'error') {
   el.hidden = list.length === 0;
 }
 
+// The computed default shows as a placeholder in the running-title field.
+function showRunningTitleDefault() {
+  $('meeting-running-title').placeholder = defaultRunningTitle(dossier.meeting);
+}
+
 function render() {
   for (const [id, section, key, type] of FIELDS) {
     const v = dossier[section][key];
     $(id).value = type === 'year' ? (v === null ? '' : String(v)) : v;
   }
+  showRunningTitleDefault();
 }
 
 function readForm() {
@@ -101,6 +111,7 @@ function persist(next) {
   }
   dossier = check.dossier;
   unsaved = null;
+  showRunningTitleDefault();
   hideSaveProblem();
   notify([]);
   publicationUi?.refresh();
@@ -212,6 +223,8 @@ function reloadStored() {
 }
 
 function init() {
+  installPrintUrl();
+  for (const el of document.querySelectorAll('.print-help')) el.textContent = PRINT_HELP;
   document.querySelectorAll('[data-fr]').forEach((input) => bindFrDateTime(input, input.dataset.fr));
   const loaded = loadDossier(storage);
   if (loaded.status === 'ok') {
