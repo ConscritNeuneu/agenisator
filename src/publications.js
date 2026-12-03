@@ -2,7 +2,7 @@
 // dossier.publications = { nextId, editions: [{ id:'e<n>', number, notifiedAt, createdAt,
 //   header, items:[{ id, label, title, text, rule, groupId }] }] }
 // An edition holds copies only: later working edits or deletions never touch it.
-import { buildAgenda, isOnAgenda, draftsOmitted } from './agenda.js';
+import { buildAgenda, isOnAgenda, draftsOmitted, printedHeadings } from './agenda.js';
 import { isObj } from './util.js';
 import { groupTitleOf } from './resolutions.js';
 
@@ -37,6 +37,8 @@ function snapshotContent(dossier) {
     procedure: i.procedure,
     // The group name printed on the agenda, frozen with the edition ('' when none).
     groupTitle: groupTitleOf(dossier.resolutions, byId.get(i.id).groupId),
+    // Section headings printed above the item, frozen with the edition (absent when none).
+    ...(i.headings ? { headings: [...i.headings] } : {}),
     // Optional context; kept out of the snapshot when empty so older editions still compare equal.
     ...(byId.get(i.id).preamble ? { preamble: byId.get(i.id).preamble } : {}),
   }));
@@ -111,6 +113,7 @@ export function compareToEdition(dossier, edition) {
   // A resolution moved back to draft is off the agenda: it counts as removed from the edition.
   // The group name change is shown once, on the first member of the group that is on the edition.
   const groupShown = new Set();
+  const headings = printedHeadings(dossier.resolutions);
   const items = dossier.resolutions.items.filter(isOnAgenda).map((r) => {
     const n = notified.get(r.id) ?? null;
     seen.add(r.id);
@@ -123,8 +126,11 @@ export function compareToEdition(dossier, edition) {
       // Editions made before group names existed have none: nothing to compare.
       groupChanged = n.groupTitle !== undefined && n.groupTitle !== groupTitle;
     }
+    // Adding, removing, renaming or moving a heading changes the item it prints above.
+    const workingHeadings = headings.get(r.id) ?? [];
+    const headingsChanged = !!n && JSON.stringify(n.headings ?? []) !== JSON.stringify(workingHeadings);
     let status = 'added';
-    if (n) status = n.title === r.title && n.text === r.text && n.rule === r.rule && (n.preamble ?? '') === preamble && !groupChanged ? 'unchanged' : 'modified';
+    if (n) status = n.title === r.title && n.text === r.text && n.rule === r.rule && (n.preamble ?? '') === preamble && !groupChanged && !headingsChanged ? 'unchanged' : 'modified';
     return {
       id: r.id,
       status,
@@ -134,6 +140,8 @@ export function compareToEdition(dossier, edition) {
       textDiff: n ? diffLines(n.text, r.text) : [],
       preambleDiff: n ? diffLines(n.preamble ?? '', preamble) : [],
       groupTitleDiff: groupChanged ? diffLines(n.groupTitle, groupTitle) : [],
+      headingsChanged,
+      headingsDiff: headingsChanged ? diffLines((n.headings ?? []).join('\n'), workingHeadings.join('\n')) : [],
     };
   });
   const removed = edition.items.filter((i) => !seen.has(i.id)).map((i) => ({ id: i.id, label: i.label, title: i.title }));
@@ -172,6 +180,7 @@ export function validatePublications(input) {
       items.push({ id: i.id, label: i.label, title: i.title, text: i.text, rule: i.rule, groupId: i.groupId,
         ...(typeof i.procedure === 'string' ? { procedure: i.procedure } : {}),
         ...(typeof i.groupTitle === 'string' ? { groupTitle: i.groupTitle } : {}),
+        ...(Array.isArray(i.headings) && i.headings.length && i.headings.every((h) => typeof h === 'string') ? { headings: [...i.headings] } : {}),
         ...(typeof i.preamble === 'string' && i.preamble !== '' ? { preamble: i.preamble } : {}) });
     }
     editions.push({ id: e.id, number: e.number, notifiedAt: e.notifiedAt, createdAt: e.createdAt, header, items });

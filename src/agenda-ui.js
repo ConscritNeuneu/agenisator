@@ -1,6 +1,6 @@
 // DOM for the agenda preview/print. Read-only: never commits or saves anything.
 // Entered content is only put into the page with textContent.
-import { buildAgenda, draftsNote, agendaEntries, isInformation } from './agenda.js';
+import { buildAgenda, draftsNote, agendaEntries, entryHeadings, isInformation } from './agenda.js';
 import { printLabel } from './resolutions.js';
 import { setPrintPreview, setPreviewTitle } from './print-preview.js';
 import { wrapInFrame } from './print-frame.js';
@@ -74,6 +74,7 @@ export function renderAgenda(target, agenda) {
   const procedureLine = (text) => el('p', 'agenda-procedure', text);
   const label = (text) => el('p', 'agenda-label', text);
   for (const entry of agendaEntries(agenda.items)) {
+    for (const title of entryHeadings(entry)) list.append(el('li', 'agenda-section', title));
     const li = el('li', 'agenda-item');
     if (entry.kind === 'single') {
       const { item } = entry;

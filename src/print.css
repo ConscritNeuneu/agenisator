@@ -8,6 +8,7 @@
 /* Agenda print layout. While the preview is open, only it is printed. */
 .agenda-page { background: #fff; }
 .agenda-items { list-style: none; padding: 0; }
+.agenda-section { font-weight: bold; font-variant: small-caps; text-transform: uppercase; font-size: 1.15em; margin: 1.4em 0 .6em; break-after: avoid; white-space: pre-wrap; }
 .agenda-item { margin-bottom: 1.2em; break-inside: auto; }
 .agenda-title { text-align: center; font-weight: bold; font-size: 1.3em; }
 .agenda-item h2, .agenda-member h3 { white-space: pre-wrap; }
