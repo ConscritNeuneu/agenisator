@@ -66,7 +66,7 @@ test('edited item shows modified comparison; frozen edition prints after edit an
   await ff.click('.pub-print');
   const pageText = await text('#agenda-preview');
   assert.match(pageText, /Édition 1 notifiée le 01\/02\/2026/);
-  assert.match(pageText, /1\. Budget/);
+  assert.match(pageText, /01 –\s+Budget/);
   assert.match(pageText, /ligne 2(?! modifiée)/);
   // round trip through the validator via reload
   await ff.reload();

@@ -18,7 +18,7 @@ test('one table drives resolution rule ids, voting rule ids, articles, labels an
   assert.deepEqual(passerelleOf('art25'), { article: '25-1', voting: 'art24' });
   assert.deepEqual(passerelleOf('art26'), { article: '26-1', voting: 'art26-1' });
   assert.equal(passerelleOf('art24'), null);
-  assert.equal(proceduresOf('information'), 'Point d\'information, sans vote.');
+  assert.equal(proceduresOf('information'), 'Point d\'information sans vote');
   assert.equal(votingArticleOf('art26-1'), '26-1');
   assert.equal(votingArticleOf('unanimity'), null);
   // consumers agree with the table

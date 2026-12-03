@@ -27,7 +27,7 @@ export const RULE_TABLE = Object.freeze([
   { id: 'art25', label: 'Article 25 (majorité absolue)', voting: VOTING_RULES.ART25, article: '25', second: { article: '25-1', voting: VOTING_RULES.ART24 }, procedure: null },
   { id: 'art26', label: 'Article 26 (double majorité)', voting: VOTING_RULES.ART26, article: '26', second: { article: '26-1', voting: VOTING_RULES.ART26_1 }, procedure: null },
   { id: 'unanimite', label: 'Unanimité', voting: VOTING_RULES.UNANIMITY, article: null, second: null, procedure: 'Vote à l\'unanimité de tous les copropriétaires.' },
-  { id: 'information', label: 'Information (sans vote)', voting: VOTING_RULES.INFORMATION, article: null, second: null, procedure: 'Point d\'information, sans vote.' },
+  { id: 'information', label: 'Information (sans vote)', voting: VOTING_RULES.INFORMATION, article: null, second: null, procedure: 'Point d\'information sans vote' },
 ]);
 
 export const RULE_IDS = RULE_TABLE.map((r) => r.id);
