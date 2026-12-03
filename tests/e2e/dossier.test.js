@@ -310,7 +310,7 @@ test('printed agenda and minutes: A4, totals, no votes in the agenda, no overrid
   pvText = pdfText(pvPdf);
   assert.match(pdfInfo(pvPdf), /Page size:\s+59[56] x 84[12] pts \(A4\)/);
   assert.ok(Number(pdfInfo(pvPdf).match(/Pages:\s+(\d+)/)[1]) >= 4, 'PV spans pages');
-  for (const re of [/Poste 1\b/, /Poste 60\b/, /Point d'information/, /Arrivée de Copro 8 à 19 h 40/, /Second vote|seconde|deuxième/i, /Candidat : Alice Exemple/, /Candidat : Bob Exemple/, /sans décision|Reportée à une prochaine/i, /défaillants?/, /Coupure de courant/, /Le président de séance/, /Le premier scrutateur/, /Le deuxième scrutateur/]) {
+  for (const re of [/Poste 1\b/, /Poste 60\b/, /Point d'information/, /Arrivée de Copro 8/, /Second vote|seconde|deuxième/i, /Candidat : Alice Exemple/, /Candidat : Bob Exemple/, /sans décision|Reportée à une prochaine/i, /défaillants?/, /Coupure de courant/, /Le président/, /Les Scrutateurs/, /Le secrétaire/]) {
     assert.match(pvText, re);
   }
   assert.doesNotMatch(pvText, /MOTIF-INTERNE|forcé|Résultat forcé|Erreur de saisie/);
@@ -325,6 +325,6 @@ test('printed agenda and minutes: A4, totals, no votes in the agenda, no overrid
   // Usable signature space: a blank band of at least 50 pt (about 1.8 cm) under each name, above the next title.
   const w = pdfWords(pvPdf);
   const name = w.findLast((x) => x.text === 'Présidente');
-  const next = w.findLast((x) => x.text === 'premier' && x.page === name.page);
+  const next = w.findLast((x) => x.text === 'Important' && x.page === name.page);
   assert.ok(next && next.y0 - name.y1 >= 50, `signature space too small: ${next && next.y0 - name.y1}pt`);
 });

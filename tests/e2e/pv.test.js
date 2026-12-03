@@ -109,7 +109,7 @@ test('long PV prints to a multi-page A4 PDF with every section and signature spa
   const pages = execFileSync('pdfinfo', [out], { encoding: 'utf8' }).match(/Pages:\s+(\d+)/)[1];
   assert.ok(Number(pages) >= 4, `pages: ${pages}`);
   assert.match(execFileSync('pdfinfo', [out], { encoding: 'utf8' }), /Page size:\s+59[56] x 84[12] pts \(A4\)/);
-  for (const re of [/Procès-verbal/, /Présences/, /Résolution n° 1 — /, /Résolution n° 2-A — Approbation/, /Résolution n° 2-B — A\S+ectation/, /Votent POUR/, /Vote CONTRE|Votent CONTRE/, /S.abstien/, /Point d'information/, /Poste 60/, /Réserves/, /Incidents/, /Clôture/, /21 h 15/, /article 42/, /feuille de présence/, /Le président de séance/, /Le syndic, secrétaire de séance/, /Le premier scrutateur/, /Le deuxième scrutateur/]) {
+  for (const re of [/Procès-verbal/i, /Copropriétaires présents/, /Résolution n° 1 — /, /Résolution n° 2-A — Approbation/, /Résolution n° 2-B — A\S+ectation/, /Votent POUR/, /Vote CONTRE|Votent CONTRE/, /S.abstien/, /Point d'information/, /Poste 60/, /Réserves/, /Incidents/, /21 h 15/, /Important :/, /feuille de présence/, /Le président/, /Le secrétaire/, /Les Scrutateurs/]) {
     assert.match(text, re);
   }
   assert.doesNotMatch(text, /Brouillon à ne pas imprimer|Point jamais traité|MOTIF-INTERNE-SECRET/);
@@ -133,7 +133,7 @@ async function printedText() {
   return execFileSync('pdftotext', ['-layout', out, '-'], { encoding: 'utf8' });
 }
 
-for (const [first, second, title] of [['#pv-open', '#agenda-open', /Ordre du jour/], ['#agenda-open', '#pv-open', /Procès-verbal/]]) {
+for (const [first, second, title] of [['#pv-open', '#agenda-open', /Ordre du jour/], ['#agenda-open', '#pv-open', /Procès-verbal/i]]) {
   test(`opening ${second} after ${first} closes the other preview and prints it`, async () => {
     await load(longDossier());
     await ff.click(first);

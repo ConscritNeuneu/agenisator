@@ -75,7 +75,7 @@ test('an open PV preview follows a revote, an attendance event and an import; a 
   await ff.run('document.querySelector(".ev-time").value = "19:42"');
   await ff.click('.ev-propose');
   await ff.click('.ev-confirm');
-  assert.match(await pvText(), /19 h 42/);
+  assert.match(await pvText(), /Arrivée de Gamma\./);
 
   // JSON import.
   const incoming = await stored();

@@ -22,7 +22,7 @@ export function applyAnnualReset(dossier) {
     correspondence: createEmptyCorrespondence(),
     council: createEmptyCouncil(),
     // Meeting-specific minutes fields are cleared; the legal remarks and closing wording are building-specific.
-    minutes: { ...createEmptyMinutes(), legalRemarks: d.minutes.legalRemarks, closingText: d.minutes.closingText },
+    minutes: { ...createEmptyMinutes(), legalRemarks: d.minutes.legalRemarks, openingText: d.minutes.openingText, closingText: d.minutes.closingText },
     registerReviewPending: true,
   });
 }

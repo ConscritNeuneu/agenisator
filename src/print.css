@@ -40,17 +40,25 @@
 .pv-requirement { break-after: avoid; text-align: center; margin: .5em 0 0; }
 .pv-outcome { text-align: center; font-weight: bold; margin: .2em 0 0; }
 .pv-section { font-size: 1.1em; margin: 1.2em 0 .4em; break-after: avoid; }
-.pv-signatures { display: grid; grid-template-columns: 1fr 1fr; gap: 1em 2em; margin-top: 1.5em; break-inside: avoid; }
+.pv-title { text-align: center; font-weight: bold; text-transform: uppercase; hyphens: none; margin: 0 0 1.2em; }
+.pv-title p { margin: 0; }
+.pv-attendance, .pv-intro { margin: .4em 0; }
+.pv-event-prose { margin: 0 0 .8em; }
+/* Signatures: three columns; the syndic block is a 4th position under the right column. */
+.pv-signatures { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1em 2em; margin-top: 1.5em; break-inside: avoid; }
 .pv-signature { break-inside: avoid; }
-.pv-signature-role, .pv-signature-name { margin: 0; }
-.pv-signature-space { height: 28mm; border-bottom: 1px solid #000; margin-top: .3em; }
+.pv-sig-left { grid-column: 1; } .pv-sig-centre { grid-column: 2; } .pv-sig-right { grid-column: 3; }
+.pv-sig-syndic { grid-column: 3; grid-row: 2; }
+.pv-signature-role { margin: 0; font-weight: bold; }
+.pv-signature-name { margin: 0; }
+.pv-signature-space { height: 25mm; }
+.pv-legal { margin-top: 1.2em; }
+.pv-legal p, .pv-closing, .pv-feuille { margin: .4em 0; }
 @media print {
   body[data-print-preview="pv"] > *:not(#pv-preview) { display: none !important; }
   body[data-print-preview="pv"] { max-width: none; margin: 0; padding: 0; font-family: "EB Garamond", Garamond, "Linux Libertine O", serif; font-size: 11pt; text-align: justify; hyphens: auto; font-variant-ligatures: none; color: #000; }
   .pv-warnings { display: none; }
 }
-.pv-event-headline { font-weight: bold; margin: 0 0 .2em; }
-.pv-event-lines { margin: 0 0 .8em; }
 @media print { dialog { display: none !important; } }
 @media print { .res-insert-row, .ev-item { display: none !important; } }
 
