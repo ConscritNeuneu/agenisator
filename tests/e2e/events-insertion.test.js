@@ -49,9 +49,9 @@ test('an insertion row sits before every card and at the end, none inside a card
   assert.equal(await count('.res-insert-end'), 1);
 });
 
-test('with no resolution a single row offers both buttons', async () => {
+test('with no resolution a single row offers the three buttons', async () => {
   assert.equal(await count('.res-insert-row'), 1);
-  assert.equal(await count('.res-insert-row button'), 2);
+  assert.equal(await count('.res-insert-row button'), 3);
 });
 
 test('a resolution is inserted exactly at the clicked row', async () => {
