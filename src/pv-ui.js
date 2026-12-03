@@ -1,7 +1,7 @@
 // DOM for the minutes (PV): editing form and read-only print preview.
 // Entered content is only put into the page with textContent. Preview never saves anything.
 import { buildMinutes } from './pv.js';
-import { pvVoteLines } from './vote-wording.js';
+import { pvVoteLines, nf } from './vote-wording.js';
 import { completeVotedDrafts } from './ballots.js';
 import { setPrintPreview, setPreviewTitle } from './print-preview.js';
 import { wrapInFrame } from './print-frame.js';
@@ -9,21 +9,11 @@ import { runningTitle } from './running-title.js';
 import { renderBlocks } from './agenda-ui.js';
 import { createEmptyMinutes } from './minutes.js';
 
-const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
-
 function el(tag, cls, text) {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
   if (text !== undefined) e.textContent = text;
   return e;
-}
-
-const nf = (n) => new Intl.NumberFormat('fr-FR').format(n).replace(/ | /g, ' ');
-
-function longDate(iso) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
-  if (!m) return '';
-  return `${Number(m[3]) === 1 ? '1er' : Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}`;
 }
 
 const holderList = (list) => list.map((h) => `${h.name} (${nf(h.weight)})`).join(', ');
@@ -68,43 +58,41 @@ function para(target, cls, text) {
   for (const line of text.split('\n')) if (line.trim()) target.append(el('p', cls, line));
 }
 
+const holderNames = (holders) => holders.map((x) => `${x.name} (${nf(x.weight)})${x.proxy ? ` (représenté par ${x.proxy})` : ''}`).join(', ');
+
 export function renderMinutes(target, pv) {
-  const h = pv.header;
   target.replaceChildren();
-  target.append(el('h1', 'pv-title', 'Procès-verbal de séance de l\'assemblée générale'));
-  const sub = [h.buildingName, h.buildingAddress].filter(Boolean).join(' — ');
-  if (sub) target.append(el('p', 'pv-building', sub));
-  if (h.accountingYear !== null) target.append(el('p', 'pv-building', `Exercice ${h.accountingYear}${h.budgetYear !== null ? ` — budget ${h.budgetYear}` : ''}`));
-  const when = [longDate(h.date), h.openingTime && `à ${h.openingTime.replace(':', ' h ')}`].filter(Boolean).join(' ');
-  const where = [h.place, h.host && `chez ${h.host}`].filter(Boolean).join(', ');
-  target.append(el('p', 'pv-intro', `Le ${when || '(date non renseignée)'}${where ? `, ${where},` : ''} s'est tenue l'assemblée générale des copropriétaires${h.buildingName ? ` de ${h.buildingName}` : ''}, afin de délibérer sur l'ordre du jour joint à la convocation.`));
-  const r = pv.roles;
-  const roleLines = [['Président de séance', r.president], ['Premier scrutateur', r.scrutateur1], ['Deuxième scrutateur', r.scrutateur2],
-    [r.syndicIsSecretary ? 'Syndic, secrétaire de séance' : 'Secrétaire de séance', r.syndicIsSecretary ? r.syndic : r.secretary]];
-  if (!r.syndicIsSecretary && r.syndic) roleLines.push(['Syndic', r.syndic]);
-  const roles = el('ul', 'pv-roles');
-  for (const [k, v] of roleLines) if (v) roles.append(el('li', '', `${k} : ${v}`));
-  if (roles.children.length) target.append(roles);
+  const title = el('div', 'pv-title');
+  for (const line of pv.intro.title) title.append(el('p', '', line));
+  target.append(title);
+  para(target, 'pv-intro', pv.intro.paragraph);
+  target.append(el('p', 'pv-intro', 'Après vérification de la feuille de présence signée en entrant en séance, il est constaté que :'));
 
   const a = pv.attendance;
-  target.append(el('h2', 'pv-section', 'Présences'));
-  target.append(el('p', '', 'Après vérification de la feuille de présence, il est constaté que :'));
-  for (const g of a.groups) {
+  const countText = (n, w) => `${nf(n)}/${nf(a.total.count)} copropriétaires représentant ${nf(w)}/${nf(a.total.weight)} tantièmes`;
+  const groupLine = (g) => {
     const p = el('p', 'pv-attendance');
-    p.append(el('strong', '', `${g.label} : ${g.count} sur ${a.total.count}, représentant ${nf(g.weight)} / ${nf(a.total.weight)} tantièmes`));
-    if (g.holders.length) p.append(document.createTextNode(` : ${g.holders.map((x) => `${x.name} (${nf(x.weight)})${x.proxy ? `, représenté par ${x.proxy}` : ''}`).join(' ; ')}`));
+    p.append(el('strong', '', `${g.label} : `));
+    p.append(document.createTextNode(`${countText(g.count, g.weight)}${g.holders.length ? ` : ${holderNames(g.holders)}` : ''}${g.holders.length ? '' : '.'}`));
     target.append(p);
+  };
+  for (const g of a.groups) {
+    if (g.kind === 'correspondence' && !g.holders.length) continue;
+    if (g.kind === 'absent') target.append(el('p', 'pv-attendance pv-participating', `Sont présents ou représentés : ${countText(a.participating.count, a.participating.weight)}.`));
+    groupLine(g);
   }
-  target.append(el('p', 'pv-attendance', `Sont présents ou représentés : ${a.participating.count} sur ${a.total.count} copropriétaires, représentant ${nf(a.participating.weight)} / ${nf(a.total.weight)} tantièmes.`));
   if (a.blankProxyAllocator) target.append(el('p', '', `Pouvoirs en blanc attribués par : ${a.blankProxyAllocator}.`));
+  target.append(el('p', 'pv-attendance pv-constitution', `L'assemblée générale, se trouvant régulièrement constituée avec ${nf(a.participating.weight)}/${nf(a.total.weight)} tantièmes généraux et ${nf(a.participating.count)}/${nf(a.total.count)} copropriétaires présents ou représentés, peut valablement délibérer.`));
+  if (pv.lateArrivals.length) {
+    target.append(el('p', 'pv-attendance pv-late-title', 'Copropriétaires arrivés en cours d\'assemblée :'));
+    for (const l of pv.lateArrivals) target.append(el('p', 'pv-attendance pv-late', `${l.label} : ${holderNames(l.people)}`));
+  }
 
-  target.append(el('h2', 'pv-section', 'Délibérations'));
   const list = el('div', 'pv-items');
   for (const item of pv.items) {
     const li = el('div', `pv-item pv-${item.kind}`);
     if (item.kind === 'event') {
-      li.append(el('p', 'pv-event-headline', item.headline));
-      const ul = el('ul', 'pv-event-lines'); for (const t of item.lines) ul.append(el('li', '', t)); li.append(ul);
+      li.append(el('p', 'pv-event-prose', item.prose));
       list.append(li);
       continue;
     }
@@ -146,21 +134,33 @@ export function renderMinutes(target, pv) {
     target.append(el('h2', 'pv-section', 'Incidents'));
     const ul = el('ul'); for (const t of pv.incidents) ul.append(el('li', '', t)); target.append(ul);
   }
-  target.append(el('h2', 'pv-section', 'Clôture'));
-  if (pv.closingText) para(target, 'pv-closing', pv.closingText);
-  if (pv.closingTime) target.append(el('p', 'pv-closing', `La séance est levée à ${pv.closingTime.replace(':', ' h ')}.`));
-  if (pv.legalRemarks) para(target, 'pv-legal', pv.legalRemarks);
-  if (pv.closingRemarks) para(target, 'pv-remarks', pv.closingRemarks);
   target.append(el('p', 'pv-feuille', pv.feuille));
+  if (pv.closingSentence) para(target, 'pv-closing', pv.closingSentence);
+  const sig = pv.signatures;
   const sigs = el('div', 'pv-signatures');
-  for (const s of pv.signatures) {
-    const block = el('div', 'pv-signature');
-    block.append(el('p', 'pv-signature-role', s.role));
-    if (s.name) block.append(el('p', 'pv-signature-name', s.name));
-    block.append(el('div', 'pv-signature-space'));
-    sigs.append(block);
-  }
+  const block = (cls, role, names) => {
+    const b = el('div', `pv-signature ${cls}`);
+    b.append(el('p', 'pv-signature-role', role));
+    for (const n of names) b.append(el('p', 'pv-signature-name', n));
+    b.append(el('div', 'pv-signature-space'));
+    return b;
+  };
+  sigs.append(block('pv-sig-left', sig.president.role, [sig.president.name].filter(Boolean)));
+  sigs.append(block('pv-sig-centre', sig.scrutateurs.role, sig.scrutateurs.names));
+  sigs.append(block('pv-sig-right', sig.secretary.role, [sig.secretary.name].filter(Boolean)));
+  if (sig.syndic) sigs.append(block('pv-sig-syndic', sig.syndic.role, [sig.syndic.name].filter(Boolean)));
   target.append(sigs);
+  if (pv.legalRemarks) {
+    const legal = el('div', 'pv-legal');
+    const first = el('p', 'pv-legal-first');
+    first.append(el('strong', '', 'Important : '));
+    const lines = pv.legalRemarks.split('\n').filter((l) => l.trim());
+    first.append(document.createTextNode(lines[0] ?? ''));
+    legal.append(first);
+    for (const l of lines.slice(1)) legal.append(el('p', '', l));
+    target.append(legal);
+  }
+  if (pv.closingRemarks) para(target, 'pv-remarks', pv.closingRemarks);
 }
 
 function renderWarnings(target, warnings, draftVotedCount = 0, onFixDrafts = null) {
@@ -185,7 +185,7 @@ const TEXT_IDS = {
   'pv-president': ['roles', 'president'], 'pv-scrutateur1': ['roles', 'scrutateur1'], 'pv-scrutateur2': ['roles', 'scrutateur2'],
   'pv-secretary': ['roles', 'secretary'], 'pv-syndic': ['roles', 'syndic'],
   'pv-reservations': ['reservations'], 'pv-incidents': ['incidents'], 'pv-legal': ['legalRemarks'],
-  'pv-closing-text': ['closingText'], 'pv-closing-remarks': ['closingRemarks'],
+  'pv-opening-text': ['openingText'], 'pv-closing-text': ['closingText'], 'pv-closing-remarks': ['closingRemarks'],
 };
 const BOOL_IDS = { 'pv-syndic-is-secretary': ['roles', 'syndicIsSecretary'], 'pv-additional-syndic': ['roles', 'additionalSyndicBlock'], 'pv-feuille-external': ['feuilleExternal'], 'pv-bureau-sentence': ['bureauCorrespondenceSentence'] };
 

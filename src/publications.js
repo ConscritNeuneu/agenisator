@@ -39,6 +39,8 @@ function snapshotContent(dossier) {
     groupTitle: groupTitleOf(dossier.resolutions, byId.get(i.id).groupId),
     // Section headings printed above the item, frozen with the edition (absent when none).
     ...(i.headings ? { headings: [...i.headings] } : {}),
+    // Optional context; kept out of the snapshot when empty so older editions still compare equal.
+    ...(byId.get(i.id).preamble ? { preamble: byId.get(i.id).preamble } : {}),
   }));
   return { header, items };
 }
@@ -116,7 +118,8 @@ export function compareToEdition(dossier, edition) {
     const n = notified.get(r.id) ?? null;
     seen.add(r.id);
     const groupTitle = groupTitleOf(dossier.resolutions, r.groupId);
-    const working = { title: r.title, text: r.text, rule: r.rule, groupTitle };
+    const preamble = r.preamble ?? '';
+    const working = { title: r.title, text: r.text, rule: r.rule, groupTitle, preamble };
     let groupChanged = false;
     if (n && r.groupId && !groupShown.has(r.groupId)) {
       groupShown.add(r.groupId);
@@ -127,14 +130,15 @@ export function compareToEdition(dossier, edition) {
     const workingHeadings = headings.get(r.id) ?? [];
     const headingsChanged = !!n && JSON.stringify(n.headings ?? []) !== JSON.stringify(workingHeadings);
     let status = 'added';
-    if (n) status = n.title === r.title && n.text === r.text && n.rule === r.rule && !groupChanged && !headingsChanged ? 'unchanged' : 'modified';
+    if (n) status = n.title === r.title && n.text === r.text && n.rule === r.rule && (n.preamble ?? '') === preamble && !groupChanged && !headingsChanged ? 'unchanged' : 'modified';
     return {
       id: r.id,
       status,
-      notified: n ? { title: n.title, text: n.text, rule: n.rule, label: n.label, groupTitle: n.groupTitle ?? '' } : null,
+      notified: n ? { title: n.title, text: n.text, rule: n.rule, label: n.label, groupTitle: n.groupTitle ?? '', preamble: n.preamble ?? '' } : null,
       working,
       titleDiff: n ? diffLines(n.title, r.title) : [],
       textDiff: n ? diffLines(n.text, r.text) : [],
+      preambleDiff: n ? diffLines(n.preamble ?? '', preamble) : [],
       groupTitleDiff: groupChanged ? diffLines(n.groupTitle, groupTitle) : [],
       headingsChanged,
       headingsDiff: headingsChanged ? diffLines((n.headings ?? []).join('\n'), workingHeadings.join('\n')) : [],
@@ -176,7 +180,8 @@ export function validatePublications(input) {
       items.push({ id: i.id, label: i.label, title: i.title, text: i.text, rule: i.rule, groupId: i.groupId,
         ...(typeof i.procedure === 'string' ? { procedure: i.procedure } : {}),
         ...(typeof i.groupTitle === 'string' ? { groupTitle: i.groupTitle } : {}),
-        ...(Array.isArray(i.headings) && i.headings.length && i.headings.every((h) => typeof h === 'string') ? { headings: [...i.headings] } : {}) });
+        ...(Array.isArray(i.headings) && i.headings.length && i.headings.every((h) => typeof h === 'string') ? { headings: [...i.headings] } : {}),
+        ...(typeof i.preamble === 'string' && i.preamble !== '' ? { preamble: i.preamble } : {}) });
     }
     editions.push({ id: e.id, number: e.number, notifiedAt: e.notifiedAt, createdAt: e.createdAt, header, items });
   }

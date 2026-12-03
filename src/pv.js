@@ -2,12 +2,16 @@
 // edits to the working resolutions or later attendance changes never rewrite a recorded ballot.
 // Deliberately carries no override data: that stays in the interface and the JSON.
 import { numberResolutions, RULES } from './resolutions.js';
-import { openingTotals, openingEntries, describeEvent, eventAnchorIndex } from './attendance.js';
+import { openingTotals, openingEntries, eventAnchorIndex } from './attendance.js';
 import { parseText } from './richtext.js';
 import { passerelleStatus } from './passerelle.js';
 import { withRequiredFigures } from './voting.js';
 import { passerelleOf, articleOf } from './rules.js';
 import { FONDS_NUDGE, pendingFondsChoices } from './resolution-models.js';
+import { formLateness } from './correspondence.js';
+import { nf } from './vote-wording.js';
+import { longDate } from './running-title.js';
+import { DEFAULT_OPENING_TEXT, DEFAULT_CLOSING_TEXT, fillTemplate, frClock } from './minutes.js';
 
 const lines = (s) => s.split('\n').map((l) => l.trim()).filter(Boolean);
 
@@ -108,6 +112,36 @@ export const withdrawalLine = (reason) => (reason && reason.trim()
   ? `Ce point a été retiré de l'ordre du jour (motif : ${reason.trim()}).`
   : 'Ce point a été retiré de l\'ordre du jour ; il n\'a pas fait l\'objet d\'une décision.');
 
+const joinNames = (names) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} et ${names[names.length - 1]}` : names[0] ?? '');
+
+// Attendance event as a sentence for the PV (no times, formatted counts). Pure.
+function eventProse(event, register, generalTotals) {
+  const name = (id) => register.holders.find((h) => h.id === id)?.name ?? id;
+  const subject = event.subject.type === 'holder' ? name(event.subject.holderId) : event.subject.name;
+  const isSubject = (p) => p && ((event.subject.type === 'holder' && p.type === 'holder' && p.holderId === event.subject.holderId)
+    || (event.subject.type === 'external' && p.type === 'external' && p.name === event.subject.name));
+  const others = (pick) => event.changes.filter((c) => c.holderId !== (event.subject.holderId ?? null)).filter(pick).map((c) => name(c.holderId));
+  let first;
+  if (event.kind === 'arrival') {
+    const mandants = others((c) => c.after.status === 'represented' && isSubject(c.after.proxy));
+    first = `Arrivée de ${subject}${mandants.length ? `, qui représente par ailleurs ${joinNames(mandants)}` : ''}.`;
+  } else if (event.kind === 'departure') {
+    const mandants = others((c) => isSubject(c.before.proxy));
+    const who = event.subject.type === 'holder' ? subject : `du mandataire ${subject}`;
+    first = event.subject.type === 'holder' ? `Départ de ${who}${mandants.length ? `, qui représentait ${joinNames(mandants)}` : ''}.` : `Départ ${who}${mandants.length ? `, qui représentait ${joinNames(mandants)}` : ''}.`;
+  } else {
+    const parts = event.changes.map((c) => {
+      const p = c.after.status === 'represented' ? c.after.proxy : null;
+      const by = p ? (p.type === 'holder' ? name(p.holderId) : p.name) : null;
+      return by ? `${name(c.holderId)} est désormais représenté par ${by}` : `${name(c.holderId)} : mandataire non indiqué`;
+    });
+    first = `Changement de mandataire : ${parts.join(' ; ')}.`;
+  }
+  const p = event.participating;
+  const count = `La feuille de présence fait désormais état de ${nf(p.weight)}/${nf(generalTotals.weight)} tantièmes généraux et ${nf(p.count)}/${nf(generalTotals.count)} copropriétaires présents ou représentés.`;
+  return [first, count, event.note].filter(Boolean).join(' ');
+}
+
 export function buildMinutes(dossier) {
   const m = dossier.meeting;
   const minutes = dossier.minutes;
@@ -130,7 +164,9 @@ export function buildMinutes(dossier) {
   const labels = new Map(numberResolutions(dossier.resolutions, printed).map((n) => [n.id, n.label]));
 
   // Attendance events are placed after the items are built (see below), by the resolution they are placed before.
-  const eventItem = (e) => ({ kind: 'event', time: e.time, ...describeEvent(e, register) });
+  const generalKey0 = register.keys[0];
+  const generalTotals = { count: register.holders.length, weight: register.holders.reduce((sum, h) => sum + (h.weights[generalKey0] ?? 0), 0) };
+  const eventItem = (e) => ({ kind: 'event', time: e.time, event: e, prose: eventProse(e, register, generalTotals) });
   const items = [];
   const councilItems = new Map();
   const skips = new Map((dossier.ballots.skips ?? []).map((k) => [k.resolutionId, k.reason]));
@@ -214,11 +250,11 @@ export function buildMinutes(dossier) {
   for (const item of items) {
     if (!placed.has(item.resolutionId)) {
       placed.add(item.resolutionId);
-      for (const e of eventsBefore.get(item.resolutionId) ?? []) withEvents.push(eventItem(e));
+      for (const e of eventsBefore.get(item.resolutionId) ?? []) withEvents.push({ ...eventItem(e), beforeLabel: item.label });
     }
     withEvents.push(item);
   }
-  for (const e of eventsBefore.get(null) ?? []) withEvents.push(eventItem(e));
+  for (const e of eventsBefore.get(null) ?? []) withEvents.push({ ...eventItem(e), beforeLabel: null });
   items.splice(0, items.length, ...withEvents);
   for (const item of items) if (item.kind === 'council') {
     const { ballots, review } = item;
@@ -230,18 +266,34 @@ export function buildMinutes(dossier) {
   const opening = { ...dossier.attendance, entries: openingEntries(dossier.attendance) };
   const totals = openingTotals(opening, register);
   const weight = (b) => b.weights[generalKey] ?? 0;
-  const groupDefs = [['present', 'Copropriétaires présents'], ['represented', 'Copropriétaires représentés'], ['absent', 'Copropriétaires absents et non représentés']];
   const holderName = (id) => register.holders.find((h) => h.id === id)?.name ?? id;
+  // Holders absent at opening who sent a usable (not late) correspondence form form their own group.
+  const byCorrespondence = new Set(dossier.correspondence.forms
+    .filter((f) => formLateness(f, m.date).status !== 'late').map((f) => f.holderId));
+  const kindOf = (h) => {
+    const status = opening.entries[h.id]?.status ?? 'absent';
+    return status === 'absent' && byCorrespondence.has(h.id) ? 'correspondence' : status;
+  };
+  const groupDefs = [['present', 'Copropriétaires présents'], ['represented', 'Copropriétaires représentés'], ['correspondence', 'Copropriétaires ayant voté par correspondance'], ['absent', 'Copropriétaires absents et non représentés']];
   const groups = groupDefs.map(([kind, label]) => {
-    const holders = register.holders
-      .filter((h) => (opening.entries[h.id]?.status ?? 'absent') === kind)
+    const holders = register.holders.filter((h) => kindOf(h) === kind)
       .map((h) => {
         const e = opening.entries[h.id];
         const proxy = kind === 'represented' && e?.proxy ? (e.proxy.type === 'holder' ? holderName(e.proxy.holderId) : e.proxy.name) : null;
         return { name: h.name, weight: h.weights[generalKey] ?? 0, proxy };
       });
-    return { kind, label, count: totals[kind].count, weight: weight(totals[kind]), holders };
+    return { kind, label, count: holders.length, weight: holders.reduce((sum, h) => sum + h.weight, 0), holders };
   });
+
+  // Late arrivals: "Arrivée au vote 6-C : A (250), B (300) (représenté par A)".
+  const weightOf = (id) => register.holders.find((h) => h.id === id)?.weights[generalKey] ?? 0;
+  const lateArrivals = items.filter((it) => it.kind === 'event' && it.event.kind === 'arrival').map((it) => {
+    const people = it.event.changes.filter((c) => c.after.status !== 'absent' && (c.before.status !== c.after.status || JSON.stringify(c.before.proxy) !== JSON.stringify(c.after.proxy))).map((c) => {
+      const p = c.after.status === 'represented' ? c.after.proxy : null;
+      return { name: holderName(c.holderId), weight: weightOf(c.holderId), proxy: p ? (p.type === 'holder' ? holderName(p.holderId) : p.name) : null };
+    });
+    return { label: it.beforeLabel ? `Arrivée au vote ${it.beforeLabel}` : 'Arrivée après le dernier vote', people };
+  }).filter((a) => a.people.length);
 
   const warnings = [];
   if (register.holders.length === 0) warnings.push('Aucun registre de vote : les présences et les totaux seront vides.');
@@ -282,13 +334,32 @@ export function buildMinutes(dossier) {
   }
 
   const roles = minutes.roles;
-  const signatures = [{ role: 'Le président de séance', name: roles.president }];
-  if (roles.syndicIsSecretary) signatures.push({ role: 'Le syndic, secrétaire de séance', name: roles.syndic });
-  else signatures.push({ role: 'Le secrétaire de séance', name: roles.secretary });
-  signatures.push({ role: 'Le premier scrutateur', name: roles.scrutateur1 }, { role: 'Le deuxième scrutateur', name: roles.scrutateur2 });
-  if (!roles.syndicIsSecretary && roles.additionalSyndicBlock) signatures.push({ role: 'Le syndic', name: roles.syndic });
+  const secretaryName = roles.syndicIsSecretary ? roles.syndic : roles.secretary;
+  const signatures = {
+    president: { role: 'Le président', name: roles.president },
+    scrutateurs: { role: 'Les Scrutateurs', names: [roles.scrutateur1, roles.scrutateur2].filter((n) => n.trim()) },
+    secretary: { role: 'Le secrétaire', name: secretaryName },
+    // Optional 4th position, under the right column.
+    syndic: !roles.syndicIsSecretary && roles.additionalSyndicBlock ? { role: 'Le syndic', name: roles.syndic } : null,
+  };
+  const heure = frClock(m.closingTime) || '(heure non renseignée)';
+  const closingTemplate = minutes.closingText.trim() ? minutes.closingText : DEFAULT_CLOSING_TEXT;
+  const closingSentence = closingTemplate.includes('{heure}')
+    ? fillTemplate(closingTemplate, { heure })
+    : [minutes.closingText.trim(), m.closingTime ? `La séance est levée à ${heure}.` : ''].filter(Boolean).join('\n');
+  const address = dossier.building.address || dossier.building.name;
+  const intro = {
+    title: ['Procès-verbal de séance de l\'assemblée générale', 'annuelle des copropriétaires', dossier.building.address ? `du ${dossier.building.address}` : dossier.building.name, m.accountingYear !== null && m.accountingYear !== undefined ? `au titre de l'année ${m.accountingYear}` : ''].filter(Boolean),
+    paragraph: fillTemplate(minutes.openingText?.trim() ? minutes.openingText : DEFAULT_OPENING_TEXT, {
+      date: longDate(m.date) || '(date non renseignée)', heure: frClock(m.openingTime) || '(heure non renseignée)',
+      'hôte': m.host, lieu: m.place, adresse: dossier.building.address || dossier.building.name,
+    }),
+  };
 
   return {
+    intro,
+    lateArrivals,
+    closingSentence,
     header: {
       buildingName: dossier.building.name, buildingAddress: dossier.building.address,
       date: m.date, place: m.place, host: m.host, openingTime: m.openingTime, closingTime: m.closingTime,

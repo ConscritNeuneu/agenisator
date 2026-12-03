@@ -24,7 +24,7 @@ export function applyAnnualReset(dossier) {
     correspondence: createEmptyCorrespondence(),
     council: createEmptyCouncil(),
     // Meeting-specific minutes fields are cleared; the legal remarks and closing wording are building-specific.
-    minutes: { ...createEmptyMinutes(), legalRemarks: d.minutes.legalRemarks, closingText: d.minutes.closingText },
+    minutes: { ...createEmptyMinutes(), legalRemarks: d.minutes.legalRemarks, openingText: d.minutes.openingText, closingText: d.minutes.closingText },
     registerReviewPending: true,
   });
 }
@@ -77,7 +77,7 @@ export function previewAnnualReset(dossier) {
   const flags = [];
   const groupSeen = new Set();
   for (const r of next.resolutions.items) {
-    const fields = [['title', r.title], ['text', r.text]];
+    const fields = [['title', r.title], ['preamble', r.preamble ?? ''], ['text', r.text]];
     // A group name is checked once, on behalf of the first member of its group.
     if (r.groupId && !groupSeen.has(r.groupId)) {
       groupSeen.add(r.groupId);

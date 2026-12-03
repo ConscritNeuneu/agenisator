@@ -19,6 +19,14 @@ function frDate(iso) {
   return `${d}/${m}/${y}`;
 }
 
+// Optional context printed before the draft resolution; nothing at all when empty.
+function renderPreamble(target, blocks) {
+  if (!blocks?.length) return;
+  const box = el('div', 'agenda-preamble');
+  renderBlocks(box, blocks);
+  target.append(box);
+}
+
 export function renderBlocks(target, blocks) {
   for (const block of blocks) {
     if (block.type === 'paragraph') {
@@ -71,6 +79,7 @@ export function renderAgenda(target, agenda) {
     if (entry.kind === 'single') {
       const { item } = entry;
       li.append(heading('h2', item.label, item.title), procedureLine(item.procedure));
+      renderPreamble(li, item.preambleBlocks);
       if (!isInformation(item)) li.append(label('Projet de résolution :'));
       renderBlocks(li, item.blocks);
     } else {
@@ -84,6 +93,7 @@ export function renderAgenda(target, agenda) {
         const sub = el('div', 'agenda-member');
         sub.append(heading('h3', m.label, m.title));
         if (!entry.procedure) sub.append(procedureLine(m.procedure));
+        renderPreamble(sub, m.preambleBlocks);
         renderBlocks(sub, m.blocks);
         li.append(sub);
       }

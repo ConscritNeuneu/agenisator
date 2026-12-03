@@ -90,6 +90,9 @@ export function initPublicationUi({ getDossier, commit, showAgenda, container })
         box.append(cols);
         if (i.titleDiff.some((s) => s.type !== 'same')) box.append(renderDiff(i.titleDiff));
         if (i.textDiff.some((s) => s.type !== 'same')) box.append(renderDiff(i.textDiff));
+        if (i.preambleDiff.some((s) => s.type !== 'same')) {
+          box.append(el('p', 'pub-preamble', 'Contexte :'), renderDiff(i.preambleDiff));
+        }
         if (i.groupTitleDiff.some((s) => s.type !== 'same')) {
           box.append(el('p', 'pub-group-title', 'Nom du groupe :'), renderDiff(i.groupTitleDiff));
         }

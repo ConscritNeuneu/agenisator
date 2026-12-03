@@ -63,3 +63,4 @@ label[hidden] { display: none; }
 .res-section-label { font-variant: small-caps; margin-right: .6rem; }
 .res-section label { display: inline-block; width: calc(100% - 22rem); }
 .res-section-title { width: 70%; font-weight: bold; text-transform: uppercase; }
+.res-hint { font-size: 0.85em; color: #555; margin: 0.2em 0; }
