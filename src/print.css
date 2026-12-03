@@ -1,3 +1,8 @@
+/* EB Garamond (SIL OFL, see fonts/OFL.txt): variable fonts, regular and italic, weights 400-800.
+   Relative URLs so they load over file://. Missing files fall back to the stack below. */
+@font-face { font-family: "EB Garamond"; src: url("fonts/EBGaramond-VF.woff2") format("woff2"); font-weight: 400 800; font-style: normal; }
+@font-face { font-family: "EB Garamond"; src: url("fonts/EBGaramond-Italic-VF.woff2") format("woff2"); font-weight: 400 800; font-style: italic; }
+.agenda-page, .pv-page { font-family: "EB Garamond", Garamond, "Linux Libertine O", serif; }
 /* Agenda print layout. While the preview is open, only it is printed. */
 .agenda-page { background: #fff; }
 .agenda-items { list-style: none; padding: 0; }
@@ -15,7 +20,7 @@
 @page { size: A4; margin: 18mm; }
 @media print {
   body[data-print-preview="agenda"] > *:not(#agenda-preview) { display: none !important; }
-  body[data-print-preview="agenda"] { max-width: none; margin: 0; padding: 0; font-family: serif; font-size: 11pt; color: #000; }
+  body[data-print-preview="agenda"] { max-width: none; margin: 0; padding: 0; font-family: "EB Garamond", Garamond, "Linux Libertine O", serif; font-size: 11pt; text-align: justify; hyphens: auto; color: #000; }
   .agenda-actions { display: none; }
 }
 
@@ -39,7 +44,7 @@
 .pv-signature-space { height: 28mm; border-bottom: 1px solid #000; margin-top: .3em; }
 @media print {
   body[data-print-preview="pv"] > *:not(#pv-preview) { display: none !important; }
-  body[data-print-preview="pv"] { max-width: none; margin: 0; padding: 0; font-family: serif; font-size: 11pt; color: #000; }
+  body[data-print-preview="pv"] { max-width: none; margin: 0; padding: 0; font-family: "EB Garamond", Garamond, "Linux Libertine O", serif; font-size: 11pt; text-align: justify; hyphens: auto; color: #000; }
   .pv-warnings { display: none; }
 }
 .pv-event-headline { font-weight: bold; margin: 0 0 .2em; }
