@@ -69,3 +69,5 @@ Direct file opening (`file://`), tested on Firefox 153 ESR (headless, Linux):
 Attendance events (arrivals, departures, proxy changes): `src/attendance.js` (`proposeEventChanges`, `recordAttendanceEvent`, `openingEntries`, `describeEvent`) and `src/attendance-events-ui.js`; tests in `tests/unit/attendance-events.test.js` and `tests/e2e/attendance.test.js`.
 
 Dismissed resolutions (completion `dismissed`, « Écartée », optional `dismissReason`): ballots stay recorded but are ignored by passerelle/competition and printed in the PV as a withdrawal line; deleting a resolution with ballots is blocked. Tests: `tests/unit/dismissed.test.js`, `tests/e2e/dismissed.test.js`.
+
+Dates and times: native date/time inputs are not used (they follow the browser locale). `src/datetime-input.js` makes text inputs accept `JJ/MM/AAAA` and 24 h times (`19:42`, `19h42`, `19h`, `1942`); storage stays ISO. Parsers are in `src/util.js` (`tests/unit/fr-date-time.test.js`). `tests/e2e/fr-date-time.test.js` runs in an en-US profile (`Firefox.launch({ locale: 'en-US' })`).

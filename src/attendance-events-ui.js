@@ -1,5 +1,6 @@
 // Arrivals, departures and proxy changes during the meeting: a modal dialog opened from the resolution list,
 // and the compact event rows shown in that list. Logic lives in attendance.js; this file only builds the UI.
+import { bindFrDateTime } from './datetime-input.js';
 import {
   proposeEventChanges, eventSubjects, recordAttendanceEvent, describeEvent, updateEvent, deleteEvent, canDeleteEvent, moveEvent,
   eventAnchorIndex, EVENT_KINDS,
@@ -66,7 +67,8 @@ export function initEventUi(ctx) {
     const kindSel = el('select', { className: 'ev-kind' });
     for (const k of EVENT_KINDS) kindSel.append(el('option', { value: k, textContent: KIND_LABELS[k] }));
     const subjectSel = el('select', { className: 'ev-subject' });
-    const time = el('input', { type: 'time', className: 'ev-time', value: clock(new Date()) });
+    const time = bindFrDateTime(el('input', { className: 'ev-time' }), 'time');
+    time.value = clock(new Date());
     const note = el('input', { type: 'text', className: 'ev-note', placeholder: 'Remarque (facultatif)' });
     const propose = el('button', { type: 'button', className: 'ev-propose', textContent: 'Proposer les nouvelles présences' });
     const empty = el('span', { className: 'ev-empty', textContent: 'Aucun copropriétaire concerné', hidden: true });
@@ -155,7 +157,8 @@ export function initEventUi(ctx) {
     const event = d.attendance.events.find((e) => e.id === eventId);
     if (!event) return;
     dialog.body.replaceChildren();
-    const time = el('input', { type: 'time', className: 'ev-time', value: event.time });
+    const time = bindFrDateTime(el('input', { className: 'ev-time' }), 'time');
+    time.value = event.time;
     const note = el('input', { type: 'text', className: 'ev-note', value: event.note, placeholder: 'Remarque (facultatif)' });
     const message = el('p', { className: 'ev-message', role: 'status' });
     const save = el('button', { type: 'button', className: 'ev-save', textContent: 'Enregistrer' });

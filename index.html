@@ -29,11 +29,11 @@
     </fieldset>
     <fieldset>
       <legend>Assemblée générale</legend>
-      <label>Date <input id="meeting-date" name="meeting.date" type="date"></label>
+      <label>Date <input id="meeting-date" name="meeting.date" type="text" data-fr="date"></label>
       <label>Lieu <input id="meeting-place" name="meeting.place" type="text"></label>
       <label>Hôte <input id="meeting-host" name="meeting.host" type="text"></label>
-      <label>Heure d'ouverture <input id="meeting-opening" name="meeting.openingTime" type="time"></label>
-      <label>Heure de clôture <input id="meeting-closing" name="meeting.closingTime" type="time"></label>
+      <label>Heure d'ouverture <input id="meeting-opening" name="meeting.openingTime" type="text" data-fr="time"></label>
+      <label>Heure de clôture <input id="meeting-closing" name="meeting.closingTime" type="text" data-fr="time"></label>
       <label>Exercice comptable <input id="meeting-accounting-year" name="meeting.accountingYear" type="number" min="1900" max="2200" step="1"></label>
       <label>Année du budget <input id="meeting-budget-year" name="meeting.budgetYear" type="number" min="1900" max="2200" step="1"></label>
     </fieldset>
@@ -91,9 +91,9 @@
       <label>Tour <select class="corr-round"><option value="1">1</option><option value="2">2</option></select></label>
       <label>Choix d'origine <select class="corr-choice-input"></select></label>
       <label>Canal <select class="corr-channel"></select></label>
-      <label>Date de réception <input class="corr-received" type="date"></label>
+      <label>Date de réception <input class="corr-received" type="text" data-fr="date"></label>
       <span class="corr-email-fields">
-        <label>Date d'envoi <input class="corr-sent" type="date"></label>
+        <label>Date d'envoi <input class="corr-sent" type="text" data-fr="date"></label>
         <label><input class="corr-presume" type="checkbox" checked> Courriel présumé reçu le jour de l'envoi</label>
       </span>
       <label>Note <input class="corr-note" type="text"></label>
@@ -119,7 +119,7 @@
       <div class="ballot-table-wrap"><table id="ballot-table"></table></div>
       <p id="ballot-college-box" hidden><label><input id="ballot-college-confirmed" type="checkbox"> Je confirme le collège de vote</label></p>
       <ul id="ballot-calc"></ul>
-      <p><label>Heure du vote <input id="ballot-time" class="vote-time" type="time"></label> <span id="ballot-time-nudge" class="time-nudge" hidden></span></p>
+      <p><label>Heure du vote <input id="ballot-time" class="vote-time" type="text" data-fr="time"></label> <span id="ballot-time-nudge" class="time-nudge" hidden></span></p>
       <p id="ballot-error" role="alert"></p>
       <button id="ballot-record" type="button">Enregistrer le scrutin</button>
       <button id="ballot-cancel" type="button">Annuler</button>
@@ -142,7 +142,7 @@
 
   <section id="publication-section">
     <h2>Publication de l'ordre du jour</h2>
-    <label>Date de notification <input class="pub-date" type="date"></label>
+    <label>Date de notification <input class="pub-date" type="text" data-fr="date"></label>
     <button class="pub-publish" type="button">Publier l'ordre du jour</button>
     <p class="pub-message" aria-live="polite"></p>
     <p class="pub-drafts-note" hidden></p>
