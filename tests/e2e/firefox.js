@@ -35,13 +35,17 @@ async function connect(port, proc) {
 }
 
 export class Firefox {
-  // Options: { profile } reuses a profile directory (kept after quit) to test a full restart.
-  static async launch({ profile: given } = {}) {
+  // Options: { profile } reuses a profile directory (kept after quit) to test a full restart;
+  // { locale: 'en-US' } sets the browser and regional locale (date/time widgets follow it).
+  static async launch({ profile: given, locale } = {}) {
     const port = await freePort();
     const profile = given ?? fs.mkdtempSync(path.join(os.tmpdir(), 'agenisator-ff-'));
+    const localePrefs = locale
+      ? `user_pref("intl.locale.requested", "${locale}");\nuser_pref("intl.regional_prefs.use_os_locales", false);\nuser_pref("intl.accept_languages", "${locale}");\n`
+      : '';
     fs.writeFileSync(
       path.join(profile, 'user.js'),
-      `user_pref("marionette.port", ${port});\nuser_pref("browser.shell.checkDefaultBrowser", false);\nuser_pref("datareporting.policy.dataSubmissionEnabled", false);\n`,
+      `user_pref("marionette.port", ${port});\nuser_pref("browser.shell.checkDefaultBrowser", false);\nuser_pref("datareporting.policy.dataSubmissionEnabled", false);\n${localePrefs}`,
     );
     const proc = spawn(
       process.env.FIREFOX_BIN || 'firefox',

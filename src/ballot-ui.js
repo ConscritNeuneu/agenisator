@@ -1,4 +1,5 @@
 // Vote dialog (modal) and the vote summary shown in each resolution card. Logic lives in ballots.js and voting.js.
+import { bindFrDateTime } from './datetime-input.js';
 import {
   startDraft, setChoice, setParticipation, setInCollege, confirmCollege, toutPour,
   calculateDraft, recordBallot, markDiscussed, startSecondRound, startRevote, setDraftTime, timeNudge, editRecordedTime,
@@ -247,7 +248,8 @@ export function initBallotUi(ctx) {
 
   // Corrects the displayed time of a recorded item; counts are untouched.
   function timeEditor(b) {
-    const input = el('input', { type: 'time', className: 'recorded-time', value: b.time });
+    const input = bindFrDateTime(el('input', { className: 'recorded-time' }), 'time');
+    input.value = b.time;
     const error = el('span', { className: 'tool-error', role: 'alert' });
     const nudge = el('span', { className: 'time-nudge', hidden: true });
     const show = () => { const m = timeNudge(input.value, ctx.getDossier().meeting); nudge.textContent = m; nudge.hidden = !m; };
@@ -313,10 +315,13 @@ export function initBallotUi(ctx) {
 
   // « Marquer comme traité » for an information point.
   function openInfo(r) {
+    const infoTime = bindFrDateTime(el('input', { id: 'info-time', className: 'vote-time' }), 'time');
+    infoTime.value = clock(new Date());
+    infoTime.addEventListener('input', (ev) => showNudge($('info-time-nudge'), ev.target.value));
     infoBox.replaceChildren(
       el('p', { className: 'info-text', textContent: r.text }),
       el('p', { textContent: 'Marquer ce point d\'information comme traité ?' }),
-      el('p', {}, el('label', {}, 'Heure du vote : ', el('input', { id: 'info-time', className: 'vote-time', type: 'time', value: clock(new Date()), oninput: (ev) => showNudge($('info-time-nudge'), ev.target.value) })), ' ', el('span', { id: 'info-time-nudge', className: 'time-nudge', hidden: true })),
+      el('p', {}, el('label', {}, 'Heure du vote : ', infoTime), ' ', el('span', { id: 'info-time-nudge', className: 'time-nudge', hidden: true })),
       el('p', { id: 'info-error', role: 'alert', className: 'tool-error' }),
       el('button', { type: 'button', id: 'info-confirm', textContent: 'Marquer comme traité', onclick: () => {
         const res = markDiscussed(ctx.getDossier(), r.id, { time: $('info-time').value });

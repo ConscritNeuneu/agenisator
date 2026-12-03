@@ -1,4 +1,5 @@
 // Browser UI. Voting and validation logic live in other modules.
+import { bindFrDateTime } from './datetime-input.js';
 import { createEmptyDossier, validateDossier, prefillVenue } from './dossier.js';
 import { loadDossier } from './storage.js';
 import { initRegisterUi } from './register-ui.js';
@@ -211,6 +212,7 @@ function reloadStored() {
 }
 
 function init() {
+  document.querySelectorAll('[data-fr]').forEach((input) => bindFrDateTime(input, input.dataset.fr));
   const loaded = loadDossier(storage);
   if (loaded.status === 'ok') {
     dossier = loaded.dossier;
