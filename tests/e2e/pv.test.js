@@ -133,7 +133,7 @@ async function printedText() {
   return execFileSync('pdftotext', ['-layout', out, '-'], { encoding: 'utf8' });
 }
 
-for (const [first, second, title] of [['#pv-open', '#agenda-open', /Ordre du jour/], ['#agenda-open', '#pv-open', /Procès-verbal/]]) {
+for (const [first, second, title] of [['#pv-open', '#agenda-open', /ORDRE DU JOUR/], ['#agenda-open', '#pv-open', /Procès-verbal/]]) {
   test(`opening ${second} after ${first} closes the other preview and prints it`, async () => {
     await load(longDossier());
     await ff.click(first);

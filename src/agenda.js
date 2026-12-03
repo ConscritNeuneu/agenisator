@@ -1,7 +1,7 @@
 // Pure agenda model for the printed ordre du jour. No DOM, no storage, no ballot data.
 // Lists every working item except drafts (« Brouillon » = not on the agenda yet); all other
 // states stay. Numbering comes from numberResolutions with the same predicate as the PV.
-import { numberResolutions } from './resolutions.js';
+import { numberResolutions, groupTitleOf } from './resolutions.js';
 import { parseText } from './richtext.js';
 import { passerelleAllowedFor } from './passerelle.js';
 import { FONDS_NUDGE, pendingFondsChoices } from './resolution-models.js';
@@ -56,6 +56,8 @@ export function buildAgenda(dossier) {
       blocks: parseText(r.text),
       rule: r.rule,
       procedure: procedureFor(r, dossier.register),
+      groupId: r.groupId ?? null,
+      groupTitle: groupTitleOf(dossier.resolutions, r.groupId),
     })),
   };
 }
@@ -73,6 +75,41 @@ export function agendaFromEdition(edition) {
       rule: r.rule,
       // Frozen at publication; editions published before this field existed fall back to the rule alone.
       procedure: r.procedure ?? procedureFor(r, null),
+      groupId: r.groupId ?? null,
+      groupTitle: r.groupTitle ?? '',
     })),
   };
 }
+
+// Printed layout of the items: a list of single items and groups.
+//   { kind: 'single', item }
+//   { kind: 'group', number, name, unnamed, procedure, members }
+// `name` is the group name, or the first member's title when the group has none (`unnamed` is then true).
+// `procedure` is the shared line when every member has the same one, otherwise '' (each member prints its own).
+// A group with a single member on the agenda (the others being drafts) is a plain item.
+export function agendaEntries(items) {
+  const out = [];
+  let i = 0;
+  while (i < items.length) {
+    const g = items[i].groupId;
+    let end = i + 1;
+    if (g) while (end < items.length && items[end].groupId === g) end++;
+    const members = items.slice(i, end);
+    if (members.length < 2) out.push({ kind: 'single', item: members[0] });
+    else {
+      const name = members[0].groupTitle || '';
+      out.push({
+        kind: 'group',
+        number: members[0].label.split('-')[0],
+        name: name || members[0].title,
+        unnamed: !name,
+        procedure: members.every((m) => m.procedure === members[0].procedure) ? members[0].procedure : '',
+        members,
+      });
+    }
+    i = end;
+  }
+  return out;
+}
+
+export const isInformation = (item) => item.rule === 'information';

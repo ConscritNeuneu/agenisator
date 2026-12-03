@@ -76,3 +76,42 @@ test('building the agenda does not change the dossier', () => {
   buildAgenda(d);
   assert.equal(JSON.stringify(d), before);
 });
+
+import { agendaEntries } from '../../src/agenda.js';
+import { setGroupTitle, printLabel } from '../../src/resolutions.js';
+
+function groupedDossier(rules) {
+  let d = dossierWith(rules.map((rule, i) => ({ title: `T${i}`, rule })));
+  for (let k = 0; k < rules.length - 1; k++) d.resolutions = groupWithNext(d.resolutions, d.resolutions.items[k].id).list;
+  return d;
+}
+
+test('printLabel zero-pads the number only', () => {
+  assert.deepEqual(['1', '6-A', '12', '10-B'].map(printLabel), ['01', '06-A', '12', '10-B']);
+});
+
+test('agenda items carry the group name; a group is one entry with a shared procedure line', () => {
+  let d = groupedDossier(['art24', 'art24', 'art24']);
+  d.resolutions = setGroupTitle(d.resolutions, d.resolutions.items[0].groupId, 'Comptes');
+  const [e] = agendaEntries(buildAgenda(d).items);
+  assert.equal(e.kind, 'group');
+  assert.equal(e.name, 'Comptes');
+  assert.equal(e.unnamed, false);
+  assert.equal(e.number, '1');
+  assert.equal(e.members.length, 3);
+  assert.match(e.procedure, /article 24/);
+});
+
+test('mixed rules in a group leave the procedure to each member; no name falls back to the first title', () => {
+  const d = groupedDossier(['art24', 'art25', 'art24']);
+  const [e] = agendaEntries(buildAgenda(d).items);
+  assert.equal(e.procedure, '');
+  assert.equal(e.unnamed, true);
+  assert.equal(e.name, 'T0');
+});
+
+test('a group reduced to one agenda member is a plain item', () => {
+  const d = groupedDossier(['art24', 'art24']);
+  d.resolutions.items[1].completion = 'draft';
+  assert.equal(agendaEntries(buildAgenda(d).items)[0].kind, 'single');
+});
