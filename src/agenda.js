@@ -1,7 +1,7 @@
 // Pure agenda model for the printed ordre du jour. No DOM, no storage, no ballot data.
 // Lists every working item except drafts (« Brouillon » = not on the agenda yet); all other
 // states stay. Numbering comes from numberResolutions with the same predicate as the PV.
-import { numberResolutions, groupTitleOf } from './resolutions.js';
+import { numberResolutions, groupTitleOf, displaySequence } from './resolutions.js';
 import { parseText } from './richtext.js';
 import { passerelleAllowedFor } from './passerelle.js';
 import { FONDS_NUDGE, pendingFondsChoices } from './resolution-models.js';
@@ -33,7 +33,31 @@ export const draftsOmitted = (dossier) => dossier.resolutions.items
 // French nudge text; `where` names what the drafts are left out of.
 export const draftsNote = (omitted, where = 'cet ordre du jour') => `${omitted.length} résolution(s) en brouillon ne figurent pas dans ${where} : ${omitted.map((d) => d.title || '(sans titre)').join(', ')}.`;
 
+// Section headings to print, as a Map from a printed resolution id to its heading titles.
+// A heading followed only by omitted items carries over to the next printed item, unless that
+// item has its own heading. A heading with no printed item after it is dropped. Blank titles are skipped.
+export function printedHeadings(list, include = isOnAgenda) {
+  const out = new Map();
+  let own = [];
+  let carried = [];
+  for (const e of displaySequence(list)) {
+    if (e.type === 'section') {
+      if (e.section.title.trim() !== '') own.push(e.section.title);
+    } else if (include(e.item)) {
+      const heads = own.length ? own : carried;
+      if (heads.length) out.set(e.item.id, heads);
+      own = [];
+      carried = [];
+    } else {
+      if (own.length) carried = own;
+      own = [];
+    }
+  }
+  return out;
+}
+
 export function buildAgenda(dossier) {
+  const headings = printedHeadings(dossier.resolutions);
   const labels = new Map(numberResolutions(dossier.resolutions, isOnAgenda).map((n) => [n.id, n.label]));
   const m = dossier.meeting;
   return {
@@ -58,6 +82,7 @@ export function buildAgenda(dossier) {
       procedure: procedureFor(r, dossier.register),
       groupId: r.groupId ?? null,
       groupTitle: groupTitleOf(dossier.resolutions, r.groupId),
+      ...(headings.has(r.id) ? { headings: headings.get(r.id) } : {}),
     })),
   };
 }
@@ -77,9 +102,13 @@ export function agendaFromEdition(edition) {
       procedure: r.procedure ?? procedureFor(r, null),
       groupId: r.groupId ?? null,
       groupTitle: r.groupTitle ?? '',
+      ...(r.headings?.length ? { headings: r.headings } : {}),
     })),
   };
 }
+
+// Headings printed above an entry of agendaEntries (those of its first item).
+export const entryHeadings = (entry) => (entry.kind === 'single' ? entry.item : entry.members[0]).headings ?? [];
 
 // Printed layout of the items: a list of single items and groups.
 //   { kind: 'single', item }

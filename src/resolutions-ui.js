@@ -3,6 +3,7 @@
 import {
   RULES, COMPLETIONS, KINDS, ORDINARY_KIND, insertResolution, tryMoveResolution, updateResolution, deleteResolution,
   groupWithNext, ungroup, numberResolutions, setGroupTitle, groupTitleOf,
+  insertSection, updateSection, deleteSection, moveSection, displaySequence, sectionsOf,
 } from './resolutions.js';
 import { parseText } from './richtext.js';
 import { passerelleAllowedFor } from './passerelle.js';
@@ -190,6 +191,34 @@ export function mountResolutions({ container, getList, commit, getKeys = () => [
     }
   }
 
+  function insertSectionAt(index) {
+    const res = insertSection(getList(), index);
+    if (!res.ok) { message = res.error; render(); return; }
+    if (commit(res.list)) {
+      message = '';
+      render();
+      container.querySelector(`[data-section="${res.id}"] .res-section-title`)?.focus();
+    }
+  }
+
+  // A section heading (intertitre): a title, move and delete controls. Never numbered, never voted on.
+  function sectionCard(section, seqIndex, seqLength) {
+    const title = el('input', { class: 'res-section-title', type: 'text', value: section.title, ariaLabel: 'Intertitre',
+      placeholder: 'Intertitre (imprimé dans l\'ordre du jour)' });
+    title.addEventListener('input', () => change(updateSection(getList(), section.id, title.value), false));
+    const button = (cls, label, fn, disabled = false) => {
+      const b = el('button', { class: cls, type: 'button', textContent: label, disabled });
+      b.addEventListener('click', fn);
+      return b;
+    };
+    return el('li', { class: 'res-section', 'data-section': section.id },
+      el('strong', { class: 'res-section-label', textContent: 'Intertitre' }),
+      el('label', {}, 'Titre ', title),
+      button('res-section-up', 'Monter', () => change(moveSection(getList(), section.id, -1)), seqIndex === 0),
+      button('res-section-down', 'Descendre', () => change(moveSection(getList(), section.id, 1)), seqIndex === seqLength - 1),
+      button('res-section-delete', 'Supprimer', () => change(deleteSection(getList(), section.id))));
+  }
+
   // Header of a group frame: group number and the editable « Nom du groupe » field.
   function groupHeader(list, groupId, firstLabel) {
     const number = parseInt(firstLabel, 10);
@@ -221,9 +250,17 @@ export function mountResolutions({ container, getList, commit, getKeys = () => [
       add.addEventListener('click', () => insertAt(index));
       const ev = el('button', { class: 'res-insert-event', type: 'button', textContent: '+ Événement de séance' });
       ev.addEventListener('click', () => openEvent?.(anchorId));
-      row.append(add, ev);
+      const sec = el('button', { class: 'res-insert-section', type: 'button', textContent: '+ Intertitre' });
+      sec.addEventListener('click', () => insertSectionAt(index));
+      row.append(add, sec, ev);
       return row;
     };
+    // Headings sit between the insertion row and the card they precede.
+    const seq = displaySequence(list);
+    const seqIndex = new Map(seq.map((e, k) => [e.type === 'section' ? e.section.id : e.item.id, k]));
+    const sectionRows = (id) => sectionsOf(list).filter((x) => x.beforeId === id).map((x) => sectionCard(x, seqIndex.get(x.id), seq.length));
+    const known = new Set(list.items.map((r) => r.id));
+    const trailing = sectionsOf(list).filter((x) => x.beforeId === null || !known.has(x.beforeId)).map((x) => sectionCard(x, seqIndex.get(x.id), seq.length));
     // A group is drawn as one frame: a header row, then its rows carry the frame classes.
     list.items.forEach((r, i) => {
       const g = r.groupId;
@@ -236,9 +273,9 @@ export function mountResolutions({ container, getList, commit, getKeys = () => [
       if (g) card.classList.add('res-in-group');
       const lastMember = g && list.items[i + 1]?.groupId !== g;
       if (lastMember) card.classList.add('res-group-last');
-      ol.append(...rows, card);
+      ol.append(...rows, ...sectionRows(r.id), card);
     });
-    ol.append(...eventRows(null), insertionRow(list.items.length, null, true));
+    ol.append(...eventRows(null), insertionRow(list.items.length, null, true), ...trailing);
     container.append(ol);
   }
 

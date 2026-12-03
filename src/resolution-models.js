@@ -1,7 +1,7 @@
 // Standard resolution models and their generation. Pure: no DOM, no storage.
 // Each model item has a stable templateId stored on the generated resolution.
 // Placeholders are written in square brackets and are meant to be replaced.
-import { insertResolution, groupWithNext, updateResolution, setGroupTitle, groupTitleOf, FONDS_KIND } from './resolutions.js';
+import { insertResolution, groupWithNext, updateResolution, setGroupTitle, groupTitleOf, insertSection, sectionsOf, FONDS_KIND } from './resolutions.js';
 
 export const COMPTES_GROUP_TITLE = 'Approbation et répartition des comptes de l\'exercice [EXERCICE]';
 const SECRETARY_NOTE = 'Le syndic assure le secrétariat de séance, sauf décision contraire de l\'assemblée.';
@@ -97,6 +97,16 @@ export const MODELS = [
   ] },
 ];
 
+// Sample section headings (intertitres), each created before the first model of its block.
+// DIVERS closes the agenda and is created with the first generation.
+export const MODEL_SECTIONS = [
+  { title: 'ÉLECTION DU BUREAU', before: 'president' },
+  { title: 'BILAN COMPTABLE ET FINANCIER DE LA COPROPRIÉTÉ', before: 'rapport-cs' },
+  { title: 'ORGANISATION DE LA COPROPRIÉTÉ', before: 'marches' },
+  { title: 'DIVERS', before: null },
+];
+const sameTitle = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
 const FLAT = MODELS.flatMap((m) => m.items.map((item) => ({ ...item, model: m.id })));
 
 function runBounds(items, i) {
@@ -158,6 +168,18 @@ export function generateMissingModels(list, { defaultKeyId = null } = {}) {
       const gid = cur.items.find((r) => r.id === res.id).groupId;
       if (gid && !groupTitleOf(cur, gid)) cur = setGroupTitle(cur, gid, COMPTES_GROUP_TITLE);
     }
+  }
+  // A heading is added with its block, never twice with the same title.
+  for (const m of MODEL_SECTIONS) {
+    if (sectionsOf(cur).some((x) => sameTitle(x.title, m.title))) continue;
+    let index = cur.items.length;
+    if (m.before) {
+      const anchor = cur.items.findIndex((r) => r.templateId === m.before);
+      if (anchor < 0 || !added.includes(cur.items[anchor].id)) continue;
+      index = anchor;
+    } else if (present.size > 0 || !added.length) continue;
+    const res = insertSection(cur, index, m.title);
+    if (res.ok) cur = res.list;
   }
   return { ok: true, list: cur, added };
 }

@@ -93,6 +93,7 @@ export function initPublicationUi({ getDossier, commit, showAgenda, container })
         if (i.groupTitleDiff.some((s) => s.type !== 'same')) {
           box.append(el('p', 'pub-group-title', 'Nom du groupe :'), renderDiff(i.groupTitleDiff));
         }
+        if (i.headingsChanged) box.append(el('p', 'pub-headings', 'Intertitres :'), renderDiff(i.headingsDiff));
         if (i.notified.rule !== i.working.rule) box.append(el('p', '', `Règle de vote : ${i.notified.rule} → ${i.working.rule}`));
       }
       cmp.append(box);

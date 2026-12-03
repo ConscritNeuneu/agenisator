@@ -20,7 +20,7 @@ export function initAnnualResetUi(ctx) {
   function renderInstructions() {
     $('reset-instructions').hidden = !instructions;
     if (!instructions) return;
-    fill($('reset-flag-list'), instructions.map((f) => `Résolution « ${f.title || f.resolutionId} » (${{ title: 'titre', groupTitle: 'nom du groupe' }[f.field] ?? 'texte'}) : ${KIND[f.kind]} « ${f.excerpt} » à vérifier.`));
+    fill($('reset-flag-list'), instructions.map((f) => `${f.field === 'sectionTitle' ? 'Intertitre' : 'Résolution'} « ${f.title || f.resolutionId} » (${{ title: 'titre', groupTitle: 'nom du groupe', sectionTitle: 'intertitre' }[f.field] ?? 'texte'}) : ${KIND[f.kind]} « ${f.excerpt} » à vérifier.`));
     $('reset-no-flags').hidden = instructions.length > 0;
   }
 

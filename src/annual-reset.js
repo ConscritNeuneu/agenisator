@@ -1,5 +1,5 @@
 // Pure annual reset: prepares next year's AG from the current dossier. No DOM, no storage.
-import { normalizeGroups } from './resolutions.js';
+import { normalizeGroups, removeResolutions, sectionsOf } from './resolutions.js';
 import { createEmptyDossier, prefillVenue } from './dossier.js';
 import { createEmptyAttendance } from './attendance.js';
 import { createEmptyBallots } from './ballots.js';
@@ -10,7 +10,9 @@ import { createEmptyCouncil } from './council.js';
 
 export function applyAnnualReset(dossier) {
   const d = structuredClone(dossier);
-  const kept = { ...d.resolutions, items: d.resolutions.items.filter((r) => r.recurrent).map(({ dismissReason: _reason, ...r }) => ({ ...r, completion: 'draft' })) };
+  // Headings are kept; those anchored to a removed resolution move to the next remaining one.
+  const pruned = removeResolutions(d.resolutions, (r) => !r.recurrent);
+  const kept = { ...pruned, items: pruned.items.map(({ dismissReason: _reason, ...r }) => ({ ...r, completion: 'draft' })) };
   return prefillVenue({
     ...d,
     meeting: createEmptyDossier().meeting,
@@ -69,6 +71,7 @@ export function previewAnnualReset(dossier) {
     'Mentions légales et texte de clôture du procès-verbal, propres à l\'immeuble.',
     `Registre de vote : ${plural(holders.length, 'copropriétaire', 'copropriétaires')} (à relire avant usage).`,
     `${plural(next.resolutions.items.length, 'résolution récurrente conservée', 'résolutions récurrentes conservées')}, avec leur ordre, leurs groupes, leur règle et leur clé ; toutes repassent en brouillon.`,
+    ...(sectionsOf(next.resolutions).length ? [`${plural(sectionsOf(next.resolutions).length, 'intertitre conservé', 'intertitres conservés')} de l'ordre du jour.`] : []),
   ];
   const names = holders.map((h) => h.name);
   const flags = [];
@@ -83,6 +86,9 @@ export function previewAnnualReset(dossier) {
     for (const [field, value] of fields) {
       for (const f of findLiteralValues(value, names)) flags.push({ resolutionId: r.id, title: r.title, field, kind: f.kind, excerpt: f.excerpt });
     }
+  }
+  for (const s of sectionsOf(next.resolutions)) {
+    for (const f of findLiteralValues(s.title, names)) flags.push({ resolutionId: s.id, title: s.title, field: 'sectionTitle', kind: f.kind, excerpt: f.excerpt });
   }
   return { retained, cleared, removedResolutions: removed.map((r) => r.title), flags, registerReview: true };
 }
