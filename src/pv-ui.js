@@ -174,14 +174,21 @@ export function renderMinutes(target, pv) {
   target.append(list);
   if (!pv.items.length) target.append(el('p', '', 'Aucune délibération enregistrée.'));
 
-  if (pv.reservations.length) {
-    target.append(el('h2', 'pv-section', 'Réserves'));
-    const ul = el('ul'); for (const t of pv.reservations) ul.append(el('li', '', t)); target.append(ul);
-  }
-  if (pv.incidents.length) {
-    target.append(el('h2', 'pv-section', 'Incidents'));
-    const ul = el('ul'); for (const t of pv.incidents) ul.append(el('li', '', t)); target.append(ul);
-  }
+  // The heading is kept with the first entry: Firefox ignores break-after on its own.
+  const noteList = (title, texts) => {
+    if (!texts.length) return;
+    const keep = el('div', 'pv-keep');
+    keep.append(el('h2', 'pv-section', title));
+    const ul = el('ul');
+    texts.forEach((t, i) => {
+      const li = el('li', '', t);
+      if (i === 0) { const first = el('ul'); first.append(li); keep.append(first); } else ul.append(li);
+    });
+    target.append(keep);
+    if (texts.length > 1) target.append(ul);
+  };
+  noteList('Réserves', pv.reservations);
+  noteList('Incidents', pv.incidents);
   target.append(el('p', 'pv-feuille', pv.feuille));
   if (pv.closingSentence) para(target, 'pv-closing', pv.closingSentence);
   const sig = pv.signatures;

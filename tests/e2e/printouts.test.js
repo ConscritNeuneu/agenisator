@@ -375,11 +375,12 @@ test('the README documents the page-number setting, the font and the test comman
 // Ticket 57: Firefox ignores break-after: avoid, so shifting the filler length moves every page
 // boundary. Reusable helper: build the dossier with another filler length, print the PV and return
 // the last body line of each page.
-async function pvLastLinesWithFiller(repeat) {
+async function pvLastLinesWithFiller(repeat, tweak = null) {
   const saved = FILLER;
   FILLER = fillerOf(repeat);
   let d;
   try { d = dossier(); } finally { FILLER = saved; }
+  if (tweak) d = tweak(d);
   await ff.run('localStorage.setItem("agenisator.dossier", arguments[0])', [JSON.stringify({ ...d, revision: 1 })]);
   await ff.reload();
   await ff.click('#pv-open');
@@ -400,6 +401,18 @@ test('PV pagination varied: no page ends on a band, council heading, candidate n
     const last = await pvLastLinesWithFiller(repeat);
     last.forEach((l, i) => assert.doesNotMatch(l, orphan, `filler ${repeat}, PV page ${i + 1} ends with "${l}"`));
   }
+});
+
+// Ticket 63: the « Réserves » and « Incidents » headings must stay with their first line.
+test('PV pagination varied: no page ends on the Réserves or Incidents heading', async () => {
+  const heading = /^(Réserves|Incidents)$/i;
+  const withNotes = (d) => ({ ...d, minutes: { ...d.minutes, reservations: 'Réserve synthétique un.\nRéserve synthétique deux.', incidents: 'Incident synthétique un.\nIncident synthétique deux.' } });
+  let ends = 0;
+  for (let repeat = 6; repeat <= 24; repeat++) {
+    const last = await pvLastLinesWithFiller(repeat, withNotes);
+    last.forEach((l, i) => { if (heading.test(l)) ends++; assert.doesNotMatch(l, heading, `filler ${repeat}, PV page ${i + 1} ends with "${l}"`); });
+  }
+  assert.equal(ends, 0);
 });
 
 // Ticket 56: the same idea for the agenda. Section headings are printed in capitals (see the
