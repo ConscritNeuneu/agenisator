@@ -451,3 +451,34 @@ test('agenda pagination varied: no page ends on a section heading', async () => 
   }
   assert.equal(ends, 0);
 });
+
+// Ticket 62: a draft that starts with a table gets its « Projet de résolution : » label as a separate
+// paragraph. Every draft here starts with a table, so the label must stay with the table, never end a page.
+async function agendaTableDraftLastLines(repeat) {
+  const saved = FILLER;
+  FILLER = fillerOf(repeat);
+  let d;
+  try { d = dossier(); } finally { FILLER = saved; }
+  const table = (n) => `| Poste | Montant |\n|---|---|\n${Array.from({ length: n }, (_, i) => `| Ligne ${i + 1} | ${i * 7 + 3} euros |`).join('\n')}`;
+  d.resolutions.items = d.resolutions.items.map((r, i) => (r.rule === 'information' || r.completion === 'draft' ? r : { ...r, text: `${table(3 + (i % 5))}\n\n${FILLER}`, preamble: '' }));
+  await ff.run('localStorage.setItem("agenisator.dossier", arguments[0])', [JSON.stringify({ ...d, revision: 1 })]);
+  await ff.reload();
+  await ff.click('#agenda-open');
+  const f = save(`agenda-table-${repeat}.pdf`, await ff.printPdf());
+  await ff.click('#agenda-close');
+  const n = Number(execFileSync('pdfinfo', [f], { encoding: 'utf8' }).match(/Pages:\s+(\d+)/)[1]);
+  const last = [];
+  for (let p = 1; p <= n; p++) {
+    const lines = execFileSync('pdftotext', ['-f', String(p), '-l', String(p), '-layout', f, '-'], { encoding: 'utf8' }).split('\n').map((l) => l.trim()).filter(Boolean);
+    last.push(lines.filter((l) => l !== TITLE).at(-1));
+  }
+  return last;
+}
+
+test('agenda pagination varied, drafts starting with a table: no page ends on a resolution label', async () => {
+  const label = /^(Projets? de résolution :?|\d+(-[A-Z])? – .*)$/;
+  for (let repeat = 2; repeat <= 24; repeat++) {
+    const last = await agendaTableDraftLastLines(repeat);
+    last.forEach((l, i) => assert.doesNotMatch(l, label, `filler ${repeat}, agenda page ${i + 1} ends with "${l}"`));
+  }
+});
