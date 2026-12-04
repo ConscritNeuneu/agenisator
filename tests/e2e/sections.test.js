@@ -81,12 +81,15 @@ test('agenda print shows headings with carry-over past a draft; the PV never sho
   await ff.run('document.querySelectorAll(".res-insert-row")[0].querySelector(".res-insert-section").click()');
   await type('.res-section[data-section="s2"] .res-section-title', 'Élection du bureau');
   await ff.click('#agenda-open');
-  const heads = await ff.run('return [...document.querySelectorAll(".agenda-page .agenda-items > li")].map((e) => e.className + ":" + e.textContent.slice(0, 40))');
+  const heads = await ff.run('return [...document.querySelectorAll(".agenda-page .agenda-items .agenda-section, .agenda-page .agenda-items .agenda-item h2")].map((e) => e.className + ":" + e.textContent.slice(0, 40))');
   assert.equal(heads.length, 4);
   assert.match(heads[0], /^agenda-section:Élection du bureau/);
-  assert.match(heads[1], /^agenda-item:01 –\s+Titre 1/);
+  assert.match(heads[1], /^:01 –\s+Titre 1/);
   assert.match(heads[2], /^agenda-section:organisation de la copropriété/); // carried over the draft
-  assert.match(heads[3], /^agenda-item:02 –\s+Titre 3/);
+  assert.match(heads[3], /^:02 –\s+Titre 3/);
+  // Each section heading sits in the keep box of the item heading that follows it.
+  const kept = await ff.run('return [...document.querySelectorAll(".agenda-page .agenda-section")].map((e) => e.parentElement.className + ":" + e.nextElementSibling.tagName)');
+  assert.deepEqual(kept, ['agenda-keep:H2', 'agenda-keep:H2']);
   const css = await ff.run('const e = document.querySelector(".agenda-section"); const s = getComputedStyle(e); return [s.fontWeight, s.fontVariantCaps, s.textTransform]');
   assert.equal(css[0], '700');
   // PDF text of the agenda.
