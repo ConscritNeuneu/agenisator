@@ -42,8 +42,9 @@ export function renderBlocks(target, blocks, lead = '') {
       });
       target.append(p);
     } else {
-      if (pending) { target.append(el('p', 'agenda-label', pending)); pending = ''; }
       const table = el('table', 'agenda-table');
+      // The label is the table's caption so that it cannot be separated from the table by a page break.
+      if (pending) { table.append(el('caption', 'agenda-label', pending)); pending = ''; }
       const head = el('tr');
       for (const c of block.header) head.append(el('th', '', c));
       table.append(el('thead', '', ''), el('tbody'));

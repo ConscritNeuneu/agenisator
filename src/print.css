@@ -93,3 +93,4 @@
   .print-frame > tfoot { display: table-footer-group; }
   .print-frame > tbody { display: table-row-group; }
 }
+.agenda-table caption { text-align: left; caption-side: top; }
