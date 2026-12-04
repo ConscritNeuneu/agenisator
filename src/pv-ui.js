@@ -58,18 +58,22 @@ const INFO_SINGULAR = 'Résolution n\'ayant pas fait l\'objet d\'un vote';
 const INFO_PLURAL = 'Résolutions n\'ayant pas fait l\'objet d\'un vote';
 
 function candidateList(li, cls, heading, candidates) {
-  li.append(el('p', 'pv-council-heading', heading));
-  const ul = el('ul', cls);
-  for (const cand of candidates) {
+  // The heading is kept with the first candidate: Firefox ignores break-after on its own.
+  const keep = el('div', 'pv-keep');
+  keep.append(el('p', 'pv-council-heading', heading));
+  let ul = el('ul', cls);
+  keep.append(ul);
+  li.append(keep);
+  candidates.forEach((cand, i) => {
     const item = el('li', 'pv-candidate');
     item.append(el('p', 'pv-candidate-name', cand.reason === 'Non éligible' ? `${cand.name} (non éligible)` : cand.name));
     for (const rd of cand.rounds) {
       if (rd.roundLabel) item.append(el('p', 'pv-round', rd.roundLabel));
       item.append(voteLinesOf(rd.ballot));
     }
+    if (i === 1) { ul = el('ul', cls); li.append(ul); }
     ul.append(item);
-  }
-  li.append(ul);
+  });
 }
 
 // Council: text, one box, the elected candidates then the others, then the closing sentence of the text.
@@ -135,11 +139,11 @@ export function renderMinutes(target, pv) {
       list.append(li);
       continue;
     }
-    if (item.band) li.append(el('div', 'pv-band', `Résolution n°${String(item.number).padStart(2, '0')}`));
     const second = item.round === 2;
     const title = item.letter ? `${item.printLabel} – ${item.title}` : item.title;
     // Keep the heading with the first paragraph: Firefox ignores break-after on its own.
     const head = el('div', 'pv-head');
+    if (item.band) head.append(el('div', 'pv-band', `Résolution n°${String(item.number).padStart(2, '0')}`));
     if (second) head.append(el('h4', 'pv-round', item.letter ? `${item.printLabel} – ${item.roundHeading}` : item.roundHeading));
     else {
       head.append(el('h3', item.letter ? 'pv-sub' : 'pv-title-line', title));

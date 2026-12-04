@@ -40,7 +40,7 @@
 .pv-item { margin-bottom: 1.2em; }
 .pv-item p { overflow-wrap: anywhere; }
 .pv-item h3 { font-size: 1.05em; margin: 0 0 .3em; break-after: avoid; }
-.pv-head { break-inside: avoid; }
+.pv-head, .pv-keep { break-inside: avoid; }
 .pv-ballot { margin-top: .4em; break-inside: avoid; }
 .pv-band { background: #d9d9d9; font-weight: bold; text-transform: uppercase; letter-spacing: .03em; padding: .15em .5em; margin: 0 0 .5em; break-after: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 /* Small caps are emulated with uppercase: the font's real small-cap glyphs are not extractable from the PDF (search, copy). */
