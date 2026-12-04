@@ -117,10 +117,11 @@ test('dossier workflow: register, resolutions, publication, correspondence, atte
 
   // Correspondence on edition 1: Copro 9 votes favourably on the budget
   await choose('.corr-holder', 'h9');
-  await choose('.corr-resolution', 'r10');
-  await choose('.corr-choice-input', 'pour');
-  await setInput('.corr-received', '2026-09-02');
   await ff.click('.corr-add');
+  await choose('#corr-dialog .cm-channel', 'post');
+  await setInput('#corr-dialog .cm-received', '2026-09-02');
+  await choose('#corr-dialog [data-resolution="r10"] .cm-choice', 'pour');
+  await ff.click('#corr-dialog .cm-save');
   await waitFor(async () => (await stored()).correspondence.forms.length === 1, 'form');
   assert.equal((await stored()).correspondence.forms[0].editionId, 'e1');
 

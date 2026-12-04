@@ -1,5 +1,8 @@
 // Correspondence forms panel. Logic lives in correspondence.js; text goes in via textContent.
-import { addForm, deleteForm, formLateness, CHOICES, CHANNELS } from './correspondence.js';
+import { deleteForm, formLateness, CHOICES, CHANNELS } from './correspondence.js';
+import { batchItems, prefillBatch, planBatch, applyBatch } from './correspondence-batch.js';
+import { createDialog } from './dialog.js';
+import { bindFrDateTime } from './datetime-input.js';
 import { resolutionEditionState } from './publications.js';
 import {
   correspondenceReview, setAmendmentDecision, clearAmendmentDecision, chooseForm, overrideTreatment, clearTreatmentOverride,
@@ -27,16 +30,6 @@ export function initCorrespondenceUi({ container, getDossier, commit }) {
     if (options.some(([v]) => v === keep)) s.value = keep;
   };
 
-  function fillResolutions() {
-    const d = getDossier();
-    const edition = d.publications.editions.find((e) => e.id === $('.corr-edition').value);
-    fill('.corr-resolution', (edition ? edition.items : []).map((i) => [i.id, `${i.label} ${i.title}`.trim()]));
-  }
-
-  function syncEmailFields() {
-    $('.corr-email-fields').hidden = $('.corr-channel').value !== 'email';
-  }
-
   function refresh() {
     const d = getDossier();
     const editions = d.publications.editions;
@@ -47,8 +40,6 @@ export function initCorrespondenceUi({ container, getDossier, commit }) {
     const before = $('.corr-edition').value;
     fill('.corr-edition', editions.map((e) => [e.id, `Édition ${e.number} (notifiée le ${frDate(e.notifiedAt)})`]));
     if (!before && editions.length) $('.corr-edition').value = editions[editions.length - 1].id;
-    fillResolutions();
-    syncEmailFields();
     renderList(d);
     renderTreatment(d);
   }
@@ -189,26 +180,108 @@ export function initCorrespondenceUi({ container, getDossier, commit }) {
     }
   }
 
-  $('.corr-channel').replaceChildren(...CHANNELS.map((c) => el('option', { value: c, textContent: CHANNEL_LABELS[c] })));
-  $('.corr-choice-input').replaceChildren(...CHOICES.map((c) => el('option', { value: c, textContent: CHOICE_LABELS[c] })));
-  $('.corr-channel').addEventListener('change', syncEmailFields);
-  $('.corr-edition').addEventListener('change', fillResolutions);
   $('.ct-resolution').addEventListener('change', () => renderTreatment(getDossier()));
   $('.ct-round').addEventListener('change', () => renderTreatment(getDossier()));
   $('.ct-candidate').addEventListener('change', () => renderTreatment(getDossier()));
-  $('.corr-add').addEventListener('click', () => {
-    const d = getDossier();
-    const r = addForm(d.correspondence, d, {
-      holderId: $('.corr-holder').value, editionId: $('.corr-edition').value, resolutionId: $('.corr-resolution').value,
-      round: Number($('.corr-round').value), choice: $('.corr-choice-input').value, channel: $('.corr-channel').value,
-      receivedOn: $('.corr-received').value, sentOn: $('.corr-sent').value, presumeSendDate: $('.corr-presume').checked,
-      note: $('.corr-note').value,
+  // Entry of one holder's whole form: header shared by every row, one row per answerable item.
+  const dialog = createDialog({ id: 'corr-dialog', className: 'corr-dialog' });
+  const field = (label, control) => el('label', {}, `${label} `, control);
+
+  function openEntry() {
+    const d0 = getDossier();
+    const holderId = $('.corr-holder').value;
+    const edition = d0.publications.editions.find((e) => e.id === $('.corr-edition').value);
+    const holder = d0.register.holders.find((h) => h.id === holderId);
+    if (!holder || !edition) { $('.corr-error').textContent = 'Choisissez un copropriétaire et une édition.'; return; }
+    $('.corr-error').textContent = '';
+    const round = el('select', { className: 'cm-round' }, el('option', { value: '1', textContent: '1' }), el('option', { value: '2', textContent: '2' }));
+    const channel = el('select', { className: 'cm-channel' }, ...CHANNELS.map((c) => el('option', { value: c, textContent: CHANNEL_LABELS[c] })));
+    const received = bindFrDateTime(el('input', { className: 'cm-received', type: 'text' }), 'date');
+    const sent = bindFrDateTime(el('input', { className: 'cm-sent', type: 'text' }), 'date');
+    const presume = el('input', { className: 'cm-presume', type: 'checkbox', checked: true });
+    const note = el('input', { className: 'cm-note', type: 'text' });
+    const emailFields = el('span', { className: 'cm-email-fields' }, field("Date d'envoi", sent), el('label', {}, presume, " Courriel présumé reçu le jour de l'envoi"));
+    const rowsBox = el('div', { className: 'cm-rows' });
+    const error = el('p', { className: 'cm-error tool-error', role: 'alert' });
+    const confirmBox = el('div', { className: 'cm-confirm', hidden: true });
+    const save = el('button', { type: 'button', className: 'cm-save', textContent: 'Enregistrer' });
+    const cancel = el('button', { type: 'button', className: 'cm-cancel', textContent: 'Annuler' });
+    const selects = new Map();
+
+    const syncEmail = () => { emailFields.hidden = channel.value !== 'email'; };
+    function renderRows() {
+      const cur = getDossier();
+      const { rows, header } = prefillBatch(cur.correspondence, edition, { holderId, round: Number(round.value) });
+      if (header) {
+        channel.value = header.channel; received.value = header.receivedOn; sent.value = header.sentOn;
+        presume.checked = header.presumeSendDate || header.sentOn === ''; note.value = header.note;
+        syncEmail();
+      }
+      selects.clear();
+      rowsBox.replaceChildren();
+      for (const item of batchItems(edition)) {
+        const row = rows[item.id];
+        const group = item.groupTitle ? ` (${item.groupTitle})` : '';
+        const line = el('div', { className: 'cm-row' });
+        line.dataset.resolution = item.id;
+        const sel = el('select', { className: 'cm-choice' }, el('option', { value: '', textContent: '—' }), ...CHOICES.map((c) => el('option', { value: c, textContent: CHOICE_LABELS[c] })));
+        sel.value = row.choice;
+        const label = `${item.label} ${item.title}`.trim() + group;
+        if (row.duplicate) {
+          sel.disabled = true;
+          line.append(el('span', { className: 'cm-label', textContent: label }), ' ', sel, el('span', { className: 'cm-duplicate', textContent: ' Plusieurs formulaires existent pour cette résolution et ce tour : voir la liste ci-dessous.' }));
+        } else {
+          sel.setAttribute('aria-label', label);
+          line.append(el('span', { className: 'cm-label', textContent: label }), ' ', sel);
+        }
+        selects.set(item.id, sel);
+        rowsBox.append(line);
+      }
+      if (!selects.size) rowsBox.append(el('p', { textContent: 'Cette édition ne contient aucune résolution à voter.' }));
+    }
+
+    const input = () => ({
+      holderId, editionId: edition.id, round: Number(round.value),
+      header: { channel: channel.value, receivedOn: received.value, sentOn: sent.value, presumeSendDate: presume.checked, note: note.value },
+      choices: Object.fromEntries([...selects].filter(([, s]) => !s.disabled).map(([id, s]) => [id, s.value])),
     });
-    $('.corr-error').textContent = r.ok ? '' : r.error;
-    if (!r.ok) return;
-    if (commit({ ...d, correspondence: r.correspondence })) $('.corr-note').value = '';
-    refresh();
-  });
+    function commitBatch() {
+      const cur = getDossier();
+      const r = applyBatch(cur.correspondence, cur, input());
+      if (!r.ok) { error.textContent = r.error; confirmBox.hidden = true; return; }
+      if (r.correspondence !== cur.correspondence && !commit({ ...cur, correspondence: r.correspondence })) { error.textContent = "L'enregistrement a échoué : le formulaire n'a pas été enregistré."; return; }
+      dialog.close();
+      refresh();
+    }
+    save.addEventListener('click', () => {
+      error.textContent = '';
+      const cur = getDossier();
+      const plan = planBatch(cur.correspondence, cur, input());
+      if (plan.error) { error.textContent = plan.error; return; }
+      if (!plan.deletes.length) { commitBatch(); return; }
+      const ok = el('button', { type: 'button', className: 'cm-confirm-ok', textContent: 'Confirmer la suppression' });
+      const back = el('button', { type: 'button', className: 'cm-confirm-back', textContent: 'Revenir à la saisie' });
+      ok.addEventListener('click', commitBatch);
+      back.addEventListener('click', () => { confirmBox.hidden = true; save.focus(); });
+      confirmBox.replaceChildren(el('p', { textContent: `${plan.deletes.length} formulaire(s) enregistré(s) seront supprimés (choix remis à « — »). Confirmer ?` }), ok, ' ', back);
+      confirmBox.hidden = false;
+      ok.focus();
+    });
+    cancel.addEventListener('click', () => dialog.close());
+    channel.addEventListener('change', syncEmail);
+    round.addEventListener('change', () => { confirmBox.hidden = true; renderRows(); });
+
+    dialog.body.replaceChildren(
+      el('div', { className: 'cm-header' }, field('Tour', round), ' ', field('Canal', channel), ' ', field('Date de réception', received), ' ', emailFields, ' ', field('Note', note)),
+      rowsBox, error, confirmBox, el('div', { className: 'cm-actions' }, save, ' ', cancel),
+    );
+    renderRows();
+    syncEmail();
+    dialog.open(`Formulaire de vote : ${holder.name}, édition ${edition.number}`);
+    (selects.values().next().value ?? received).focus();
+  }
+
+  $('.corr-add').addEventListener('click', openEntry);
   refresh();
   return { refresh };
 }
