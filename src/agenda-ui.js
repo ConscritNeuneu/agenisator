@@ -63,8 +63,6 @@ export function renderAgenda(target, agenda) {
   const h = agenda.header;
   target.replaceChildren();
   target.append(el('h1', 'agenda-title', 'ORDRE DU JOUR'));
-  if (agenda.edition) target.append(el('p', 'agenda-edition', `Édition ${agenda.edition.number} notifiée le ${frDate(agenda.edition.notifiedAt)}`));
-  target.append(el('p', 'agenda-building', [h.buildingName, h.buildingAddress].filter(Boolean).join(' — ')));
   const details = el('ul', 'agenda-details');
   const rows = [
     ['Date', frDate(h.date)],
