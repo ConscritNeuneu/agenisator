@@ -35,7 +35,8 @@ const G = 'Tantièmes Généraux';
 const L = 'Tantièmes Ascenseur';
 const NOW = new Date(2026, 2, 10, 19, 5);
 const TITLE = 'Assemblée générale 2025 (10 mars 2026)';
-const FILLER = 'Un paragraphe de texte synthétique pour allonger le document. '.repeat(14);
+const fillerOf = (n) => 'Un paragraphe de texte synthétique pour allonger le document. '.repeat(n);
+let FILLER = fillerOf(14);
 const res = (id, title, o = {}) => ({ id, title, text: `Texte ${title}.\n\n${FILLER}`, rule: 'art24', keyId: null, recurrent: false, completion: 'ready', groupId: null, templateId: null, ...o });
 
 // 12 holders with irregular weights (general total 10 024). Present: h1-h5; represented: h6 by h1;
@@ -369,4 +370,34 @@ test('the README documents the page-number setting, the font and the test comman
   assert.match(readme, /EB Garamond/);
   assert.match(readme, /npm run test:e2e/);
   assert.match(readme, /npm run test:all/);
+});
+
+// Ticket 57: Firefox ignores break-after: avoid, so shifting the filler length moves every page
+// boundary. Reusable helper: build the dossier with another filler length, print the PV and return
+// the last body line of each page.
+async function pvLastLinesWithFiller(repeat) {
+  const saved = FILLER;
+  FILLER = fillerOf(repeat);
+  let d;
+  try { d = dossier(); } finally { FILLER = saved; }
+  await ff.run('localStorage.setItem("agenisator.dossier", arguments[0])', [JSON.stringify({ ...d, revision: 1 })]);
+  await ff.reload();
+  await ff.click('#pv-open');
+  const f = save(`pv-filler-${repeat}.pdf`, await ff.printPdf());
+  await ff.click('#pv-close');
+  const n = Number(execFileSync('pdfinfo', [f], { encoding: 'utf8' }).match(/Pages:\s+(\d+)/)[1]);
+  const last = [];
+  for (let p = 1; p <= n; p++) {
+    const lines = execFileSync('pdftotext', ['-f', String(p), '-l', String(p), '-layout', f, '-'], { encoding: 'utf8' }).split('\n').map((l) => l.trim()).filter(Boolean);
+    last.push(lines.filter((l) => l !== TITLE).at(-1));
+  }
+  return last;
+}
+
+test('PV pagination varied: no page ends on a band, council heading, candidate name or requirement line', async () => {
+  const orphan = /^(RÉSOLUTION N°\d+|Sont élus :|Ne sont pas élus :|Ont réuni la majorité requise :|N'ont pas réuni la majorité requise :|Alice|Bob|Chloé|Dan|Majorité requise\b.*|\d{2}(-[A-Z])? – .*)$/;
+  for (let repeat = 6; repeat <= 22; repeat++) {
+    const last = await pvLastLinesWithFiller(repeat);
+    last.forEach((l, i) => assert.doesNotMatch(l, orphan, `filler ${repeat}, PV page ${i + 1} ends with "${l}"`));
+  }
 });
