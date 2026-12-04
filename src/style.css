@@ -64,3 +64,10 @@ label[hidden] { display: none; }
 .res-section label { display: inline-block; width: calc(100% - 22rem); }
 .res-section-title { width: 70%; font-weight: bold; text-transform: uppercase; }
 .res-hint { font-size: 0.85em; color: #555; margin: 0.2em 0; }
+
+/* Correspondence form entry (ticket 60) */
+.corr-dialog .cm-header label { display: inline-block; margin: .2rem .6rem .2rem 0; }
+.corr-dialog .cm-row { display: flex; gap: .6rem; align-items: baseline; padding: .2rem 0; border-bottom: 1px solid #ddd; }
+.corr-dialog .cm-label { flex: 1; }
+.corr-dialog .cm-duplicate { color: #7a4b00; font-size: .9rem; }
+.corr-dialog .cm-actions { margin-top: .8rem; }

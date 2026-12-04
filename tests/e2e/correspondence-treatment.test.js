@@ -38,9 +38,11 @@ test('amended text turns a favourable form into a défaillant named in the PV; t
   await ff.click('.pub-publish');
   // Gamma (h3) sent a favourable form; Alpha and Beta are present.
   await setInput('.corr-holder', 'h3');
-  await setInput('.corr-choice-input', 'pour');
-  await setInput('.corr-received', '2026-09-01');
   await ff.click('.corr-add');
+  await setInput('#corr-dialog .cm-channel', 'post');
+  await setInput('#corr-dialog .cm-received', '2026-09-01');
+  await setInput('#corr-dialog .cm-choice', 'pour');
+  await ff.click('#corr-dialog .cm-save');
   const d0 = await stored();
   d0.attendance.entries = {
     h1: { status: 'present', proxy: null, flags: { ineligible: false, subdelegated: false, unusual: false } },
@@ -82,8 +84,11 @@ test('a notified resolution moved back to draft is shown as removed, not unchang
   await ff.run("const c = document.querySelector('.res-completion'); c.value = 'ready'; c.dispatchEvent(new Event('change', {bubbles: true}));");
   await setInput('.pub-date', '2026-08-01');
   await ff.click('.pub-publish');
-  await setInput('.corr-received', '2026-09-01');
   await ff.click('.corr-add');
+  await setInput('#corr-dialog .cm-channel', 'post');
+  await setInput('#corr-dialog .cm-received', '2026-09-01');
+  await setInput('#corr-dialog .cm-choice', 'pour');
+  await ff.click('#corr-dialog .cm-save');
   await wait();
   assert.equal(await ff.run('return !!document.querySelector(".ct-edition .ct-removed")'), false);
   await ff.run("const c = document.querySelector('.res-completion'); c.value = 'draft'; c.dispatchEvent(new Event('change', {bubbles: true}));");
