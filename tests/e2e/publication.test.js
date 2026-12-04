@@ -65,13 +65,29 @@ test('edited item shows modified comparison; frozen edition prints after edit an
   const before = await stored();
   await ff.click('.pub-print');
   const pageText = await text('#agenda-preview');
-  assert.match(pageText, /Édition 1 notifiée le 01\/02\/2026/);
+  assert.equal(await ff.run('return document.querySelectorAll("#agenda-preview .agenda-edition, #agenda-preview .agenda-building").length'), 0);
+  assert.doesNotMatch(pageText, /notifiée le/);
   assert.match(pageText, /01 –\s+Budget/);
   assert.match(pageText, /ligne 2(?! modifiée)/);
   // round trip through the validator via reload
   await ff.reload();
   assert.deepEqual((await stored()).publications, before.publications);
   assert.equal(await ff.run('return document.querySelectorAll(".pub-edition").length'), 1);
+});
+
+test('agenda shows neither the building line nor the edition line; data stays in the dossier', async () => {
+  await seedAndPublish();
+  await ff.click('.pub-print');
+  assert.equal(await ff.run('return document.querySelectorAll("#agenda-preview .agenda-edition, #agenda-preview .agenda-building").length'), 0);
+  assert.doesNotMatch(await text('#agenda-preview'), /notifiée le|Édition 1/);
+  const d = await stored();
+  assert.equal(d.publications.editions.length, 1);
+  assert.ok(d.building && 'name' in d.building);
+  assert.equal(d.publications.editions[0].header.buildingName !== undefined, true);
+  // live agenda too
+  await ff.click('#agenda-close');
+  await ff.click('#agenda-open');
+  assert.equal(await ff.run('return document.querySelectorAll("#agenda-preview .agenda-building").length'), 0);
 });
 
 test('publishing with a draft shows a non-blocking nudge; cancel creates nothing; agenda note is on screen only', async () => {
