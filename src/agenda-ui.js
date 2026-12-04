@@ -79,7 +79,9 @@ export function renderAgenda(target, agenda) {
   const procedureLine = (text) => el('p', 'agenda-procedure', text);
   const label = (text) => el('p', 'agenda-label', text);
   for (const entry of agendaEntries(agenda.items)) {
-    for (const title of entryHeadings(entry)) list.append(el('li', 'agenda-section', title));
+    // Section headings go inside the keep box of the first heading that follows (Firefox ignores
+    // break-after: avoid), so they never end a page.
+    const sections = entryHeadings(entry).map((title) => el('div', 'agenda-section', title));
     const li = el('li', 'agenda-item');
     // Firefox does not honour break-after: avoid, so a heading, its procedure line and the first
     // paragraph that follows are wrapped in one box that is not split across pages.
@@ -88,7 +90,7 @@ export function renderAgenda(target, agenda) {
       renderPreamble(rest, preamble);
       renderBlocks(rest, blocks, lead);
       const head = el('div', 'agenda-keep');
-      head.append(...headEls);
+      head.append(...sections.splice(0), ...headEls);
       let first = rest.firstElementChild;
       if (first?.classList.contains('agenda-preamble')) first = first.firstElementChild;
       if (first?.tagName === 'P') head.append(first);

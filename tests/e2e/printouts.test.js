@@ -401,3 +401,40 @@ test('PV pagination varied: no page ends on a band, council heading, candidate n
     last.forEach((l, i) => assert.doesNotMatch(l, orphan, `filler ${repeat}, PV page ${i + 1} ends with "${l}"`));
   }
 });
+
+// Ticket 56: the same idea for the agenda. Section headings are printed in capitals (see the
+// dossier: BILAN DE LA COPROPRIÉTÉ, ORGANISATION, DIVERS); none may end a page. The standard
+// dossier has too few sections to hit a page boundary, so a heading is added before most items
+// (PARTIE 1, PARTIE 2, ...), which makes a heading at the bottom of a page likely when unprotected.
+async function agendaLastLinesWithFiller(repeat) {
+  const saved = FILLER;
+  FILLER = fillerOf(repeat);
+  let d;
+  try { d = dossier(); } finally { FILLER = saved; }
+  for (let at = 3; at <= 22; at++) {
+    const s = insertSection(d.resolutions, at, '');
+    if (s.ok) d.resolutions = updateSection(s.list, s.id, `partie ${at}`);
+  }
+  await ff.run('localStorage.setItem("agenisator.dossier", arguments[0])', [JSON.stringify({ ...d, revision: 1 })]);
+  await ff.reload();
+  await ff.click('#agenda-open');
+  const f = save(`agenda-filler-${repeat}.pdf`, await ff.printPdf());
+  await ff.click('#agenda-close');
+  const n = Number(execFileSync('pdfinfo', [f], { encoding: 'utf8' }).match(/Pages:\s+(\d+)/)[1]);
+  const last = [];
+  for (let p = 1; p <= n; p++) {
+    const lines = execFileSync('pdftotext', ['-f', String(p), '-l', String(p), '-layout', f, '-'], { encoding: 'utf8' }).split('\n').map((l) => l.trim()).filter(Boolean);
+    last.push(lines.filter((l) => l !== TITLE).at(-1));
+  }
+  return last;
+}
+
+test('agenda pagination varied: no page ends on a section heading', async () => {
+  const section = /^(BILAN DE LA COPROPRIÉTÉ|ORGANISATION|DIVERS|PARTIE \d+)$/i;
+  let ends = 0;
+  for (let repeat = 4; repeat <= 24; repeat++) {
+    const last = await agendaLastLinesWithFiller(repeat);
+    last.forEach((l, i) => { if (section.test(l)) ends++; assert.doesNotMatch(l, section, `filler ${repeat}, agenda page ${i + 1} ends with "${l}"`); });
+  }
+  assert.equal(ends, 0);
+});
