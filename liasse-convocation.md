@@ -130,3 +130,62 @@ tickets.
 8. **Old backups.** #64 makes JSON import strict and rejects old shapes.
    Decide whether backups without the syndic and annexes fields load with
    empty defaults (as #67 does for the address) or are rejected.
+
+
+# Feasibility (to consider)
+
+Assessment of 2026-12-08. Feasible: a medium epic, smaller than the PV
+work, mostly reusing what exists. The open questions concern print layout
+and wording, not technique.
+
+## What already exists
+
+- **Print setup**: the agenda and the PV already print to A4 PDF with the
+  bundled EB Garamond, page breaks, a repeated footer and a band for initials
+  (`src/print.css`, `src/print-frame.js`). The convocation and the forms are
+  two or three more layouts of the same kind.
+- **Data**: resolutions come from the notified snapshot (#64), co-owner
+  addresses from #67, dates from #68. Only the syndic (name, email, address)
+  and the annexes list are new: two small form fields plus backup, annual
+  reset and validation handling.
+- **Rules**: the mail-in deadline ("trois jours francs", décret art. 9 bis)
+  is a simple date calculation. The official mail-in form layout (pour /
+  contre / abstention per resolution) is fixed by the arrêté of 2 July 2020,
+  already cited in `docs/research/voting-rules.md`.
+- **Majority recap**: easier to redraw as an HTML table or a small SVG than
+  to copy the borrowed image.
+
+## Risks, roughly most serious first
+
+1. **Missing samples.** The paths above are placeholders (`samples/xxx.pdf`,
+   etc.); `samples/` holds only the 2024 and 2025 agendas and reports.
+   Without the real convocation, pouvoir, intentions de vote and mail-in
+   forms, the wording cannot follow the house style. This is the only real
+   blocker.
+2. **Footers and page numbers in the collated PDF.** The current footer
+   repeats the same text on every page, and Firefox's "page X sur Y" counts
+   across the whole PDF, not per co-owner. Options: no page numbers; footer
+   text written into each page (needs a known page count per document:
+   forced breaks, one-page pouvoir); or separate prints. A decision, not new
+   technology.
+3. **Window envelopes.** If the address must show through a window, its block
+   needs an exact position (mm) on the first page. CSS can do it, but only if
+   Firefox prints at 100% scale; the print help text must say so.
+4. **Pouvoir on one page.** Long names, addresses or handwriting lines could
+   overflow. Fixed sizes and a print test with extreme data cover it.
+5. **Size of the collated print.** About 30 co-owners × 4–5 pages gives
+   120–150 pages; Firefox handles that.
+
+## Rough breakdown
+
+Five or six tickets, each the size of a recent print ticket:
+
+1. Syndic and annexes fields (backup, annual reset, validation).
+2. Convocation, with the majority recap and the deadline.
+3. Mail-in form, built from the notified snapshot.
+4. Pouvoir and intentions de vote (one page).
+5. Per-co-owner set and the collated print (with the page-numbering choice).
+
+Start once #64 and #67 are merged, preferably after #72 so the controls land
+in the right view. Before writing tickets: provide the samples and settle the
+open points above, plus page numbering and window envelopes.
