@@ -15,7 +15,7 @@ const NOW = new Date(2026, 2, 10, 19, 5);
 function setup() {
   const d = createEmptyDossier();
   d.building = { name: 'Résidence Test', address: '1 rue Exemple' };
-  d.meeting = { ...d.meeting, date: '2026-03-10', place: 'Salle commune', host: 'Mme Hôte', openingTime: '18:30', closingTime: '21:00', accountingYear: 2025, budgetYear: 2026 };
+  d.meeting = { ...d.meeting, date: '2026-03-10', place: 'Salle commune', host: 'Mme Hôte', openingTime: '18:00', sessionOpenedAt: '18:30', closingTime: '21:00', accountingYear: 2025, budgetYear: 2026 };
   d.register = { keys: KEYS, holders: [100, 200, 300, 400].map((w, i) => ({ id: `h${i + 1}`, name: `Copro ${i + 1}`, lots: [String(i + 1)], weights: { [KEYS[0]]: w, [KEYS[1]]: 0 } })) };
   d.resolutions = { nextId: 6, items: [res('r1', 'Adoptée'), res('r2', 'Rejetée'), res('r3', 'Brouillon', { completion: 'draft' }), res('r4', 'Information', { rule: 'information' }), res('r5', 'En attente')] };
   let a = createEmptyAttendance();

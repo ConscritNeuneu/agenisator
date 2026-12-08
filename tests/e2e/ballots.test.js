@@ -245,7 +245,7 @@ test('opening another vote while a draft with choices is kept: « Abandonner et 
 test('vote time: edit before recording, nudge, PV shows it, edit afterwards keeps counts, JSON keeps it', async () => {
   await prepare();
   const d0 = await stored();
-  d0.meeting.openingTime = '09:00'; d0.meeting.closingTime = '12:00'; d0.revision += 1;
+  d0.meeting.sessionOpenedAt = '09:00'; d0.meeting.closingTime = '12:00'; d0.revision += 1;
   await ff.run('localStorage.setItem("agenisator.dossier", arguments[0])', [JSON.stringify(d0)]);
   await ff.reload();
   await ff.click('.ballot-row[data-resolution="r1"] .ballot-open');

@@ -19,7 +19,7 @@ after(async () => { await ff.quit(); fs.rmSync(tmp, { recursive: true, force: tr
 function seed() {
   const d = createEmptyDossier();
   d.building = { name: 'Résidence Test', address: '1 rue Test' };
-  d.meeting = { date: '2026-06-10', place: 'Salle', host: 'Hôte', openingTime: '18:00', closingTime: '20:00', accountingYear: 2025, budgetYear: 2027 };
+  d.meeting = { date: '2026-06-10', place: 'Salle', host: 'Hôte', openingTime: '18:00', sessionOpenedAt: '18:10', closingTime: '20:00', accountingYear: 2025, budgetYear: 2027 };
   d.register = { keys: ['Tantièmes Généraux'], holders: [{ id: 'h1', name: 'Dupont', lots: ['1'], weights: { 'Tantièmes Généraux': 100 } }] };
   let list = d.resolutions;
   list = insertResolution(list, 0, { title: 'Budget', text: 'Budget 2027 de 5 000 €', recurrent: true, completion: 'done' }).list;
@@ -64,6 +64,7 @@ test('confirm resets, shows review prompts; restoring the backup brings everythi
   await ff.click('#reset-confirm');
   const d = await stored();
   assert.equal(d.meeting.date, '');
+  assert.equal(d.meeting.sessionOpenedAt, '');
   assert.equal(d.meeting.accountingYear, null);
   assert.deepEqual(d.resolutions.items.map((r) => r.title), ['Budget', 'Comptes A', 'Comptes B']);
   assert.ok(d.resolutions.items.every((r) => r.completion === 'draft'));

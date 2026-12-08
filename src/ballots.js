@@ -31,7 +31,7 @@ export function resolveTime(explicit, now = new Date()) {
 // Soft, never blocking: a message when the time is outside the meeting's opening and closing times, else ''.
 export function timeNudge(time, meeting = {}) {
   if (!isValidTime(time)) return '';
-  if (isValidTime(meeting.openingTime) && time < meeting.openingTime) return `Cette heure est antérieure à l'ouverture de la séance (${meeting.openingTime}).`;
+  if (isValidTime(meeting.sessionOpenedAt) && time < meeting.sessionOpenedAt) return `Cette heure est antérieure à l'ouverture de la séance (${meeting.sessionOpenedAt}).`;
   if (isValidTime(meeting.closingTime) && time > meeting.closingTime) return `Cette heure est postérieure à la clôture de la séance (${meeting.closingTime}).`;
   return '';
 }

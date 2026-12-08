@@ -115,3 +115,11 @@ test('a group reduced to one agenda member is a plain item', () => {
   d.resolutions.items[1].completion = 'draft';
   assert.equal(agendaEntries(buildAgenda(d).items)[0].kind, 'single');
 });
+
+test('agenda header carries the convened time only', () => {
+  const d = createEmptyDossier();
+  d.meeting = { ...d.meeting, openingTime: '18:00', sessionOpenedAt: '18:40' };
+  const a = buildAgenda(d);
+  assert.equal(a.header.openingTime, '18:00');
+  assert.equal(a.header.sessionOpenedAt, undefined);
+});

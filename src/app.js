@@ -1,5 +1,6 @@
 // Browser UI. Voting and validation logic live in other modules.
 import { bindFrDateTime } from './datetime-input.js';
+import { clock } from './util.js';
 import { createEmptyDossier, validateDossier, prefillVenue } from './dossier.js';
 import { loadDossier } from './storage.js';
 import { initRegisterUi } from './register-ui.js';
@@ -50,6 +51,7 @@ const FIELDS = [
   ['meeting-place', 'meeting', 'place', 'text'],
   ['meeting-host', 'meeting', 'host', 'text'],
   ['meeting-opening', 'meeting', 'openingTime', 'text'],
+  ['meeting-session-opened', 'meeting', 'sessionOpenedAt', 'text'],
   ['meeting-closing', 'meeting', 'closingTime', 'text'],
   ['meeting-accounting-year', 'meeting', 'accountingYear', 'year'],
   ['meeting-budget-year', 'meeting', 'budgetYear', 'year'],
@@ -328,6 +330,11 @@ function init() {
     commit: (next) => persist(next), showAgenda: (agenda) => agendaView.show(agenda, 'notified'),
   });
   $('dossier-form').addEventListener('input', onEdit);
+  $('meeting-session-now').addEventListener('click', () => {
+    const input = $('meeting-session-opened');
+    input.value = clock(new Date());
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
   wireSaveProblem({ onRetry: retrySave, onExport: exportUnsaved, onReload: reloadStored });
   $('export-button').addEventListener('click', exportCurrent);
   $('import-file').addEventListener('change', onImportFile);

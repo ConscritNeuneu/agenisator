@@ -383,7 +383,7 @@ export function buildMinutes(dossier) {
   const intro = {
     title: ['Procès-verbal de séance de l\'assemblée générale', 'annuelle des copropriétaires', dossier.building.address ? `du ${dossier.building.address}` : dossier.building.name, m.accountingYear !== null && m.accountingYear !== undefined ? `au titre de l'année ${m.accountingYear}` : ''].filter(Boolean),
     paragraph: fillTemplate(minutes.openingText?.trim() ? minutes.openingText : DEFAULT_OPENING_TEXT, {
-      date: longDate(m.date) || '(date non renseignée)', heure: frClock(m.openingTime) || '(heure non renseignée)',
+      date: longDate(m.date) || '(date non renseignée)', heure: frClock(m.sessionOpenedAt) || '(heure non renseignée)',
       'hôte': m.host, lieu: m.place, adresse: dossier.building.address || dossier.building.name,
     }),
   };
@@ -394,7 +394,7 @@ export function buildMinutes(dossier) {
     closingSentence,
     header: {
       buildingName: dossier.building.name, buildingAddress: dossier.building.address,
-      date: m.date, place: m.place, host: m.host, openingTime: m.openingTime, closingTime: m.closingTime,
+      date: m.date, place: m.place, host: m.host, openingTime: m.openingTime, sessionOpenedAt: m.sessionOpenedAt, closingTime: m.closingTime,
       accountingYear: m.accountingYear, budgetYear: m.budgetYear,
     },
     roles: { ...roles },
