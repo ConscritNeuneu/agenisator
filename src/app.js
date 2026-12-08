@@ -86,7 +86,7 @@ function readForm() {
 }
 
 // Rebuild any print preview that is open, so what is printed matches the dossier.
-// A closed preview stays closed; a published edition shown in the agenda is not rebuilt.
+// A closed preview stays closed; the notified agenda shown in the agenda is not rebuilt.
 function refreshPreviews() {
   minutesUi?.rebuild();
   agendaView?.rebuild();
@@ -301,7 +301,7 @@ function init() {
   });
   publicationUi = initPublicationUi({
     container: $('publication-section'), getDossier: () => dossier,
-    commit: (next) => persist(next), showAgenda: (agenda) => agendaView.show(agenda, 'edition'),
+    commit: (next) => persist(next), showAgenda: (agenda) => agendaView.show(agenda, 'notified'),
   });
   $('dossier-form').addEventListener('input', onEdit);
   wireSaveProblem({ onRetry: retrySave, onExport: exportUnsaved, onReload: reloadStored });

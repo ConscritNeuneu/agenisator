@@ -1,10 +1,10 @@
 // Received correspondence forms, recorded as input only. Pure: no DOM, no storage.
 // dossier.correspondence = { nextId, forms: [{ id:'f<n>', holderId, receivedOn, channel,
-//   sentOn, presumeSendDate, editionId, resolutionId, round, choice, note }] }
-// A form is bound to the notified edition it answers (publications.editions[].id) and to
-// that edition's item id (= the working resolution id at publication time). It never
-// follows later republication, and it does not depend on the working resolution still
-// existing. The original choice is kept as entered; how a form is counted per ballot
+//   sentOn, presumeSendDate, resolutionId, round, choice, note }] }
+// A form answers the single notified agenda (publications.notified) and one of its items
+// (item id = the working resolution id at publication time). Republishing replaces the
+// snapshot: forms are then read against the new text. It does not depend on the working
+// resolution still existing. The original choice is kept as entered; how a form is counted per ballot
 // (applicable, assimilé à défaillant, set aside...) is a separate treatment (ticket 17).
 import { validateDecisions } from './correspondence-treatment.js';
 import { isObj } from './util.js';
@@ -55,7 +55,7 @@ export function formLateness(form, meetingDate) {
   };
 }
 
-// Filter by any of holderId, editionId, resolutionId, round.
+// Filter by any of holderId, resolutionId, round.
 export function formsFor(correspondence, query) {
   return correspondence.forms.filter((f) => Object.entries(query).every(([k, v]) => v === undefined || f[k] === v));
 }
@@ -64,9 +64,9 @@ export function formsFor(correspondence, query) {
 function cleanForm(fields, { register, publications }) {
   if (!isObj(fields)) return 'Formulaire invalide.';
   if (!register.holders.some((h) => h.id === fields.holderId)) return 'Copropriétaire inconnu.';
-  const edition = publications.editions.find((e) => e.id === fields.editionId);
-  if (!edition) return "Édition de l'ordre du jour inconnue : publiez d'abord l'ordre du jour.";
-  if (!edition.items.some((i) => i.id === fields.resolutionId)) return "Cette résolution ne figure pas dans l'édition choisie.";
+  const notified = publications.notified;
+  if (!notified) return "Ordre du jour notifié inconnu : publiez d'abord l'ordre du jour.";
+  if (!notified.items.some((i) => i.id === fields.resolutionId)) return "Cette résolution ne figure pas dans l'ordre du jour notifié.";
   if (!ROUNDS.includes(fields.round)) return 'Tour de vote invalide.';
   if (!CHOICES.includes(fields.choice)) return 'Choix invalide.';
   if (!CHANNELS.includes(fields.channel)) return 'Canal de réception invalide.';
@@ -79,7 +79,7 @@ function cleanForm(fields, { register, publications }) {
   return {
     holderId: fields.holderId, receivedOn: fields.receivedOn, channel: fields.channel,
     sentOn: email ? sentOn : '', presumeSendDate: email && sentOn !== '' ? Boolean(fields.presumeSendDate) : false,
-    editionId: fields.editionId, resolutionId: fields.resolutionId, round: fields.round,
+    resolutionId: fields.resolutionId, round: fields.round,
     choice: fields.choice, note,
   };
 }

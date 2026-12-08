@@ -1,7 +1,8 @@
 // DOM for agenda publication, notified editions and comparison with the working text.
 // Entered text is only inserted with textContent.
-import { publishAgenda, compareToEdition } from './publications.js';
-import { agendaFromEdition, draftsNote } from './agenda.js';
+import { publishAgenda, compareToNotified } from './publications.js';
+import { agendaFromNotified, draftsNote } from './agenda.js';
+import { createDialog } from './dialog.js';
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -23,59 +24,72 @@ function renderDiff(diff) {
 
 export function initPublicationUi({ getDossier, commit, showAgenda, container }) {
   const $ = (sel) => container.querySelector(sel);
-  let pendingConfirm = false;
+  const dialog = createDialog({ id: 'pub-dialog', className: 'pub-dialog' });
 
-  function publish(confirmNewEdition) {
+  function report(r) {
+    const note = $('.pub-drafts-note');
+    const omitted = r.omittedDrafts ?? [];
+    note.hidden = !omitted.length;
+    note.textContent = omitted.length ? draftsNote(omitted, "l'ordre du jour notifié") : '';
+  }
+
+  // Asks before replacing the notified agenda; warns when forms or ballots already exist.
+  function askReplace(d, r) {
+    const forms = d.correspondence.forms.length;
+    const ballots = d.ballots.items.filter((b) => b.kind === 'ballot').length;
+    const ok = el('button', 'pub-confirm', 'Remplacer');
+    ok.type = 'button';
+    const back = el('button', 'pub-cancel', 'Annuler');
+    back.type = 'button';
+    const lines = [el('p', '', 'Le contenu a changé depuis la notification. L\'ordre du jour notifié actuel sera remplacé et ne sera pas conservé.')];
+    if (forms || ballots) {
+      lines.push(el('p', 'pub-warning', `Attention : ${forms} formulaire(s) par correspondance et ${ballots} scrutin(s) sont déjà enregistrés. Ils sont conservés, mais les formulaires seront lus au regard du nouveau texte.`));
+    }
+    ok.addEventListener('click', () => { dialog.close(); publish(true); });
+    back.addEventListener('click', () => {
+      dialog.close();
+      $('.pub-message').textContent = 'Publication annulée : l\'ordre du jour notifié est inchangé.';
+      report(r);
+    });
+    const actions = el('div');
+    actions.append(ok, ' ', back);
+    dialog.body.replaceChildren(...lines, actions);
+    dialog.open(`Remplacer l'ordre du jour notifié le ${frDate(d.publications.notified.notifiedAt)} ?`);
+    back.focus();
+  }
+
+  function publish(confirmReplace) {
     const d = getDossier();
     const r = publishAgenda(d.publications, d, {
       notifiedAt: $('.pub-date').value,
       now: new Date().toISOString(),
-      confirmNewEdition,
+      confirmReplace,
     });
     const msg = $('.pub-message');
     if (r.status === 'invalid') msg.textContent = r.error;
-    else if (r.status === 'unchanged') msg.textContent = `Le contenu est identique à l'édition ${r.edition.number} : aucune nouvelle édition.`;
-    else if (r.status === 'needs-confirmation') {
-      pendingConfirm = true;
-      msg.textContent = 'Le contenu a changé depuis la dernière édition notifiée. Créer une nouvelle édition (l\'ancienne est conservée) ?';
-    } else {
+    else if (r.status === 'unchanged') msg.textContent = 'Le contenu est identique à l\'ordre du jour notifié : rien à publier.';
+    else if (r.status === 'needs-confirmation') { report(r); askReplace(d, r); return; }
+    else {
       if (!commit({ ...d, publications: r.publications })) return;
-      pendingConfirm = false;
-      msg.textContent = `Édition ${r.edition.number} créée.`;
+      msg.textContent = r.status === 'replaced' ? 'Ordre du jour notifié remplacé.' : 'Ordre du jour publié.';
     }
-    const note = $('.pub-drafts-note');
-    const omitted = r.omittedDrafts ?? [];
-    note.hidden = !omitted.length;
-    note.textContent = omitted.length ? draftsNote(omitted, 'cette édition') : '';
+    report(r);
     refresh();
   }
 
   function refresh() {
     const d = getDossier();
-    const eds = d.publications.editions;
-    $('.pub-confirm-box').hidden = !pendingConfirm;
-    const list = $('.pub-editions');
-    list.replaceChildren();
-    for (const e of eds) {
-      const li = el('li', 'pub-edition', `Édition ${e.number} — notifiée le ${frDate(e.notifiedAt)} (${e.items.length} point(s)) `);
-      const b = el('button', 'pub-print', 'Aperçu / imprimer');
-      b.type = 'button';
-      b.dataset.edition = e.id;
-      b.addEventListener('click', () => {
-        const ed = getDossier().publications.editions.find((x) => x.id === e.id);
-        if (ed) showAgenda(agendaFromEdition(ed));
-      });
-      li.append(b);
-      list.append(li);
-    }
+    const notified = d.publications.notified;
+    $('.pub-current').textContent = notified ? `Ordre du jour notifié le ${frDate(notified.notifiedAt)} (${notified.items.length} point(s)).` : 'Aucun ordre du jour publié.';
+    const print = $('.pub-print');
+    print.hidden = !notified;
     const cmp = $('.pub-compare');
     cmp.replaceChildren();
-    if (!eds.length) return;
-    const latest = eds[eds.length - 1];
-    const c = compareToEdition(d, latest);
+    if (!notified) return;
+    const c = compareToNotified(d, notified);
     const changed = c.items.filter((i) => i.status !== 'unchanged');
     if (!changed.length && !c.removed.length) return;
-    cmp.append(el('h3', '', `Écarts avec l'édition ${latest.number} notifiée`));
+    cmp.append(el('h3', '', "Écarts avec l'ordre du jour notifié"));
     for (const i of changed) {
       const box = el('details', 'pub-item');
       const sum = el('summary', '', `${i.working.title || '(sans titre)'} — ${i.status === 'added' ? 'ajouté depuis la notification' : 'modifié depuis la notification'}`);
@@ -105,11 +119,9 @@ export function initPublicationUi({ getDossier, commit, showAgenda, container })
   }
 
   $('.pub-publish').addEventListener('click', () => publish(false));
-  $('.pub-confirm').addEventListener('click', () => publish(true));
-  $('.pub-cancel').addEventListener('click', () => {
-    pendingConfirm = false;
-    $('.pub-message').textContent = 'Publication annulée : aucune édition créée.';
-    refresh();
+  $('.pub-print').addEventListener('click', () => {
+    const n = getDossier().publications.notified;
+    if (n) showAgenda(agendaFromNotified(n));
   });
   const date = $('.pub-date');
   if (!date.value) date.value = new Date().toISOString().slice(0, 10);

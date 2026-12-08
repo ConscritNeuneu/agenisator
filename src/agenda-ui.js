@@ -105,7 +105,7 @@ export function renderAgenda(target, agenda) {
       // The group heading, its procedure line and label stay with the first member's heading.
       const groupHead = [heading('h2', entry.number, entry.name)];
       // A group without a name prints the first title; the secretary is told on screen only.
-      if (entry.unnamed && !agenda.edition) groupHead.push(el('p', 'agenda-nudge', 'Ce groupe n\'a pas de nom : le titre de la première résolution est utilisé. Renseignez « Nom du groupe » dans la liste de travail.'));
+      if (entry.unnamed && !agenda.notified) groupHead.push(el('p', 'agenda-nudge', 'Ce groupe n\'a pas de nom : le titre de la première résolution est utilisé. Renseignez « Nom du groupe » dans la liste de travail.'));
       if (entry.procedure) groupHead.push(procedureLine(entry.procedure));
       if (!entry.members.every(isInformation)) groupHead.push(label('Projets de résolution :'));
       entry.members.forEach((m, k) => {
@@ -126,7 +126,7 @@ export function mountAgendaPreview({ container, openButton, closeButton, printBu
     setPrintPreview('agenda', open);
   };
   const note = container.querySelector('.agenda-drafts-note');
-  // 'live' = built from the current dossier; 'edition' = a frozen published edition, never rebuilt.
+  // 'live' = built from the current dossier; 'notified' = the frozen notified snapshot, never rebuilt.
   let source = 'live';
   const show = (agenda, from = 'live') => {
     source = from;
@@ -144,7 +144,7 @@ export function mountAgendaPreview({ container, openButton, closeButton, printBu
     setOpen(true);
     setPreviewTitle(title);
   };
-  // Refresh an open live agenda after a change; a published edition is left untouched.
+  // Refresh an open live agenda after a change; the notified snapshot is left untouched.
   const rebuild = () => {
     if (container.hidden || source !== 'live') return;
     const y = window.scrollY;

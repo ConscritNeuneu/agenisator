@@ -66,10 +66,9 @@
     <div class="corr-body">
       <p>Les formulaires reçus sont enregistrés tels quels ; leur prise en compte dans un scrutin est décidée séparément.</p>
       <label>Copropriétaire <select class="corr-holder"></select></label>
-      <label>Édition <select class="corr-edition"></select></label>
       <button class="corr-add" type="button">Saisir le formulaire de vote…</button>
       <p class="corr-error" role="alert"></p>
-      <table><thead><tr><th>Copropriétaire</th><th>Édition</th><th>Résolution</th><th>Tour</th><th>Choix</th><th>Réception</th><th>Délai</th><th>Note</th><th></th></tr></thead>
+      <table><thead><tr><th>Copropriétaire</th><th>Tour</th><th>Reçu le</th><th>Canal</th><th>Réponses</th><th>Délai</th><th></th></tr></thead>
       <tbody class="corr-list"></tbody></table>
       <h3>Traitement par vote</h3>
       <p>Pour chaque vote et chaque tour, les formulaires sont repris tels quels ; leur traitement est enregistré avec le scrutin.</p>
@@ -137,11 +136,8 @@
     <button class="pub-publish" type="button">Publier l'ordre du jour</button>
     <p class="pub-message" aria-live="polite"></p>
     <p class="pub-drafts-note" hidden></p>
-    <div class="pub-confirm-box" hidden>
-      <button class="pub-confirm" type="button">Créer une nouvelle édition</button>
-      <button class="pub-cancel" type="button">Annuler</button>
-    </div>
-    <ul class="pub-editions"></ul>
+    <p class="pub-current"></p>
+    <button class="pub-print" type="button" hidden>Aperçu / imprimer l'ordre du jour notifié</button>
     <div class="pub-compare"></div>
   </section>
 

@@ -88,22 +88,22 @@ export function buildAgenda(dossier) {
   };
 }
 
-// Agenda model of a frozen edition: built only from the edition's own copies.
-export function agendaFromEdition(edition) {
+// Agenda model of the frozen notified snapshot: built only from its own copies.
+export function agendaFromNotified(notified) {
   return {
-    edition: { number: edition.number, notifiedAt: edition.notifiedAt },
-    header: { ...edition.header },
-    items: edition.items.map((r) => ({
+    notified: { notifiedAt: notified.notifiedAt },
+    header: { ...notified.header },
+    items: notified.items.map((r) => ({
       id: r.id,
       label: r.label,
       title: r.title,
       preambleBlocks: parseText(r.preamble ?? ''),
       blocks: parseText(r.text),
       rule: r.rule,
-      // Frozen at publication; editions published before this field existed fall back to the rule alone.
-      procedure: r.procedure ?? procedureFor(r, null),
+      // Frozen at publication.
+      procedure: r.procedure,
       groupId: r.groupId ?? null,
-      groupTitle: r.groupTitle ?? '',
+      groupTitle: r.groupTitle,
       ...(r.headings?.length ? { headings: r.headings } : {}),
     })),
   };

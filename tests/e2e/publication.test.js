@@ -31,23 +31,29 @@ async function seedAndPublish() {
   await ff.click('.pub-publish');
 }
 
-test('publish, republish unchanged, changed needs confirmation and cancel creates nothing', async () => {
+test('publish, republish unchanged, changed needs confirmation in a modal and cancel keeps the old snapshot', async () => {
   await seedAndPublish();
-  assert.equal((await stored()).publications.editions.length, 1);
+  const text0 = (await stored()).publications.notified.items[0].text;
+  assert.equal(text0, 'ligne 1\nligne 2');
   await ff.click('.pub-publish');
-  assert.equal((await stored()).publications.editions.length, 1);
   assert.match(await text('.pub-message'), /identique/);
+  assert.equal(await ff.run('return document.getElementById("pub-dialog").open'), false);
   await setInput('.res-text', 'ligne 1\nligne 2 modifiée');
+  await setInput('.pub-date', '2026-02-10');
   await ff.click('.pub-publish');
-  assert.equal(await ff.isVisible('.pub-confirm-box'), true);
-  assert.equal((await stored()).publications.editions.length, 1);
-  await ff.click('.pub-cancel');
-  assert.equal((await stored()).publications.editions.length, 1);
+  assert.equal(await ff.run('return document.getElementById("pub-dialog").open'), true);
+  assert.match(await text('#pub-dialog .app-dialog-title'), /Remplacer l'ordre du jour notifié le 01\/02\/2026 \?/);
+  assert.equal(await ff.run('return document.querySelectorAll("#pub-dialog .pub-warning").length'), 0);
+  assert.equal((await stored()).publications.notified.items[0].text, text0);
+  await ff.click('#pub-dialog .pub-cancel');
+  assert.equal((await stored()).publications.notified.items[0].text, text0);
+  assert.equal((await stored()).publications.notified.notifiedAt, '2026-02-01');
   await ff.click('.pub-publish');
-  await ff.click('.pub-confirm');
+  await ff.click('#pub-dialog .pub-confirm');
   const d = await stored();
-  assert.equal(d.publications.editions.length, 2);
-  assert.equal(d.publications.editions[0].items[0].text, 'ligne 1\nligne 2');
+  assert.equal(d.publications.notified.notifiedAt, '2026-02-10');
+  assert.equal(d.publications.notified.items[0].text, 'ligne 1\nligne 2 modifiée');
+  assert.deepEqual(Object.keys(d.publications), ['notified']);
 });
 
 test('edited item shows modified comparison; frozen edition prints after edit and delete; export round trip', async () => {
@@ -72,18 +78,18 @@ test('edited item shows modified comparison; frozen edition prints after edit an
   // round trip through the validator via reload
   await ff.reload();
   assert.deepEqual((await stored()).publications, before.publications);
-  assert.equal(await ff.run('return document.querySelectorAll(".pub-edition").length'), 1);
+  assert.equal(await ff.run('return document.querySelectorAll(".pub-print:not([hidden])").length'), 1);
 });
 
-test('agenda shows neither the building line nor the edition line; data stays in the dossier', async () => {
+test('agenda shows neither the building line nor the notification line; data stays in the dossier', async () => {
   await seedAndPublish();
   await ff.click('.pub-print');
   assert.equal(await ff.run('return document.querySelectorAll("#agenda-preview .agenda-edition, #agenda-preview .agenda-building").length'), 0);
-  assert.doesNotMatch(await text('#agenda-preview'), /notifiée le|Édition 1/);
+  assert.doesNotMatch(await text('#agenda-preview'), /notifiée le|Édition/);
   const d = await stored();
-  assert.equal(d.publications.editions.length, 1);
+  assert.equal(d.publications.notified !== null, true);
   assert.ok(d.building && 'name' in d.building);
-  assert.equal(d.publications.editions[0].header.buildingName !== undefined, true);
+  assert.equal(d.publications.notified.header.buildingName !== undefined, true);
   // live agenda too
   await ff.click('#agenda-close');
   await ff.click('#agenda-open');
@@ -102,10 +108,10 @@ test('publishing with a draft shows a non-blocking nudge; cancel creates nothing
   // a real change needs confirmation, the nudge stays, cancel creates nothing
   await setInput('.res-text', 'autre texte', 0);
   await ff.click('.pub-publish');
-  assert.equal(await ff.isVisible('.pub-confirm-box'), true);
+  assert.equal(await ff.run('return document.getElementById("pub-dialog").open'), true);
   assert.equal(await ff.isVisible('.pub-drafts-note'), true);
-  await ff.click('.pub-cancel');
-  assert.equal((await stored()).publications.editions.length, 1);
+  await ff.click('#pub-dialog .pub-cancel');
+  assert.equal((await stored()).publications.notified !== null, true);
   await ff.click('#agenda-open');
   const page = await text('.agenda-page');
   assert.doesNotMatch(page, /Brouillon en cours/);

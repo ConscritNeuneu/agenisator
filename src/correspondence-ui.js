@@ -1,9 +1,9 @@
 // Correspondence forms panel. Logic lives in correspondence.js; text goes in via textContent.
-import { deleteForm, formLateness, CHOICES, CHANNELS } from './correspondence.js';
-import { batchItems, prefillBatch, planBatch, applyBatch } from './correspondence-batch.js';
+import { formLateness, CHOICES, CHANNELS } from './correspondence.js';
+import { batchItems, prefillBatch, planBatch, applyBatch, holderRounds, deleteHolderRound } from './correspondence-batch.js';
 import { createDialog } from './dialog.js';
 import { bindFrDateTime } from './datetime-input.js';
-import { resolutionEditionState } from './publications.js';
+import { resolutionNotifiedState } from './publications.js';
 import {
   correspondenceReview, setAmendmentDecision, clearAmendmentDecision, chooseForm, overrideTreatment, clearTreatmentOverride,
   amendmentKey, confirmCandidateForm, clearCandidateConfirmation,
@@ -32,14 +32,10 @@ export function initCorrespondenceUi({ container, getDossier, commit }) {
 
   function refresh() {
     const d = getDossier();
-    const editions = d.publications.editions;
-    const ready = d.register.holders.length > 0 && editions.length > 0;
+    const ready = d.register.holders.length > 0 && d.publications.notified !== null;
     $('.corr-empty').hidden = ready;
     $('.corr-body').hidden = !ready;
     fill('.corr-holder', d.register.holders.map((h) => [h.id, h.name]));
-    const before = $('.corr-edition').value;
-    fill('.corr-edition', editions.map((e) => [e.id, `Édition ${e.number} (notifiée le ${frDate(e.notifiedAt)})`]));
-    if (!before && editions.length) $('.corr-edition').value = editions[editions.length - 1].id;
     renderList(d);
     renderTreatment(d);
   }
@@ -65,31 +61,30 @@ export function initCorrespondenceUi({ container, getDossier, commit }) {
     const candidateId = cand.value || null;
     const rows = correspondenceReview(d, resolution, { round, candidateId });
     if (!rows.length) { body.append(el('p', { textContent: 'Aucun formulaire à traiter pour ce vote.' })); return; }
-    // Text comparison per notified edition used by the forms.
-    const editionIds = [...new Set(rows.flatMap((r) => r.candidates.map((f) => f.editionId)))];
-    for (const id of editionIds) {
-      const edition = d.publications.editions.find((e) => e.id === id);
-      const { state, item: cmp } = resolutionEditionState(d, edition, resolution.id);
-      const box = el('div', { className: 'ct-edition' });
-      box.dataset.edition = id;
-      if (state === 'removed') { box.append(el('p', { className: 'ct-removed', textContent: `Édition ${edition.number} : résolution retirée de l'ordre du jour depuis la notification.` })); body.append(box); continue; }
-      if (state === 'dismissed') { box.append(el('p', { className: 'ct-dismissed', textContent: `Édition ${edition.number} : résolution écartée (retirée de l'ordre du jour) ; les formulaires reçus ne sont pas pris en compte.` })); body.append(box); continue; }
-      if (!cmp || cmp.status === 'unchanged') { box.append(el('p', { textContent: `Édition ${edition.number} : texte inchangé depuis la notification.` })); body.append(box); continue; }
-      box.append(el('p', { className: 'ct-modified', textContent: cmp.status === 'added' ? `Édition ${edition.number} : question absente de l'ordre du jour notifié.` : `Édition ${edition.number} : texte modifié depuis la notification. Amendement au sens de l'art. 17-1 A, ou simple correction ?` }));
-      const diff = el('pre', { className: 'ct-diff' });
-      for (const l of cmp.textDiff) if (l.type !== 'same') diff.append(el('div', { textContent: `${l.type === 'added' ? '+ ' : '- '}${l.text}` }));
-      box.append(diff);
-      if (cmp.status === 'modified') {
-        const cur = d.correspondence.amendments?.[amendmentKey(id, resolution.id)];
-        for (const [status, label] of [['amendment', 'Amendement'], ['correction', 'Correction sans amendement']]) {
-          const b = el('button', { type: 'button', className: `ct-qualify ct-${status}`, textContent: label, disabled: cur?.status === status });
-          b.addEventListener('click', () => apply(setAmendmentDecision(getDossier().correspondence, getDossier(), { editionId: id, resolutionId: resolution.id, status }).correspondence));
-          box.append(b);
-        }
-        if (cur) {
-          const b = el('button', { type: 'button', className: 'ct-unqualify', textContent: 'Retirer la qualification' });
-          b.addEventListener('click', () => apply(clearAmendmentDecision(getDossier().correspondence, { editionId: id, resolutionId: resolution.id })));
-          box.append(b);
+    // Text comparison with the notified agenda used by the forms.
+    {
+      const { state, item: cmp } = resolutionNotifiedState(d, d.publications.notified, resolution.id);
+      const box = el('div', { className: 'ct-notified' });
+      if (state === 'removed') box.append(el('p', { className: 'ct-removed', textContent: "Résolution retirée de l'ordre du jour depuis la notification." }));
+      else if (state === 'dismissed') box.append(el('p', { className: 'ct-dismissed', textContent: "Résolution écartée (retirée de l'ordre du jour) ; les formulaires reçus ne sont pas pris en compte." }));
+      else if (!cmp || cmp.status === 'unchanged') box.append(el('p', { textContent: 'Texte inchangé depuis la notification.' }));
+      else {
+        box.append(el('p', { className: 'ct-modified', textContent: cmp.status === 'added' ? "Question absente de l'ordre du jour notifié." : "Texte modifié depuis la notification. Amendement au sens de l'art. 17-1 A, ou simple correction ?" }));
+        const diff = el('pre', { className: 'ct-diff' });
+        for (const l of cmp.textDiff) if (l.type !== 'same') diff.append(el('div', { textContent: `${l.type === 'added' ? '+ ' : '- '}${l.text}` }));
+        box.append(diff);
+        if (cmp.status === 'modified') {
+          const cur = d.correspondence.amendments?.[amendmentKey(resolution.id)];
+          for (const [status, label] of [['amendment', 'Amendement'], ['correction', 'Correction sans amendement']]) {
+            const b = el('button', { type: 'button', className: `ct-qualify ct-${status}`, textContent: label, disabled: cur?.status === status });
+            b.addEventListener('click', () => apply(setAmendmentDecision(getDossier().correspondence, getDossier(), { resolutionId: resolution.id, status }).correspondence));
+            box.append(b);
+          }
+          if (cur) {
+            const b = el('button', { type: 'button', className: 'ct-unqualify', textContent: 'Retirer la qualification' });
+            b.addEventListener('click', () => apply(clearAmendmentDecision(getDossier().correspondence, { resolutionId: resolution.id })));
+            box.append(b);
+          }
         }
       }
       body.append(box);
@@ -145,39 +140,53 @@ export function initCorrespondenceUi({ container, getDossier, commit }) {
     }
   }
 
+  // One row per holder and round; the whole form is edited in the modal.
   function renderList(d) {
     const tbody = $('.corr-list');
     tbody.replaceChildren();
     const holderName = (id) => d.register.holders.find((h) => h.id === id)?.name ?? id;
-    for (const f of d.correspondence.forms) {
-      const edition = d.publications.editions.find((e) => e.id === f.editionId);
-      const item = edition?.items.find((i) => i.id === f.resolutionId);
-      const late = formLateness(f, d.meeting.date);
+    for (const r of holderRounds(d.correspondence)) {
+      const late = formLateness(r.forms[0], d.meeting.date);
       const lateText = late.status === 'late' ? `Tardif (${late.daysFrancs} jour(s) franc(s))`
         : late.status === 'on-time' ? `Dans les délais (${late.daysFrancs} jours francs)` : 'Date de réunion manquante';
       const tr = el('tr', { className: `corr-form corr-${late.status}` });
-      tr.dataset.form = f.id;
+      tr.dataset.holder = r.holderId;
+      tr.dataset.round = String(r.round);
+      const edit = el('button', { type: 'button', className: 'corr-edit', textContent: 'Modifier…' });
+      edit.addEventListener('click', () => openEntry(r.holderId, r.round));
       const del = el('button', { type: 'button', className: 'corr-delete', textContent: 'Supprimer' });
-      del.addEventListener('click', () => {
-        if (!del.dataset.armed) { del.dataset.armed = '1'; del.textContent = 'Confirmer la suppression'; return; }
-        const cur = getDossier();
-        commit({ ...cur, correspondence: deleteForm(cur.correspondence, f.id) });
-        refresh();
-      });
-      const receipt = `${frDate(f.receivedOn)}${f.channel === 'email' && f.sentOn ? ` (envoi ${frDate(f.sentOn)}${f.presumeSendDate ? ', présumé reçu ce jour' : ''})` : ''}`;
+      del.addEventListener('click', () => confirmDelete(r, holderName(r.holderId)));
+      const receipt = `${frDate(r.receivedOn)}${r.channel === 'email' && r.sentOn ? ` (envoi ${frDate(r.sentOn)}${r.presumeSendDate ? ', présumé reçu ce jour' : ''})` : ''}`;
       tr.append(
-        el('td', { textContent: holderName(f.holderId) }),
-        el('td', { textContent: edition ? `Édition ${edition.number}` : f.editionId }),
-        el('td', { textContent: item ? `${item.label} ${item.title}`.trim() : f.resolutionId }),
-        el('td', { textContent: `Tour ${f.round}` }),
-        el('td', { className: 'corr-choice', textContent: CHOICE_LABELS[f.choice] }),
-        el('td', { textContent: `${CHANNEL_LABELS[f.channel]}, ${receipt}` }),
+        el('td', { textContent: holderName(r.holderId) }),
+        el('td', { textContent: `Tour ${r.round}` }),
+        el('td', { textContent: receipt }),
+        el('td', { textContent: CHANNEL_LABELS[r.channel] }),
+        el('td', { className: 'corr-answers', textContent: `${r.answers} réponse(s)` }),
         el('td', { className: 'corr-lateness', textContent: lateText }),
-        el('td', { textContent: f.note }),
-        el('td', {}, del),
+        el('td', {}, edit, ' ', del),
       );
       tbody.append(tr);
     }
+  }
+
+  const deleteDialog = createDialog({ id: 'corr-delete-dialog', className: 'corr-delete-dialog' });
+  function confirmDelete(r, name) {
+    const ok = el('button', { type: 'button', className: 'corr-delete-ok', textContent: 'Supprimer' });
+    const back = el('button', { type: 'button', className: 'corr-delete-cancel', textContent: 'Annuler' });
+    ok.addEventListener('click', () => {
+      const cur = getDossier();
+      commit({ ...cur, correspondence: deleteHolderRound(cur.correspondence, { holderId: r.holderId, round: r.round }) });
+      deleteDialog.close();
+      refresh();
+    });
+    back.addEventListener('click', () => deleteDialog.close());
+    deleteDialog.body.replaceChildren(
+      el('p', { textContent: `Supprimer ${r.answers} formulaire(s) de ${name} pour le tour ${r.round} ? Les décisions de traitement associées sont aussi supprimées.` }),
+      el('div', {}, ok, ' ', back),
+    );
+    deleteDialog.open('Supprimer le formulaire de vote');
+    back.focus();
   }
 
   $('.ct-resolution').addEventListener('change', () => renderTreatment(getDossier()));
@@ -187,12 +196,11 @@ export function initCorrespondenceUi({ container, getDossier, commit }) {
   const dialog = createDialog({ id: 'corr-dialog', className: 'corr-dialog' });
   const field = (label, control) => el('label', {}, `${label} `, control);
 
-  function openEntry() {
+  function openEntry(holderId, initialRound = 1) {
     const d0 = getDossier();
-    const holderId = $('.corr-holder').value;
-    const edition = d0.publications.editions.find((e) => e.id === $('.corr-edition').value);
+    const notified = d0.publications.notified;
     const holder = d0.register.holders.find((h) => h.id === holderId);
-    if (!holder || !edition) { $('.corr-error').textContent = 'Choisissez un copropriétaire et une édition.'; return; }
+    if (!holder || !notified) { $('.corr-error').textContent = 'Choisissez un copropriétaire et publiez l\'ordre du jour.'; return; }
     $('.corr-error').textContent = '';
     const round = el('select', { className: 'cm-round' }, el('option', { value: '1', textContent: '1' }), el('option', { value: '2', textContent: '2' }));
     const channel = el('select', { className: 'cm-channel' }, ...CHANNELS.map((c) => el('option', { value: c, textContent: CHANNEL_LABELS[c] })));
@@ -211,7 +219,7 @@ export function initCorrespondenceUi({ container, getDossier, commit }) {
     const syncEmail = () => { emailFields.hidden = channel.value !== 'email'; };
     function renderRows() {
       const cur = getDossier();
-      const { rows, header } = prefillBatch(cur.correspondence, edition, { holderId, round: Number(round.value) });
+      const { rows, header } = prefillBatch(cur.correspondence, notified, { holderId, round: Number(round.value) });
       if (header) {
         channel.value = header.channel; received.value = header.receivedOn; sent.value = header.sentOn;
         presume.checked = header.presumeSendDate || header.sentOn === ''; note.value = header.note;
@@ -219,7 +227,7 @@ export function initCorrespondenceUi({ container, getDossier, commit }) {
       }
       selects.clear();
       rowsBox.replaceChildren();
-      for (const item of batchItems(edition)) {
+      for (const item of batchItems(notified)) {
         const row = rows[item.id];
         const group = item.groupTitle ? ` (${item.groupTitle})` : '';
         const line = el('div', { className: 'cm-row' });
@@ -237,11 +245,11 @@ export function initCorrespondenceUi({ container, getDossier, commit }) {
         selects.set(item.id, sel);
         rowsBox.append(line);
       }
-      if (!selects.size) rowsBox.append(el('p', { textContent: 'Cette édition ne contient aucune résolution à voter.' }));
+      if (!selects.size) rowsBox.append(el('p', { textContent: "L'ordre du jour notifié ne contient aucune résolution à voter." }));
     }
 
     const input = () => ({
-      holderId, editionId: edition.id, round: Number(round.value),
+      holderId, round: Number(round.value),
       header: { channel: channel.value, receivedOn: received.value, sentOn: sent.value, presumeSendDate: presume.checked, note: note.value },
       choices: Object.fromEntries([...selects].filter(([, s]) => !s.disabled).map(([id, s]) => [id, s.value])),
     });
@@ -275,13 +283,14 @@ export function initCorrespondenceUi({ container, getDossier, commit }) {
       el('div', { className: 'cm-header' }, field('Tour', round), ' ', field('Canal', channel), ' ', field('Date de réception', received), ' ', emailFields, ' ', field('Note', note)),
       rowsBox, error, confirmBox, el('div', { className: 'cm-actions' }, save, ' ', cancel),
     );
+    round.value = String(initialRound);
     renderRows();
     syncEmail();
-    dialog.open(`Formulaire de vote : ${holder.name}, édition ${edition.number}`);
+    dialog.open(`Formulaire de vote : ${holder.name}`);
     (selects.values().next().value ?? received).focus();
   }
 
-  $('.corr-add').addEventListener('click', openEntry);
+  $('.corr-add').addEventListener('click', () => openEntry($('.corr-holder').value));
   refresh();
   return { refresh };
 }

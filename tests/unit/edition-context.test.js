@@ -33,10 +33,10 @@ const record = (d, id) => {
 
 test('a snapshot records the notified edition in force, or null when none was published', () => {
   const none = record(setup(), 'r1');
-  assert.equal(none.ballot.editionId, null);
+  assert.equal(none.ballot.amendment.status, null);
   let d = setup();
   d.publications = publishAgenda(d.publications, d, { notifiedAt: '2026-08-01', now: '2026-08-01T10:00:00Z' }).publications;
-  assert.equal(record(d, 'r1').ballot.editionId, 'e1');
+  assert.equal('editionId' in record(d, 'r1').ballot, false);
 });
 
 test('the PV cites the agenda point only where the voted text differs from the notified edition', () => {
@@ -47,7 +47,7 @@ test('the PV cites the agenda point only where the voted text differs from the n
   d = record(d, 'r2').dossier;
   const items = buildMinutes(d).items;
   assert.equal(items[0].agendaReference, null);
-  assert.match(items[1].agendaReference, /point 2 de l'ordre du jour.*édition n° 1.*01\/08\/2026/);
+  assert.match(items[1].agendaReference, /point 2 de l'ordre du jour.*notifié le 01\/08\/2026/);
   // a resolution added after notification is flagged as not on the notified agenda
   d.resolutions = { nextId: 4, items: [...d.resolutions.items, res('r3')] };
   d = record(d, 'r3').dossier;
@@ -57,18 +57,18 @@ test('the PV cites the agenda point only where the voted text differs from the n
 test('where a correspondence form was applied the amendment decision is frozen with the ballot', () => {
   let d = setup();
   d.publications = publishAgenda(d.publications, d, { notifiedAt: '2026-08-01', now: '2026-08-01T10:00:00Z' }).publications;
-  d.correspondence = addForm(d.correspondence, d, { holderId: 'h3', receivedOn: '2026-09-01', channel: 'post', editionId: 'e1', resolutionId: 'r1', round: 1, choice: 'pour' }).correspondence;
-  d.correspondence = setAmendmentDecision(d.correspondence, d, { editionId: 'e1', resolutionId: 'r1', status: 'correction', note: 'Faute de frappe' }).correspondence;
+  d.correspondence = addForm(d.correspondence, d, { holderId: 'h3', receivedOn: '2026-09-01', channel: 'post', resolutionId: 'r1', round: 1, choice: 'pour' }).correspondence;
+  d.correspondence = setAmendmentDecision(d.correspondence, d, { resolutionId: 'r1', status: 'correction', note: 'Faute de frappe' }).correspondence;
   const r = record(d, 'r1');
-  assert.deepEqual(r.ballot.amendments, [{ editionId: 'e1', status: 'correction', note: 'Faute de frappe' }]);
+  assert.deepEqual(r.ballot.amendment, { status: 'correction', note: 'Faute de frappe' });
   // later decisions do not rewrite it
   const changed = structuredClone(r.dossier);
-  changed.correspondence = setAmendmentDecision(changed.correspondence, changed, { editionId: 'e1', resolutionId: 'r1', status: 'amendment', note: '' }).correspondence;
-  assert.equal(changed.ballots.items[0].amendments[0].status, 'correction');
+  changed.correspondence = setAmendmentDecision(changed.correspondence, changed, { resolutionId: 'r1', status: 'amendment', note: '' }).correspondence;
+  assert.equal(changed.ballots.items[0].amendment.status, 'correction');
   assert.equal(validateDossier(JSON.parse(JSON.stringify(r.dossier))).ok, true);
   const bad = JSON.parse(JSON.stringify(r.dossier));
-  bad.ballots.items[0].amendments[0].status = 'x';
+  bad.ballots.items[0].amendment.status = 'x';
   assert.equal(validateDossier(bad).ok, false);
-  // no form applied: no amendment context
-  assert.deepEqual(record(setup(), 'r1').ballot.amendments, []);
+  // no decision: empty amendment context
+  assert.deepEqual(record(setup(), 'r1').ballot.amendment, { status: null, note: '' });
 });

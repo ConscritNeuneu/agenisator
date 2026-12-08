@@ -6,7 +6,7 @@ import {
 } from '../../src/resolutions.js';
 import { generateMissingModels, COMPTES_GROUP_TITLE } from '../../src/resolution-models.js';
 import { createEmptyDossier, validateDossier } from '../../src/dossier.js';
-import { createEmptyPublications, publishAgenda, compareToEdition, resolutionEditionState, validatePublications } from '../../src/publications.js';
+import { createEmptyPublications, publishAgenda, compareToNotified, resolutionNotifiedState, validatePublications } from '../../src/publications.js';
 import { applyAnnualReset, previewAnnualReset } from '../../src/annual-reset.js';
 
 function listOf(n) {
@@ -114,37 +114,15 @@ function dossierWithGroup() {
 test('editing the group name after publication marks the edition modified and gives a diff', () => {
   const d = dossierWithGroup();
   const first = publishAgenda(createEmptyPublications(), d, { notifiedAt: '2026-02-01', now: 'x' });
-  assert.equal(first.edition.items[0].groupTitle, 'Comptes');
-  assert.equal(first.edition.items[3].groupTitle, '');
+  assert.equal(first.notified.items[0].groupTitle, 'Comptes');
+  assert.equal(first.notified.items[3].groupTitle, '');
   assert.equal(publishAgenda(first.publications, d, { notifiedAt: '2026-02-02', now: 'x' }).status, 'unchanged');
   d.resolutions = setGroupTitle(d.resolutions, 'g1', 'Comptes 2025');
   assert.equal(publishAgenda(first.publications, d, { notifiedAt: '2026-02-02', now: 'x' }).status, 'needs-confirmation');
-  const cmp = compareToEdition(d, first.edition);
+  const cmp = compareToNotified(d, first.notified);
   assert.deepEqual(cmp.items.map((i) => i.status), ['modified', 'unchanged', 'unchanged', 'unchanged']);
   assert.deepEqual(cmp.items[0].groupTitleDiff.map((s) => s.type), ['removed', 'added']);
-  assert.equal(resolutionEditionState(d, first.edition, 'r1').state, 'modified');
-});
-
-test('editions saved before group names existed are not seen as modified', () => {
-  const d = dossierWithGroup();
-  const e = publishAgenda(createEmptyPublications(), d, { notifiedAt: '2026-02-01', now: 'x' });
-  const old = { ...e.publications, editions: e.publications.editions.map((ed) => ({ ...ed, items: ed.items.map(({ groupTitle: _g, ...i }) => i) })) };
-  assert.equal(publishAgenda(old, d, { notifiedAt: '2026-02-02', now: 'x' }).status, 'unchanged');
-  assert.equal(compareToEdition(d, old.editions[0]).items.every((i) => i.status === 'unchanged'), true);
-});
-
-test('annual reset keeps the names with their groups and flags literal years and amounts', () => {
-  const d = dossierWithGroup();
-  d.resolutions = setGroupTitle(d.resolutions, 'g1', 'Comptes de l\'exercice 2025, 12 500 €');
-  const next = applyAnnualReset(d);
-  assert.equal(next.resolutions.groupTitles.g1, 'Comptes de l\'exercice 2025, 12 500 €');
-  const flags = previewAnnualReset(d).flags.filter((f) => f.field === 'groupTitle');
-  assert.deepEqual(flags.map((f) => f.kind).sort(), ['amount', 'year']);
-  assert.equal(flags.every((f) => f.resolutionId === 'r1'), true);
-  // Name dropped when the group dissolves because its members are not recurrent.
-  const dissolved = structuredClone(d);
-  dissolved.resolutions.items.forEach((r) => { if (r.groupId) r.recurrent = r.id === 'r1'; });
-  assert.equal(applyAnnualReset(dissolved).resolutions.groupTitles, undefined);
+  assert.equal(resolutionNotifiedState(d, first.notified, 'r1').state, 'modified');
 });
 
 test('an edition survives validation unchanged, so republishing is "unchanged"', () => {

@@ -34,13 +34,13 @@ function setup(rule = 'art26', status = {}) {
 }
 function form(d, over = {}) {
   const r = addForm(d.correspondence, d, {
-    holderId: 'h5', receivedOn: '2026-09-01', channel: 'post', editionId: 'e1', resolutionId: 'r1', round: 1, choice: 'abstention', ...over,
+    holderId: 'h5', receivedOn: '2026-09-01', channel: 'post', resolutionId: 'r1', round: 1, choice: 'abstention', ...over,
   });
   assert.equal(r.ok, true, r.error);
   return { ...d, correspondence: r.correspondence };
 }
 const amend = (d, status) => {
-  const r = setAmendmentDecision(d.correspondence, d, { editionId: 'e1', resolutionId: 'r1', status, note: '' });
+  const r = setAmendmentDecision(d.correspondence, d, { resolutionId: 'r1', status, note: '' });
   assert.equal(r.ok, true);
   return { ...d, correspondence: r.correspondence };
 };
@@ -179,10 +179,10 @@ test('a form on a question missing from the notified edition gives no presumed v
   d = form(d);
   // Working resolution replaced by one the edition never contained, reusing the id.
   const pub = structuredClone(d.publications);
-  pub.editions[0].items = [{ ...pub.editions[0].items[0], id: 'other' }, { ...pub.editions[0].items[0], id: 'r1' }];
+  pub.notified.items = [{ ...pub.notified.items[0], id: 'other' }, { ...pub.notified.items[0], id: 'r1' }];
   const e = entry(startDraft({ ...d, publications: pub }, 'r1').draft, 'h5');
   assert.equal(e.participating, true, 'sanity: still notified');
-  pub.editions[0].items = [{ ...pub.editions[0].items[0], id: 'other' }];
+  pub.notified.items = [{ ...pub.notified.items[0], id: 'other' }];
   const bad = { ...d, publications: pub };
   const e2 = entry(startDraft(bad, 'r1').draft, 'h5');
   assert.equal(e2.participating, false);

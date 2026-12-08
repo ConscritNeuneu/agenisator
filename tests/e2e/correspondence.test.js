@@ -57,15 +57,18 @@ test('records forms, flags a late one, keeps them after reload and clears them o
   const forms = (await stored()).correspondence.forms;
   assert.equal(forms.length, 2);
   assert.equal(forms[1].choice, 'ambiguous');
-  assert.equal(forms[0].editionId, 'e1');
+  assert.equal('editionId' in forms[0], false);
   assert.match(await ff.run('return document.querySelectorAll(".corr-form")[0].textContent'), /Dans les délais/);
   assert.match(await ff.run('return document.querySelectorAll(".corr-form")[1].textContent'), /Tardif/);
   await ff.reload();
   assert.equal(await ff.run('return document.querySelectorAll(".corr-form").length'), 2);
-  // delete needs a second click
+  // delete goes through a confirmation naming the count; cancel changes nothing
   await ff.click('.corr-delete');
+  assert.match(await text('#corr-delete-dialog'), /1 formulaire\(s\) de Dupont pour le tour 1/);
+  await ff.click('#corr-delete-dialog .corr-delete-cancel');
   assert.equal((await stored()).correspondence.forms.length, 2);
   await ff.click('.corr-delete');
+  await ff.click('#corr-delete-dialog .corr-delete-ok');
   assert.equal((await stored()).correspondence.forms.length, 1);
   // register replacement preview mentions them, cancel keeps them, confirm clears them
   const csv2 = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'agn-')), 'registre.csv');
@@ -79,7 +82,7 @@ test('records forms, flags a late one, keeps them after reload and clears them o
   await waitFor(() => ff.isVisible('#register-preview'), 'register preview');
   await ff.click('#register-confirm');
   assert.equal((await stored()).correspondence.forms.length, 0);
-  assert.equal((await stored()).publications.editions.length, 1);
+  assert.equal((await stored()).publications.notified !== null, true);
 });
 
 const open = () => ff.click('.corr-add');
@@ -103,20 +106,20 @@ async function seedTwo() {
   await ff.run("const r = document.querySelectorAll('.res-rule')[2]; if (r) { r.value = 'information'; r.dispatchEvent(new Event('change', {bubbles: true})); }");
   await setInput('.pub-date', '2026-08-01');
   await ff.click('.pub-publish');
-  await waitFor(async () => (await stored()).publications.editions.length === 1, 'edition');
+  await waitFor(async () => (await stored()).publications.notified !== null, 'notified agenda');
 }
 
 test('modal records a whole form with one save, offers no information point, and cancel/Escape save nothing', async () => {
   await seedTwo();
   const d = await stored();
-  const items = d.publications.editions[0].items;
+  const items = d.publications.notified.items;
   const infoId = items.find((i) => i.rule === 'information')?.id;
-  assert.ok(infoId, 'the edition holds an information point');
+  assert.ok(infoId, 'the notified agenda holds an information point');
   const ids = items.filter((i) => i.rule !== 'information').map((i) => i.id);
   assert.equal(ids.length, 2, 'two answerable items');
   await open();
   assert.equal(await dialogOpen(), true);
-  assert.match(await text('#corr-dialog .app-dialog-title'), /Dupont.*édition 1/);
+  assert.match(await text('#corr-dialog .app-dialog-title'), /Formulaire de vote : Dupont$/);
   assert.equal(await ff.run('return document.querySelectorAll("#corr-dialog .cm-row").length'), 2);
   assert.equal(await ff.run(`return !document.querySelector('#corr-dialog [data-resolution="${infoId}"]')`), true);
   assert.equal(await ff.run('return document.querySelector("#corr-dialog .cm-round").value'), '1');
@@ -150,12 +153,12 @@ test('modal records a whole form with one save, offers no information point, and
   assert.equal(await dialogOpen(), false);
   const forms = (await stored()).correspondence.forms;
   assert.deepEqual(forms.map((f) => [f.holderId, f.resolutionId, f.choice, f.round, f.note]), [['h1', ids[0], 'pour', 1, 'courrier reçu'], ['h1', ids[1], 'contre', 1, 'courrier reçu']]);
-  assert.equal(await ff.run('return document.querySelectorAll(".corr-form").length'), 2);
+  assert.equal(await ff.run('return document.querySelectorAll(".corr-form").length'), 1);
 });
 
 test('re-opening prefills; edit, add and clear update, create and delete forms; cancelling the confirmation changes nothing', async () => {
   await seedTwo();
-  const ids = (await stored()).publications.editions[0].items.filter((i) => i.rule !== 'information').map((i) => i.id);
+  const ids = (await stored()).publications.notified.items.filter((i) => i.rule !== 'information').map((i) => i.id);
   await open();
   await setInput(dlg('.cm-channel'), 'post');
   await setInput(dlg('.cm-received'), '2026-09-02');
@@ -200,4 +203,57 @@ test('re-opening prefills; edit, add and clear update, create and delete forms; 
   await setInput(dlg('.cm-round'), '2');
   assert.equal(await ff.run(`return document.querySelector(${JSON.stringify(row(ids[1]))}).value`), '');
   await ff.click(dlg('.cm-cancel'));
+});
+
+test('one row per holder and round; Modifier reopens the prefilled round; Supprimer cancel path changes nothing', async () => {
+  await seedTwo();
+  const ids = (await stored()).publications.notified.items.filter((i) => i.rule !== 'information').map((i) => i.id);
+  await open();
+  await setInput(dlg('.cm-channel'), 'post');
+  await setInput(dlg('.cm-received'), '2026-09-02');
+  await setInput(row(ids[0]), 'pour');
+  await setInput(row(ids[1]), 'contre');
+  await ff.click(dlg('.cm-save'));
+  await open();
+  await setInput(dlg('.cm-round'), '2');
+  await setInput(dlg('.cm-channel'), 'post');
+  await setInput(dlg('.cm-received'), '2026-09-03');
+  await setInput(row(ids[0]), 'abstention');
+  await ff.click(dlg('.cm-save'));
+  assert.equal((await stored()).correspondence.forms.length, 3);
+  assert.equal(await ff.run('return document.querySelectorAll(".corr-form").length'), 2);
+  assert.match(await ff.run('return document.querySelectorAll(".corr-form")[0].textContent'), /Tour 1.*2 réponse\(s\)/);
+  assert.match(await ff.run('return document.querySelectorAll(".corr-form")[1].textContent'), /Tour 2.*1 réponse\(s\)/);
+  // Modifier on the round 2 row reopens that round, prefilled
+  await ff.run('document.querySelectorAll(".corr-edit")[1].click()');
+  assert.equal(await ff.run('return document.querySelector("#corr-dialog .cm-round").value'), '2');
+  assert.equal(await ff.run(`return document.querySelector(${JSON.stringify(row(ids[0]))}).value`), 'abstention');
+  assert.equal(await ff.run('return document.querySelector("#corr-dialog .cm-received").value'), '2026-09-03');
+  await ff.click(dlg('.cm-cancel'));
+  // Supprimer on the round 1 row: names the count; cancel keeps all
+  await ff.run('document.querySelectorAll(".corr-delete")[0].click()');
+  assert.match(await text('#corr-delete-dialog'), /2 formulaire\(s\) de Dupont pour le tour 1/);
+  await ff.click('#corr-delete-dialog .corr-delete-cancel');
+  assert.equal((await stored()).correspondence.forms.length, 3);
+  await ff.run('document.querySelectorAll(".corr-delete")[0].click()');
+  await ff.click('#corr-delete-dialog .corr-delete-ok');
+  assert.deepEqual((await stored()).correspondence.forms.map((f) => f.round), [2]);
+});
+
+test('republishing with forms recorded warns with the counts, then keeps the forms', async () => {
+  await seedTwo();
+  const ids = (await stored()).publications.notified.items.filter((i) => i.rule !== 'information').map((i) => i.id);
+  await open();
+  await setInput(dlg('.cm-channel'), 'post');
+  await setInput(dlg('.cm-received'), '2026-09-02');
+  await setInput(row(ids[0]), 'pour');
+  await setInput(row(ids[1]), 'contre');
+  await ff.click(dlg('.cm-save'));
+  await setInput('.res-text', 'Nouveau texte', 0);
+  await ff.click('.pub-publish');
+  assert.match(await text('#pub-dialog .pub-warning'), /2 formulaire\(s\).*0 scrutin\(s\)/);
+  await ff.click('#pub-dialog .pub-confirm');
+  const d = await stored();
+  assert.equal(d.correspondence.forms.length, 2);
+  assert.equal(d.publications.notified.items[0].text, 'Nouveau texte');
 });
