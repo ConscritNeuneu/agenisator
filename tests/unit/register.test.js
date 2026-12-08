@@ -124,6 +124,8 @@ test('applyRegister keeps text, building and meeting details; replaces register 
 });
 
 const CHEAD = 'Nom du copropriétaire;Numéro des lots;Commentaire;Tantièmes Généraux';
+const AHEAD = 'Nom du copropriétaire;Numéro des lots;Adresse;Tantièmes Généraux';
+const ACHEAD = 'Nom du copropriétaire;Numéro des lots;Adresse;Commentaire;Tantièmes Généraux';
 
 test('comment column is optional on import and defaults to empty', () => {
   const r = parseRegisterCsv(`${HEAD}\nDupont;1;150\n`);
@@ -174,7 +176,7 @@ test('validateDossier accepts old JSON without comment and keeps comments in a r
 
 test('empty register exports a header-only template; importing it is refused as no-holders', () => {
   const out = exportRegisterCsv(createEmptyRegister()).replace(/^﻿/, '');
-  assert.equal(out.trim().replaceAll('"', ''), 'Nom du copropriétaire;Numéro des lots;Commentaire;Tantièmes Généraux');
+  assert.equal(out.trim().replaceAll('"', ''), 'Nom du copropriétaire;Numéro des lots;Adresse;Commentaire;Tantièmes Généraux');
   const r = parseRegisterCsv(out);
   assert.equal(r.ok, false);
   assert.equal(r.errors[0].code, 'no-holders');
@@ -183,4 +185,51 @@ test('empty register exports a header-only template; importing it is refused as 
 test('empty register with extra keys keeps them in the template header', () => {
   const out = exportRegisterCsv({ keys: ['Tantièmes Généraux', 'Ascenseur'], holders: [] });
   assert.match(out.replaceAll('"', ''), /Commentaire;Tantièmes Généraux;Ascenseur/);
+});
+
+test('address column: optional, $ separates lines, empty lines dropped and trimmed', () => {
+  const r = parseRegisterCsv(`${AHEAD}\nDupont;1;12 rue X$ Bât. B $$75001 Paris;150\nMartin;2;;250\n`);
+  assert.equal(r.ok, true);
+  assert.equal(r.register.holders[0].address, '12 rue X\nBât. B\n75001 Paris');
+  assert.equal(r.register.holders[0].comment, '');
+  assert.equal(r.register.holders[1].address, '');
+  const none = parseRegisterCsv(`${HEAD}\nDupont;1;150\n`);
+  assert.equal(none.register.holders[0].address, '');
+});
+
+test('address and comment together, with comment alone still accepted', () => {
+  const r = parseRegisterCsv(`${ACHEAD}\nDupont;1;1 rue A$Paris;note;150\n`);
+  assert.equal(r.ok, true);
+  assert.equal(r.register.holders[0].address, '1 rue A\nParis');
+  assert.equal(r.register.holders[0].comment, 'note');
+  const c = parseRegisterCsv(`${CHEAD}\nDupont;1;note;150\n`);
+  assert.equal(c.register.holders[0].comment, 'note');
+  assert.equal(c.register.holders[0].address, '');
+});
+
+test('wrong column order is rejected with a French error naming the column', () => {
+  const r = parseRegisterCsv('Nom du copropriétaire;Numéro des lots;Commentaire;Adresse;Tantièmes Généraux\nA;1;n;x;10\n');
+  assert.equal(r.ok, false);
+  assert.match(r.errors[0].message, /Adresse/);
+  assert.match(r.errors[0].message, /Commentaire/);
+});
+
+test('address $ round trip: import, export with $, re-import gives the same register', () => {
+  const first = parseRegisterCsv(`${ACHEAD}\nDupont;1;12 rue X$Bât. B$75001 Paris;n;150\n`);
+  const csv = exportRegisterCsv(first.register);
+  assert.ok(csv.includes('12 rue X$Bât. B$75001 Paris'));
+  assert.deepEqual(parseRegisterCsv(csv).register, first.register);
+});
+
+test('validateRegister and JSON: address kept, older data without address defaults to empty', () => {
+  const d = createEmptyDossier();
+  d.register = parseRegisterCsv(`${AHEAD}\nDupont;1;1 rue A$Paris;150\n`).register;
+  const v = validateDossier(JSON.parse(JSON.stringify(d)));
+  assert.equal(v.ok, true);
+  assert.equal(v.dossier.register.holders[0].address, '1 rue A\nParis');
+  const old = JSON.parse(JSON.stringify(d));
+  delete old.register.holders[0].address;
+  assert.equal(validateDossier(old).dossier.register.holders[0].address, '');
+  old.register.holders[0].address = 3;
+  assert.equal(validateDossier(old).ok, false);
 });
