@@ -71,3 +71,10 @@ label[hidden] { display: none; }
 .corr-dialog .cm-label { flex: 1; }
 .corr-dialog .cm-duplicate { color: #7a4b00; font-size: .9rem; }
 .corr-dialog .cm-actions { margin-top: .8rem; }
+
+/* Top menu (ticket 72): panels outside the current view are hidden, not rebuilt. */
+.view-off { display: none !important; }
+#main-nav { display: flex; flex-wrap: wrap; gap: .3rem; margin: .5rem 0 1rem; border-bottom: 2px solid #3a63a8; }
+#main-nav a { padding: .4rem .8rem; text-decoration: none; color: #1a3a78; border: 1px solid #99a; border-bottom: 0; border-radius: .4rem .4rem 0 0; background: #f3f5fa; }
+#main-nav a[aria-current] { background: #3a63a8; color: #fff; font-weight: bold; }
+@media print { #main-nav { display: none !important; } }

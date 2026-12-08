@@ -22,6 +22,7 @@ import { commitDossier } from './save.js';
 import { defaultRunningTitle } from './running-title.js';
 import { installPrintUrl } from './print-url.js';
 import { PRINT_HELP } from './print-frame.js';
+import { mountNav } from './nav-ui.js';
 import { showSaveProblem, hideSaveProblem, wireSaveProblem } from './save-ui.js';
 
 const $ = (id) => document.getElementById(id);
@@ -245,6 +246,7 @@ function reloadStored() {
 
 function init() {
   installPrintUrl();
+  mountNav();
   for (const el of document.querySelectorAll('.print-help')) el.textContent = PRINT_HELP;
   document.querySelectorAll('[data-fr]').forEach((input) => bindFrDateTime(input, input.dataset.fr));
   const loaded = loadDossier(storage);
