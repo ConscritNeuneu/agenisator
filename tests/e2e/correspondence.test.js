@@ -82,7 +82,7 @@ test('records forms, flags a late one, keeps them after reload and clears them o
   await waitFor(() => ff.isVisible('#register-preview'), 'register preview');
   await ff.click('#register-confirm');
   assert.equal((await stored()).correspondence.forms.length, 0);
-  assert.equal((await stored()).publications.notified !== null, true);
+  assert.equal((await stored()).publications.notified, null); // ticket 71: import after notification resets to preparation
 });
 
 const open = () => ff.click('.corr-add');

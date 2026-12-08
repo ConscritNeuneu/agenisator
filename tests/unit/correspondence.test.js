@@ -145,12 +145,12 @@ test('JSON round trip preserves forms; imports with bad references are rejected'
   assert.equal(validateCorrespondence(createEmptyCorrespondence(), { register: d.register, publications: d.publications }).ok, true);
 });
 
-test('register replacement clears correspondence, keeps publications, and says so', () => {
+test('register replacement clears correspondence and the notified agenda, and says so', () => {
   const d = dossierWithEdition();
   d.correspondence = add(d, base(d)).correspondence;
   const next = applyRegister(d, parseRegisterCsv('Nom du copropriétaire;Numéro des lots;Tantièmes Généraux\nZ;1;5\n').register);
   assert.deepEqual(next.correspondence, createEmptyCorrespondence());
-  assert.ok(next.publications.notified);
+  assert.equal(next.publications.notified, null); // ticket 71
   assert.ok(replacementEffects(d).some((l) => /1 formulaire/.test(l)));
   assert.ok(!replacementEffects(createEmptyDossier()).some((l) => /formulaire\(s\) de correspondance/.test(l)));
 });

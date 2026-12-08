@@ -118,3 +118,46 @@ test('address column is imported with $ as line break and shown on several lines
   assert.match(await ff.text('#register-table'), /Adresse/);
   assert.equal(await ff.run(`const td = document.querySelectorAll("#register-table tbody td")[2]; return td.textContent.split("\\n").length === 3 && td.offsetHeight > 3 * parseFloat(getComputedStyle(td).fontSize)`), true);
 });
+
+async function seedNotifiedDossier() {
+  await ff.click('.res-insert-end .res-insert-resolution');
+  await ff.run(`const e = document.querySelector('.res-title'); e.value = 'Budget'; e.dispatchEvent(new Event('input', {bubbles: true}));
+    const t = document.querySelector('.res-text'); t.value = 'texte conservé'; t.dispatchEvent(new Event('input', {bubbles: true}));
+    const c = document.querySelector('.res-completion'); c.value = 'ready'; c.dispatchEvent(new Event('change', {bubbles: true}));
+    const p = document.querySelector('.pub-date'); p.value = '2026-02-01'; p.dispatchEvent(new Event('input', {bubbles: true}));`);
+  await ff.click('.pub-publish');
+  await ff.type('#meeting-place', 'Salle des fêtes');
+  await ff.run(`const d = JSON.parse(localStorage.getItem('agenisator.dossier'));
+    d.meeting.sessionOpenedAt = '19:30'; d.resolutions.items[0].completion = 'done';
+    localStorage.setItem('agenisator.dossier', JSON.stringify(d));`);
+  await ff.reload();
+  assert.equal(JSON.parse(await stored()).publications.notified !== null, true);
+}
+
+test('import after notification: preview lists the reset; cancel changes nothing; confirm resets to preparation', async () => {
+  await seedNotifiedDossier();
+  const before = await ff.run('return localStorage.getItem("agenisator.dossier")');
+  await ff.sendKeys('#register-file', csvFile('after.csv', GOOD));
+  await wait();
+  assert.match(await ff.text('#register-effects'), /L'ordre du jour notifié sera effacé et toutes les résolutions repassent en projet\./);
+  await ff.click('#register-cancel');
+  assert.equal(await ff.isVisible('#register-preview'), false);
+  assert.equal(await ff.run('return localStorage.getItem("agenisator.dossier")'), before);
+
+  await ff.sendKeys('#register-file', csvFile('after2.csv', GOOD));
+  await wait();
+  await ff.click('#register-confirm');
+  const d = JSON.parse(await stored());
+  assert.equal(d.publications.notified, null);
+  assert.equal(d.meeting.sessionOpenedAt, '');
+  assert.equal(d.resolutions.items[0].completion, 'draft');
+  assert.equal(d.resolutions.items[0].text, 'texte conservé');
+  assert.equal(d.meeting.place, 'Salle des fêtes');
+  assert.equal(d.register.holders.length, 2);
+});
+
+test('import in preparation does not mention the notified agenda', async () => {
+  await ff.sendKeys('#register-file', csvFile('prep.csv', GOOD));
+  await wait();
+  assert.doesNotMatch(await ff.text('#register-effects'), /notifié/);
+});
