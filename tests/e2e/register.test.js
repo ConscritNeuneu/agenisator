@@ -101,9 +101,19 @@ test('empty register: export gives the header-only template, hint is visible, re
     URL.createObjectURL = (b) => { window.__blob = b; return o.call(URL, b); };`);
   await ff.click('#register-export');
   const text = (await ff.run('return window.__blob.text()')).replace(/^﻿/, '');
-  assert.equal(text.trim().replaceAll('"', ''), 'Nom du copropriétaire;Numéro des lots;Commentaire;Tantièmes Généraux');
+  assert.equal(text.trim().replaceAll('"', ''), 'Nom du copropriétaire;Numéro des lots;Adresse;Commentaire;Tantièmes Généraux');
   await ff.sendKeys('#register-file', csvFile('tpl.csv', text));
   await wait();
   assert.match(await ff.text('#register-error-list'), /Aucun copropriétaire/);
   assert.equal(await ff.run('return document.getElementById("register-confirm").disabled'), true);
+});
+
+test('address column is imported with $ as line break and shown on several lines', async () => {
+  const csv = 'Nom du copropriétaire;Numéro des lots;Adresse;Tantièmes Généraux\r\nDupont;1;12 rue X$Bât. B$75001 Paris;150\r\n';
+  await ff.sendKeys('#register-file', csvFile('a.csv', csv));
+  await wait();
+  await ff.click('#register-confirm');
+  assert.equal(JSON.parse(await stored()).register.holders[0].address, '12 rue X\nBât. B\n75001 Paris');
+  assert.match(await ff.text('#register-table'), /Adresse/);
+  assert.equal(await ff.run(`const td = document.querySelectorAll("#register-table tbody td")[2]; return td.textContent.split("\\n").length === 3 && td.offsetHeight > 3 * parseFloat(getComputedStyle(td).fontSize)`), true);
 });

@@ -8,6 +8,7 @@ import { isObj } from './util.js';
 
 export const NAME_HEADER = 'Nom du copropriétaire';
 export const LOTS_HEADER = 'Numéro des lots';
+export const ADDRESS_HEADER = 'Adresse';
 export const COMMENT_HEADER = 'Commentaire';
 export const GENERAL_KEY = 'Tantièmes Généraux';
 export const MAX_WEIGHT = 10_000_000;
@@ -43,6 +44,8 @@ export function validateRegister(input) {
     }
     // The comment is optional in older data.
     if (h.comment !== undefined && typeof h.comment !== 'string') return bad(`Copropriétaire ${h.id} : commentaire invalide.`);
+    // The address is optional in older data; lines are separated by \n.
+    if (h.address !== undefined && typeof h.address !== 'string') return bad(`Copropriétaire ${h.id} : adresse invalide.`);
     if (!isObj(h.weights)) return bad(`Copropriétaire ${h.id} : tantièmes invalides.`);
     const weights = {};
     for (const k of keys) {
@@ -50,7 +53,7 @@ export function validateRegister(input) {
       if (!Number.isInteger(w) || w < 0 || w > MAX_WEIGHT) return bad(`Copropriétaire ${h.id} : tantièmes « ${k} » invalides.`);
       weights[k] = w;
     }
-    out.push({ id: h.id, name: h.name, lots: [...h.lots], comment: h.comment ?? '', weights });
+    out.push({ id: h.id, name: h.name, lots: [...h.lots], address: h.address ?? '', comment: h.comment ?? '', weights });
   }
   return { ok: true, errors: [], register: { keys: [...keys], holders: out } };
 }
@@ -73,11 +76,18 @@ export function parseRegisterCsv(text) {
   const headerRow = records[0].row;
   if (header[0] !== NAME_HEADER) err(headerRow, 'A', 'bad-header', `La première colonne doit s'intituler « ${NAME_HEADER} ».`);
   if (header[1] !== LOTS_HEADER) err(headerRow, 'B', 'bad-header', `La deuxième colonne doit s'intituler « ${LOTS_HEADER} ».`);
-  // Optional comment column between the lots and the tantièmes keys.
-  const hasComment = header[2] === COMMENT_HEADER;
-  const keyStart = hasComment ? 3 : 2;
-  if (header[keyStart] !== GENERAL_KEY) {
-    err(headerRow, hasComment ? 'D' : 'C', 'bad-header', `La ${hasComment ? 'quatrième' : 'troisième'} colonne doit s'intituler « ${GENERAL_KEY} ».`);
+  // Optional « Adresse » then optional « Commentaire », in that order, between the lots and the keys.
+  let keyStart = 2;
+  const hasAddress = header[keyStart] === ADDRESS_HEADER;
+  if (hasAddress) keyStart++;
+  const hasComment = header[keyStart] === COMMENT_HEADER;
+  if (hasComment) keyStart++;
+  if (!hasAddress && header.indexOf(ADDRESS_HEADER) >= keyStart) {
+    err(headerRow, header.indexOf(ADDRESS_HEADER) < 26 ? String.fromCharCode(65 + header.indexOf(ADDRESS_HEADER)) : ADDRESS_HEADER, 'bad-header',
+      `La colonne « ${ADDRESS_HEADER} » doit précéder la colonne « ${COMMENT_HEADER} » et suivre « ${LOTS_HEADER} ».`);
+  } else if (header[keyStart] !== GENERAL_KEY) {
+    const ordinals = ['', '', 'troisième', 'quatrième', 'cinquième'];
+    err(headerRow, String.fromCharCode(65 + keyStart), 'bad-header', `La ${ordinals[keyStart]} colonne doit s'intituler « ${GENERAL_KEY} ».`);
   }
   const seen = new Set();
   header.forEach((h, i) => {
@@ -102,7 +112,9 @@ export function parseRegisterCsv(text) {
     const lots = cells[1].split(',').map((l) => l.trim());
     if (name === '') err(row, NAME_HEADER, 'missing-name', 'Nom du copropriétaire manquant.');
     if (cells[1].trim() === '' || lots.some((l) => l === '')) err(row, LOTS_HEADER, 'missing-lots', 'Numéro de lot manquant.');
-    const comment = hasComment ? cells[2].trim() : '';
+    const address = hasAddress
+      ? cells[2].split('$').map((l) => l.trim()).filter((l) => l !== '').join('\n') : '';
+    const comment = hasComment ? cells[hasAddress ? 3 : 2].trim() : '';
     const weights = {};
     keys.forEach((k, i) => {
       const raw = cells[keyStart + i].trim();
@@ -136,7 +148,7 @@ export function parseRegisterCsv(text) {
     if (errors.length > before) continue;
 
     rowSignatures.set(signature, row);
-    holders.push({ id: `h${holders.length + 1}`, name, lots, comment, weights });
+    holders.push({ id: `h${holders.length + 1}`, name, lots, address, comment, weights });
     if (weights[GENERAL_KEY] === 0) {
       warnings.push({ row, column: GENERAL_KEY, code: 'general-zero', message: `${name} : tantièmes généraux à 0, à vérifier avant tout scrutin.` });
     }
@@ -152,8 +164,8 @@ export function parseRegisterCsv(text) {
 export function exportRegisterCsv(register) {
   // An empty register exports the header row only (a template); Tantièmes Généraux is always present.
   const keys = register.keys.length ? register.keys : [GENERAL_KEY];
-  const rows = [[NAME_HEADER, LOTS_HEADER, COMMENT_HEADER, ...keys]];
-  for (const h of register.holders) rows.push([h.name, h.lots.join(','), h.comment ?? '', ...keys.map((k) => String(h.weights[k]))]);
+  const rows = [[NAME_HEADER, LOTS_HEADER, ADDRESS_HEADER, COMMENT_HEADER, ...keys]];
+  for (const h of register.holders) rows.push([h.name, h.lots.join(','), (h.address ?? '').split('\n').join('$'), h.comment ?? '', ...keys.map((k) => String(h.weights[k]))]);
   return formatCsv(rows);
 }
 
