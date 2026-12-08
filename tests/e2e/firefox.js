@@ -132,12 +132,20 @@ export class Firefox {
   // Before an element is used, the top-menu view that shows it is opened when the current one does not
   // (first listed view of its panel). Tests that care about a specific view call view() themselves.
   async ensureView(selector) {
-    const need = await this.run(`const e = document.querySelector(arguments[0]);
+    const list = await this.run(`const e = document.querySelector(arguments[0]);
       const p = e && e.closest('[data-views]');
-      if (!p) return null;
-      const list = p.dataset.views.split(/\\s+/);
-      return list.includes(document.body.dataset.view) ? null : list[0];`, [selector]);
-    if (need) await this.view(need);
+      return p ? p.dataset.views.split(/\\s+/) : null;`, [selector]);
+    if (!list) return;
+    const visible = () => this.run('const e = document.querySelector(arguments[0]); return !!e && e.getClientRects().length > 0', [selector]);
+    const current = await this.run('return document.body.dataset.view');
+    if (list.includes(current) && await visible()) return;
+    // Prefer a view where the element is actually displayed (a card part can be trimmed in one view).
+    const order = list.includes(current) ? [...list.filter((v) => v !== current), current] : list;
+    for (const v of order) {
+      await this.view(v);
+      if (await visible()) return;
+    }
+    await this.view(list[0]);
   }
 
   async find(selector) {

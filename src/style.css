@@ -85,3 +85,6 @@ label[hidden] { display: none; }
 .register-edit-dialog .re-table input.re-weight[type="text"] { width: 6rem; }
 .register-edit-dialog .re-address { width: 14rem; }
 .register-edit-dialog .re-confirm { border: 1px solid #a60; padding: .4rem .8rem; margin: .5rem 0; }
+
+/* Per-view panels (ticket 73): the session times belong to the AG view only. */
+body[data-view="preparation"] .meeting-session-only { display: none; }

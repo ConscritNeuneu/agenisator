@@ -50,6 +50,7 @@ test('an invalid entry shows a message, is not saved and keeps the previous valu
   assert.match(await ff.text('#meeting-date + .dt-error'), /Date invalide/);
   assert.equal((await stored()).meeting.date, '2026-12-05');
   assert.equal(await shown('#meeting-date'), '05/12/2026');
+  await ff.view('assemblee');
   await paste('#meeting-closing', '25h');
   await blur('#meeting-closing');
   assert.match(await ff.text('#meeting-closing + .dt-error'), /Heure invalide/);
@@ -57,6 +58,7 @@ test('an invalid entry shows a message, is not saved and keeps the previous valu
 });
 
 test('« Maintenant » fills the session opening time; it stays editable; the convened time is separate', async () => {
+  await ff.view('preparation');
   await ff.type('#meeting-opening', '18:00');
   await blur('#meeting-opening');
   await ff.click('#meeting-session-now');
