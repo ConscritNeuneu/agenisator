@@ -13,7 +13,7 @@ import { applyAnnualReset, previewAnnualReset, findLiteralValues } from '../../s
 function busyDossier() {
   const d = createEmptyDossier();
   d.building = { name: 'Résidence Test', address: '1 rue Test' };
-  d.meeting = { date: '2026-06-10', place: 'Salle', host: 'Mme Martin', openingTime: '18:00', closingTime: '20:00', accountingYear: 2025, budgetYear: 2027 };
+  d.meeting = { date: '2026-06-10', place: 'Salle', host: 'Mme Martin', openingTime: '18:00', sessionOpenedAt: '18:10', closingTime: '20:00', accountingYear: 2025, budgetYear: 2027 };
   d.register = { keys: ['Tantièmes Généraux'], holders: [{ id: 'h1', name: 'Dupont', lots: ['1'], weights: { 'Tantièmes Généraux': 100 } }] };
   let list = d.resolutions;
   list = insertResolution(list, 0, { title: 'Budget 2027', text: 'Budget de 12 500 € pour 2027, présenté par Mme Durand.', recurrent: true, completion: 'done' }).list;

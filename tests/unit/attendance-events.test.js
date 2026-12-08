@@ -149,7 +149,7 @@ test('register replacement clears events and says so', () => {
 
 test('PV prints events in proceedings order with times and keeps opening attendance', () => {
   let d = setup();
-  d.meeting = { ...d.meeting, openingTime: '09:00' };
+  d.meeting = { ...d.meeting, openingTime: '09:00', sessionOpenedAt: '09:00' };
   d = record(d, { kind: 'arrival', subject: holder('h4'), time: '09:05', changes: [{ holderId: 'h4', after: { status: 'present' } }] });
   d = vote(d, 'r1', {}, at(9, 10));
   d = record(d, { kind: 'arrival', subject: holder('h1'), time: '09:20', changes: [{ holderId: 'h1', after: { status: 'present' } }] });

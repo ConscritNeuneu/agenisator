@@ -26,7 +26,9 @@ export function createEmptyDossier() {
       date: '',
       place: '',
       host: '',
+      // Convened time (agenda); the real session opening time is sessionOpenedAt (minutes, phase).
       openingTime: '',
+      sessionOpenedAt: '',
       closingTime: '',
       accountingYear: null,
       budgetYear: null,
@@ -169,7 +171,7 @@ export function validateDossier(input) {
     errors.push('Réunion : la date doit être une date réelle au format AAAA-MM-JJ.');
   }
   if (meeting.runningTitle !== undefined && typeof meeting.runningTitle !== 'string') errors.push('Réunion : le titre courant doit être du texte.');
-  for (const f of ['openingTime', 'closingTime']) {
+  for (const f of ['openingTime', 'sessionOpenedAt', 'closingTime']) {
     if (typeof meeting[f] !== 'string' || (meeting[f] !== '' && !isTime(meeting[f]))) {
       errors.push(`Réunion : l'heure « ${f} » doit être au format HH:MM.`);
     }
@@ -245,6 +247,7 @@ export function validateDossier(input) {
         place: meeting.place,
         host: meeting.host,
         openingTime: meeting.openingTime,
+        sessionOpenedAt: meeting.sessionOpenedAt,
         closingTime: meeting.closingTime,
         accountingYear: meeting.accountingYear,
         budgetYear: meeting.budgetYear,

@@ -35,7 +35,7 @@ const res = (id, title, o = {}) => ({ id, title, text: `Texte ${title}.`, rule: 
 function dossier() {
   let d = createEmptyDossier();
   d.building = { name: 'Résidence Exemple', address: '12 rue des Tests, 75000 Ville' };
-  d.meeting = { ...d.meeting, date: '2026-03-10', place: 'la salle commune', host: 'Mme Hôte', openingTime: '18:30', closingTime: '21:15', accountingYear: 2025, budgetYear: 2026 };
+  d.meeting = { ...d.meeting, date: '2026-03-10', place: 'la salle commune', host: 'Mme Hôte', openingTime: '18:00', sessionOpenedAt: '18:30', closingTime: '21:15', accountingYear: 2025, budgetYear: 2026 };
   d.register = { keys: [G, A], holders: Array.from({ length: 5 }, (_, i) => ({ id: `h${i + 1}`, name: `COPRO${i + 1}`, lots: [String(i + 1)], weights: { [G]: 1000, [A]: i < 3 ? 1000 : 0 } })) };
   d.resolutions = { nextId: 20, items: [
     res('r1', 'Rapport annuel', { rule: 'information' }),

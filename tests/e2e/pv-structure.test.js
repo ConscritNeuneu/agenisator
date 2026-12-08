@@ -31,7 +31,7 @@ const res = (id, title) => ({ id, title, text: `Texte ${title}.`, rule: 'art24',
 function dossier() {
   let d = createEmptyDossier();
   d.building = { name: 'Résidence Exemple', address: '12 rue des Tests, 75000 Ville' };
-  d.meeting = { ...d.meeting, date: '2026-03-10', place: 'la salle commune', host: 'Mme Hôte', openingTime: '18:30', closingTime: '21:15', accountingYear: 2025, budgetYear: 2026 };
+  d.meeting = { ...d.meeting, date: '2026-03-10', place: 'la salle commune', host: 'Mme Hôte', openingTime: '18:00', sessionOpenedAt: '18:30', closingTime: '21:15', accountingYear: 2025, budgetYear: 2026 };
   const people = [['DURAND', 2500], ['PETIT', 3000], ['MARTIN', 1500], ['LEROY', 1000], ['ROBERT', 2024]];
   d.register = { keys: [G], holders: people.map(([n, w], i) => ({ id: `h${i + 1}`, name: n, lots: [String(i + 1)], weights: { [G]: w } })) };
   d.resolutions = { nextId: 3, items: [res('r1', 'Première'), res('r2', 'Seconde')] };

@@ -55,3 +55,16 @@ test('an invalid entry shows a message, is not saved and keeps the previous valu
   assert.match(await ff.text('#meeting-closing + .dt-error'), /Heure invalide/);
   assert.equal((await stored()).meeting.closingTime, '');
 });
+
+test('« Maintenant » fills the session opening time; it stays editable; the convened time is separate', async () => {
+  await ff.type('#meeting-opening', '18:00');
+  await blur('#meeting-opening');
+  await ff.click('#meeting-session-now');
+  const s = (await stored()).meeting;
+  assert.match(s.sessionOpenedAt, /^\d\d:\d\d$/);
+  assert.equal(s.openingTime, '18:00');
+  assert.equal(await shown('#meeting-session-opened'), s.sessionOpenedAt);
+  await ff.type('#meeting-session-opened', '18h35');
+  await blur('#meeting-session-opened');
+  assert.equal((await stored()).meeting.sessionOpenedAt, '18:35');
+});

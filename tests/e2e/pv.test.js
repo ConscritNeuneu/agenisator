@@ -31,7 +31,7 @@ const res = (id, title, o = {}) => ({ id, title, text: `Texte de la résolution 
 function longDossier() {
   let d = createEmptyDossier();
   d.building = { name: 'Résidence Exemple', address: '12 rue des Tests, 75000 Ville' };
-  d.meeting = { ...d.meeting, date: '2026-03-10', place: 'Salle commune', host: 'Mme Hôte', openingTime: '18:30', closingTime: '21:15', accountingYear: 2025, budgetYear: 2026 };
+  d.meeting = { ...d.meeting, date: '2026-03-10', place: 'Salle commune', host: 'Mme Hôte', openingTime: '18:00', sessionOpenedAt: '18:30', closingTime: '21:15', accountingYear: 2025, budgetYear: 2026 };
   d.register = { keys: KEYS, holders: Array.from({ length: 30 }, (_, i) => ({ id: `h${i + 1}`, name: `COPRO${i + 1}`, lots: [String(i + 1)], weights: { [KEYS[0]]: 100 + i * 7, [KEYS[1]]: 0 } })) };
   const rows = Array.from({ length: 60 }, (_, i) => `| Poste ${i + 1} | ${i * 10 + 5} € |`).join('\n');
   d.resolutions = { nextId: 11, items: [

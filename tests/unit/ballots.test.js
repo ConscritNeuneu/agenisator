@@ -336,7 +336,7 @@ test('editing a recorded time keeps counts and result, records the change, refus
 });
 
 test('the nudge is soft: only outside opening and closing times', () => {
-  const m = { openingTime: '09:00', closingTime: '12:00' };
+  const m = { sessionOpenedAt: '09:00', closingTime: '12:00' };
   assert.match(timeNudge('08:00', m), /antérieure/);
   assert.match(timeNudge('13:00', m), /postérieure/);
   assert.equal(timeNudge('10:00', m), '');

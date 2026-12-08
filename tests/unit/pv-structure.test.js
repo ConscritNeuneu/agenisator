@@ -19,7 +19,7 @@ const res = (id, title) => ({ id, title, text: `Texte ${title}`, rule: 'art24', 
 function setup() {
   const d = createEmptyDossier();
   d.building = { name: 'Résidence Test', address: '1 rue Exemple, 75000 Ville' };
-  d.meeting = { ...d.meeting, date: '2026-03-10', place: 'la salle commune', host: 'Mme Hôte', openingTime: '18:30', closingTime: '21:15', accountingYear: 2025, budgetYear: 2026 };
+  d.meeting = { ...d.meeting, date: '2026-03-10', place: 'la salle commune', host: 'Mme Hôte', openingTime: '18:00', sessionOpenedAt: '18:30', closingTime: '21:15', accountingYear: 2025, budgetYear: 2026 };
   const names = ['Alice', 'Bob', 'Carl', 'Dora', 'Emma', 'Fred'];
   const weights = [1000, 2000, 1500, 2500, 1200, 1800];
   d.register = { keys: [G], holders: names.map((n, i) => ({ id: `h${i + 1}`, name: n, lots: [String(i + 1)], weights: { [G]: weights[i] } })) };
@@ -141,4 +141,11 @@ test('signatures: three columns, second scrutateur under the centre, syndic as 4
   const s = buildMinutes(d).signatures;
   assert.deepEqual(s.scrutateurs, { role: 'Les Scrutateurs', names: ['Sonia', 'Serge'] });
   assert.deepEqual([s.president.role, s.secretary.role, s.syndic.role], ['Le président', 'Le secrétaire', 'Le syndic']);
+});
+
+test('opening paragraph uses the session opening time, not the convened time; empty shows the placeholder', () => {
+  const d = setup();
+  assert.match(buildMinutes(d).intro.paragraph, /à 18 h 30,/);
+  d.meeting.sessionOpenedAt = '';
+  assert.match(buildMinutes(d).intro.paragraph, /à \(heure non renseignée\),/);
 });

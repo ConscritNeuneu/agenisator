@@ -67,7 +67,7 @@ export function renderAgenda(target, agenda) {
   const details = el('ul', 'agenda-details');
   const rows = [
     ['Date', frDate(h.date)],
-    ['Heure', h.openingTime],
+    ['Heure de convocation', h.openingTime],
     ['Lieu', h.place],
     ['Hôte', h.host],
     ['Exercice comptable', h.accountingYear === null ? '' : String(h.accountingYear)],
