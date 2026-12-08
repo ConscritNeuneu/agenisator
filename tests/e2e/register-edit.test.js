@@ -142,9 +142,7 @@ test('deleting a linked holder lists the effects and clears the council link', a
   assert.equal(d.register.holders.length, 2);
 });
 
-test('after notification the button is hidden and replaced by a note', async () => {
-  await importRegister();
-  assert.equal(await ff.isVisible('#register-edit'), true);
+async function notify() {
   await ff.click('.res-insert-end .res-insert-resolution');
   await setVal('.res-title', 'Budget');
   await setVal('.res-text', 'texte');
@@ -152,11 +150,84 @@ test('after notification the button is hidden and replaced by a note', async () 
   await setVal('.pub-date', '2026-02-01');
   await ff.click('.pub-publish');
   assert.ok((await stored()).publications.notified);
-  // hidden at once, without reloading
-  assert.equal(await ff.isVisible('#register-edit'), false);
+}
+const setStored = async (fn) => {
+  await ff.run(`const d = JSON.parse(localStorage.getItem("agenisator.dossier")); (${fn})(d); localStorage.setItem("agenisator.dossier", JSON.stringify(d));`);
   await ff.reload();
-  assert.equal(await ff.isVisible('#register-edit'), false);
+};
+
+test('after notification the modal is restricted: rename, address, split; no add or delete', async () => {
+  await importRegister();
+  assert.equal(await ff.isVisible('#register-edit'), true);
+  await notify();
+  assert.equal(await ff.isVisible('#register-edit'), true);
   assert.match(await ff.text('#register-edit-note'), /notifié/);
+  await ff.click('#register-edit');
+  assert.equal(await isOpen(), true);
+  assert.equal(await ff.run('return document.querySelectorAll("#register-edit-dialog .re-add, #register-edit-dialog .re-delete, #register-edit-dialog .re-lots, #register-edit-dialog .re-weight").length'), 0);
+  const split = (i) => ff.run(`return document.querySelectorAll("#register-edit-dialog .re-split-open")[${i}].disabled`);
+  assert.equal(await split(0), false);
+  assert.equal(await split(1), true, 'one lot: nothing to split');
+  await setVal('#register-edit-dialog .re-name', 'Dupont-Leroy', 0);
+  await setVal('#register-edit-dialog .re-address', '1 rue A\n75001 Paris', 0);
+  await clickNth('#register-edit-dialog .re-split-open', 0);
+  // all lots, then no lot: refused with a message
+  await ff.run('document.querySelectorAll("#register-edit-dialog .re-split-lot").forEach((c) => c.click())');
+  await setVal('#register-edit-dialog .re-split-name', 'Acheteur');
+  await ff.click('#register-edit-dialog .re-save');
+  assert.match(await dialogText('.re-errors'), /tous les lots/);
+  await ff.run('document.querySelectorAll("#register-edit-dialog .re-split-lot").forEach((c) => c.click())');
+  await ff.click('#register-edit-dialog .re-save');
+  assert.match(await dialogText('.re-errors'), /au moins un lot/);
+  await ff.run('document.querySelectorAll("#register-edit-dialog .re-split-lot")[1].click()');
+  await setVal('#register-edit-dialog .re-split-weight', '101', 0);
+  await ff.click('#register-edit-dialog .re-save');
+  assert.match(await dialogText('.re-errors'), /dépasse les 100/);
+  assert.equal(await isOpen(), true);
+  await setVal('#register-edit-dialog .re-split-weight', '30', 0);
+  await setVal('#register-edit-dialog .re-split-weight', '10', 1);
+  assert.match(await dialogText('.re-split-check'), /Tantièmes Généraux = 70 ; Tantièmes Ascenseur = 0/);
+  await ff.click('#register-edit-dialog .re-save');
+  assert.equal(await isOpen(), false);
+  const d = await stored();
+  assert.deepEqual(d.register.holders.map((h) => [h.id, h.name, h.lots.join(',')]), [['h1', 'Dupont-Leroy', '1'], ['h4', 'Acheteur', '2'], ['h2', 'Martin', '3'], ['h3', 'Durand', '4']]);
+  assert.equal(d.register.holders[0].address, '1 rue A\n75001 Paris');
+  assert.deepEqual([d.register.holders[0].weights['Tantièmes Généraux'], d.register.holders[1].weights['Tantièmes Généraux']], [70, 30]);
+  assert.match(await ff.text('#register-table'), /Acheteur/);
+  assert.ok(d.publications.notified, 'still notified');
+});
+
+test('restricted modal: cancel and Escape change nothing', async () => {
+  await importRegister();
+  await notify();
+  const before = JSON.stringify(await stored());
+  await ff.click('#register-edit');
+  await setVal('#register-edit-dialog .re-name', 'Changé', 0);
+  await ff.click('#register-edit-dialog .re-cancel');
+  assert.equal(await isOpen(), false);
+  assert.equal(JSON.stringify(await stored()), before);
+  await ff.click('#register-edit');
+  assert.equal(await ff.value('#register-edit-dialog .re-name'), 'Dupont');
+  await clickNth('#register-edit-dialog .re-split-open', 0);
+  await ff.sendKeys('#register-edit-dialog .re-split-name', '\uE00C');
+  assert.equal(await isOpen(), false);
+  assert.equal(JSON.stringify(await stored()), before);
+});
+
+test('after the session opens the modal is read-only', async () => {
+  await importRegister();
+  await notify();
+  await setStored((d) => { d.meeting.sessionOpenedAt = '19:30'; });
+  assert.equal(await ff.run('return document.getElementById("register-edit").textContent'), 'Consulter le registre…');
+  const before = JSON.stringify(await stored());
+  await ff.click('#register-edit');
+  assert.equal(await isOpen(), true);
+  assert.equal(await ff.run('return document.querySelectorAll("#register-edit-dialog input, #register-edit-dialog textarea, #register-edit-dialog .re-save, #register-edit-dialog .re-split-open").length'), 0);
+  assert.match(await dialogText('.re-restricted-note'), /lecture seule.*import CSV/);
+  assert.match(await dialogText('.re-table'), /Dupont/);
+  await ff.click('#register-edit-dialog .re-cancel');
+  assert.equal(await isOpen(), false);
+  assert.equal(JSON.stringify(await stored()), before);
 });
 
 test('empty register: the button is disabled until a CSV is imported', async () => {

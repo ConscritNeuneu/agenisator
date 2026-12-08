@@ -1,6 +1,7 @@
 // Register import preview, view and CSV export. Logic lives in register.js.
 import { parseRegisterCsv, exportRegisterCsv, applyRegister, replacementEffects } from './register.js';
 import { draftRows, emptyRow, editTotals, validateRegisterEdit, deletionEffects, applyRegisterEdit } from './register-edit.js';
+import { restrictedDraft, applyRestrictedEdit, splitPreview } from './register-restricted.js';
 import { createDialog } from './dialog.js';
 import { meetingPhase } from './phase.js';
 
@@ -40,23 +41,138 @@ export function initRegisterUi(ctx) {
   const dialog = createDialog({ id: 'register-edit-dialog', className: 'register-edit-dialog' });
   const make = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 
+  const EDIT_NOTES = {
+    notified: 'L\'ordre du jour est notifié : seuls le nom, l\'adresse et la scission d\'un copropriétaire (vente de lots) sont possibles ici ; pour le reste, importez un CSV (la préparation sera réinitialisée).',
+    started: 'La séance est ouverte : le registre est en lecture seule. Seul un import CSV, qui réinitialise la préparation, peut le modifier.',
+  };
   function refreshEditButton() {
     const d = ctx.getDossier();
     const phase = meetingPhase(d);
     const button = $('register-edit');
     const note = $('register-edit-note');
-    button.hidden = phase !== 'preparation';
     button.disabled = d.register.keys.length === 0;
+    button.textContent = phase === 'started' ? 'Consulter le registre…' : 'Modifier le registre…';
     button.title = button.disabled ? 'Importez d\'abord un registre CSV : les clés de tantièmes se définissent dans le fichier CSV.' : '';
     note.hidden = phase === 'preparation' && !button.disabled;
-    note.textContent = phase !== 'preparation'
-      ? 'L\'ordre du jour est notifié : le registre ne peut plus être modifié librement ici.'
-      : 'Importez d\'abord un registre CSV : les clés de tantièmes se définissent dans le fichier CSV.';
+    note.textContent = EDIT_NOTES[phase] ?? 'Importez d\'abord un registre CSV : les clés de tantièmes se définissent dans le fichier CSV.';
+  }
+
+  // After notification: rename, address and split only; read-only once the session is open.
+  function openRestricted(phase) {
+    const d0 = ctx.getDossier();
+    const reg = d0.register;
+    const keys = reg.keys;
+    const editable = phase === 'notified';
+    const rows = restrictedDraft(reg);
+    let split = null; // { holderId, lots:Set, name, address, weights }
+    const totals = make('p', { className: 're-totals' });
+    const errors = make('div', { className: 're-errors tool-error', role: 'alert' });
+    const splitBox = make('div', { className: 're-split', hidden: true });
+    const tbody = make('tbody');
+    const save = make('button', { type: 'button', className: 're-save', textContent: 'Enregistrer' });
+    const cancel = make('button', { type: 'button', className: 're-cancel', textContent: editable ? 'Annuler' : 'Fermer' });
+
+    const sum = (k) => reg.holders.reduce((s, h) => s + h.weights[k], 0);
+    totals.textContent = `${reg.holders.length} copropriétaire(s). Totaux : ${keys.map((k) => `${k} = ${sum(k)}`).join(' ; ')}.`;
+
+    function renderSplit() {
+      splitBox.replaceChildren();
+      splitBox.hidden = !split;
+      if (!split) return;
+      const holder = reg.holders.find((h) => h.id === split.holderId);
+      const preview = make('p', { className: 're-split-check' });
+      const updatePreview = () => {
+        const left = splitPreview(reg, holder.id, split.weights);
+        preview.textContent = `Après scission, ${holder.name} garde : ` + keys.map((k) => `${k} = ${left[k] ?? '?'}`).join(' ; ') +
+          '. Les totaux du registre restent inchangés.';
+      };
+      const field = (label, control) => make('label', { className: 're-split-field' }, label + ' ', control);
+      const lotBoxes = holder.lots.map((lot) => {
+        const cb = make('input', { type: 'checkbox', className: 're-split-lot', value: lot, checked: split.lots.has(lot) });
+        cb.addEventListener('change', () => { if (cb.checked) split.lots.add(lot); else split.lots.delete(lot); });
+        return make('label', {}, cb, ` lot ${lot} `);
+      });
+      const name = make('input', { type: 'text', className: 're-split-name', value: split.name });
+      name.addEventListener('input', () => { split.name = name.value; });
+      const address = make('textarea', { className: 're-split-address', rows: 2, value: split.address });
+      address.addEventListener('input', () => { split.address = address.value; });
+      const weightFields = keys.map((k) => {
+        const w = make('input', { type: 'text', inputMode: 'numeric', className: 're-split-weight', value: split.weights[k] });
+        w.addEventListener('input', () => { split.weights[k] = w.value; updatePreview(); });
+        return field(`${k} cédés (0 à ${holder.weights[k]})`, w);
+      });
+      const drop = make('button', { type: 'button', className: 're-split-cancel', textContent: 'Annuler la scission' });
+      drop.addEventListener('click', () => { split = null; renderSplit(); });
+      splitBox.append(
+        make('h3', { textContent: `Scinder ${holder.name} (vente de lots)` }),
+        make('p', { textContent: 'Lots cédés au nouveau copropriétaire (pas tous) :' }),
+        make('div', {}, ...lotBoxes),
+        field('Nom du nouveau copropriétaire', name), field('Adresse', address),
+        make('p', { textContent: 'Tantièmes cédés par clé : le copropriétaire d\'origine garde le reste. Les formulaires, présences, mandats et le lien conseil syndical restent au copropriétaire d\'origine.' }),
+        ...weightFields, preview, drop,
+      );
+      updatePreview();
+    }
+
+    reg.holders.forEach((h, i) => {
+      const tr = make('tr', { className: 're-row' });
+      tr.dataset.holderId = h.id;
+      const text = (t) => make('td', { textContent: t });
+      if (editable) {
+        const name = make('input', { type: 'text', className: 're-name', value: rows[i].name });
+        name.setAttribute('aria-label', `Nom du copropriétaire (ligne ${i + 1})`);
+        name.addEventListener('input', () => { rows[i].name = name.value; });
+        const addr = make('textarea', { className: 're-address', rows: 2, value: rows[i].address });
+        addr.setAttribute('aria-label', `Adresse (ligne ${i + 1})`);
+        addr.addEventListener('input', () => { rows[i].address = addr.value; });
+        tr.append(make('td', {}, name), text(h.lots.join(',')), make('td', {}, addr));
+      } else {
+        tr.append(text(h.name), text(h.lots.join(',')), text(h.address ?? ''));
+      }
+      tr.append(text(h.comment ?? ''), ...keys.map((k) => text(String(h.weights[k]))));
+      if (editable) {
+        const b = make('button', { type: 'button', className: 're-split-open', textContent: 'Scinder…' });
+        b.setAttribute('aria-label', `Scinder la ligne ${i + 1}`);
+        b.disabled = h.lots.length < 2;
+        b.title = b.disabled ? 'Un seul lot : rien à scinder.' : '';
+        b.addEventListener('click', () => {
+          split = { holderId: h.id, lots: new Set(), name: '', address: '', weights: Object.fromEntries(keys.map((k) => [k, '0'])) };
+          renderSplit();
+          splitBox.querySelector('.re-split-name')?.focus();
+        });
+        tr.append(make('td', {}, b));
+      }
+      tbody.append(tr);
+    });
+
+    save.addEventListener('click', () => {
+      errors.replaceChildren();
+      const payload = split ? { holderId: split.holderId, lots: [...split.lots], name: split.name, address: split.address, weights: split.weights } : null;
+      const result = applyRestrictedEdit(ctx.getDossier(), rows, payload);
+      if (!result.ok) { errors.replaceChildren(...result.errors.map((m) => make('p', { textContent: m }))); return; }
+      if (!ctx.commit(result.dossier)) { errors.textContent = 'L\'enregistrement a échoué : le registre n\'a pas été modifié.'; return; }
+      dialog.close();
+      refresh();
+      ctx.notify(split ? 'Registre modifié : copropriétaire scindé.' : 'Registre modifié.', 'info');
+    });
+    cancel.addEventListener('click', () => dialog.close());
+
+    const head = make('thead');
+    head.append(make('tr', {}, ...['Nom du copropriétaire', 'Numéro des lots', 'Adresse', 'Commentaire', ...keys, ...(editable ? [''] : [])].map((t) => make('th', { textContent: t }))));
+    dialog.body.replaceChildren(
+      make('p', { className: 're-restricted-note', textContent: EDIT_NOTES[phase] }),
+      make('div', { className: 're-scroll' }, make('table', { className: 're-table' }, head, tbody)),
+      totals, splitBox, errors, make('div', { className: 're-actions' }, ...(editable ? [save, ' '] : []), cancel),
+    );
+    dialog.open(editable ? 'Modifier le registre' : 'Registre (lecture seule)');
+    (tbody.querySelector('.re-name') ?? cancel).focus();
   }
 
   function openEdit() {
     const d0 = ctx.getDossier();
-    if (meetingPhase(d0) !== 'preparation' || d0.register.keys.length === 0) return;
+    const phase = meetingPhase(d0);
+    if (d0.register.keys.length === 0) return;
+    if (phase !== 'preparation') { openRestricted(phase); return; }
     const keys = d0.register.keys;
     const rows = draftRows(d0.register);
     const tbody = make('tbody');
