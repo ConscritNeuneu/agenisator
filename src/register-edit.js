@@ -26,7 +26,7 @@ export function editTotals(keys, rows) {
 }
 
 // Every holder id that appears anywhere in the dossier, so a new id is never one used before.
-function usedHolderNumbers(dossier, rows) {
+export function usedHolderNumbers(dossier, rows) {
   let max = 0;
   const scan = (text) => { for (const m of text.matchAll(/(?<![\w])h(\d+)(?![\w])/g)) max = Math.max(max, Number(m[1])); };
   scan(JSON.stringify(dossier));
