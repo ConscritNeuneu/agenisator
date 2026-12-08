@@ -10,8 +10,9 @@
 <body>
   <h1>Agenisator</h1>
   <div id="notice" role="alert" hidden></div>
+  <button id="unusable-download" type="button" hidden>Télécharger les données illisibles</button>
 
-  <section id="save-problem" role="alert" hidden>
+  <section id="save-problem" role="alert" tabindex="-1" hidden>
     <p id="save-problem-text"></p>
     <p>Vos modifications restent affichées mais ne sont pas enregistrées.</p>
     <button id="save-retry" type="button">Réessayer l'enregistrement</button>

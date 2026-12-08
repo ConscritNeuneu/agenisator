@@ -38,6 +38,7 @@ let councilUi;
 let minutesUi;
 let annualResetUi;
 let agendaView;
+let unusableRaw = null; // raw stored string rejected at load; replaced by the first successful save
 let unsaved = null; // edits that could not be saved; still shown in the form
 
 const FIELDS = [
@@ -92,6 +93,18 @@ function refreshPreviews() {
   agendaView?.rebuild();
 }
 
+function saveBase() {
+  return unusableRaw === null ? dossier.revision : { unusableRaw };
+}
+
+function hideUnusableNotice() {
+  $('unusable-download').hidden = true;
+}
+
+function downloadUnusable() {
+  if (unusableRaw !== null) download(unusableRaw, 'agenisator-donnees-illisibles.txt', 'text/plain');
+}
+
 function persist(next) {
   // Deleted resolutions: their events move before the next remaining resolution.
   if (next.resolutions !== dossier.resolutions && next.attendance === dossier.attendance && next.resolutions?.items) {
@@ -103,13 +116,15 @@ function persist(next) {
     notify(check.errors);
     return false;
   }
-  const saved = commitDossier(storage, check.dossier, dossier.revision);
+  const saved = commitDossier(storage, check.dossier, saveBase());
   if (!saved.ok) {
     unsaved = check.dossier;
     showSaveProblem(saved);
     return false;
   }
   dossier = check.dossier;
+  unusableRaw = null;
+  hideUnusableNotice();
   unsaved = null;
   showRunningTitleDefault();
   hideSaveProblem();
@@ -128,8 +143,8 @@ function onEdit(ev) {
   if (venue && saved) render();
 }
 
-function download(text, filename) {
-  const blob = new Blob([text], { type: 'application/json' });
+function download(text, filename, type = 'application/json') {
+  const blob = new Blob([text], { type });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -171,12 +186,14 @@ function confirmImport() {
   if (!pendingImport) return;
   // Keep revisions increasing so a stale tab can be detected later.
   const replacement = { ...pendingImport, revision: dossier.revision + 1 };
-  const saved = commitDossier(storage, replacement, dossier.revision);
+  const saved = commitDossier(storage, replacement, saveBase());
   if (!saved.ok) {
     notify([saved.error, 'Le dossier actuel est conservé.']);
     return;
   }
   dossier = replacement;
+  unusableRaw = null;
+  hideUnusableNotice();
   closePreview();
   render();
   resolutionsView.render();
@@ -207,6 +224,8 @@ function reloadStored() {
     return;
   }
   dossier = loaded.dossier;
+  unusableRaw = null;
+  hideUnusableNotice();
   unsaved = null;
   hideSaveProblem();
   render();
@@ -232,10 +251,15 @@ function init() {
   } else {
     dossier = createEmptyDossier();
     if (loaded.status === 'corrupt') {
+      if (typeof loaded.raw === 'string') {
+        unusableRaw = loaded.raw;
+        $('unusable-download').hidden = false;
+      }
       // Do not overwrite the unreadable data until the secretary edits something.
       notify(['Le dossier enregistré est inutilisable : ' + loaded.errors.join(' '), 'Un dossier vide est affiché ; il remplacera les données illisibles à la première modification.']);
     }
   }
+  $('unusable-download').addEventListener('click', downloadUnusable);
   render();
   const eventUi = initEventUi({ getDossier: () => dossier, commit: (next) => { const ok = persist(next); if (ok) attendanceUi?.refresh(); return ok; }, refresh: () => resolutionsView?.render() });
   resolutionsView = mountResolutions({

@@ -66,3 +66,23 @@ test('unreadable stored data may be replaced', () => {
   s.data.set(STORAGE_KEY, '{oops');
   assert.equal(commitDossier(s, at(1), 0).ok, true);
 });
+
+test('unusable but parseable stored data (integer revision) is overwritten by the first commit', () => {
+  const s = memoryStorage();
+  const raw = JSON.stringify({ revision: 2, publications: { nextId: 1, editions: [] } });
+  s.data.set(STORAGE_KEY, raw);
+  assert.equal(loadDossier(s).status, 'corrupt');
+  assert.deepEqual(commitDossier(s, at(1, 'Neuf'), { unusableRaw: raw }), { ok: true });
+  assert.equal(loadDossier(s).dossier.building.name, 'Neuf');
+});
+
+test('a valid dossier written by another tab after loading unusable data is a conflict', () => {
+  const s = memoryStorage();
+  const raw = JSON.stringify({ revision: 2, publications: { nextId: 1, editions: [] } });
+  s.data.set(STORAGE_KEY, raw);
+  commitDossier(s, at(3, 'autre onglet'), { unusableRaw: raw });
+  const before = s.data.get(STORAGE_KEY);
+  const r = commitDossier(s, at(1, 'ici'), { unusableRaw: raw });
+  assert.equal(r.kind, 'conflict');
+  assert.equal(s.data.get(STORAGE_KEY), before);
+});
