@@ -329,7 +329,7 @@ function init() {
   });
   publicationUi = initPublicationUi({
     container: $('publication-section'), getDossier: () => dossier,
-    commit: (next) => persist(next), showAgenda: (agenda) => agendaView.show(agenda, 'notified'),
+    commit: (next) => { const ok = persist(next); registerUi.refresh(); return ok; }, showAgenda: (agenda) => agendaView.show(agenda, 'notified'),
   });
   $('dossier-form').addEventListener('input', onEdit);
   $('meeting-session-now').addEventListener('click', () => {
