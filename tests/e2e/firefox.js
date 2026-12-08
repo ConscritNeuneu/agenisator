@@ -104,7 +104,24 @@ export class Firefox {
     });
   }
 
-  async goto(url) { await this.send('WebDriver:Navigate', { url }); }
+  // Navigating to the same document with another (or no) fragment would never complete, so a page
+  // left on a #view is first replaced by a blank page.
+  async goto(url) {
+    const cur = (await this.send('WebDriver:GetCurrentURL')).value;
+    if (typeof cur === 'string' && cur.includes('#') && cur.split('#')[0] === url.split('#')[0]) {
+      await this.send('WebDriver:Navigate', { url: 'about:blank' });
+    }
+    await this.send('WebDriver:Navigate', { url });
+  }
+  // Switch the top-menu view through the URL hash; resolves once the view is applied.
+  async view(id) {
+    await this.run('location.hash = arguments[0]', [id]);
+    for (let i = 0; i < 100; i++) {
+      if (await this.run('return document.body.dataset.view') === id) return;
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    throw new Error('view not applied: ' + id);
+  }
   async reload() { await this.send('WebDriver:Refresh'); }
 
   async run(script, args = []) {
@@ -112,7 +129,19 @@ export class Firefox {
     return r.value;
   }
 
+  // Before an element is used, the top-menu view that shows it is opened when the current one does not
+  // (first listed view of its panel). Tests that care about a specific view call view() themselves.
+  async ensureView(selector) {
+    const need = await this.run(`const e = document.querySelector(arguments[0]);
+      const p = e && e.closest('[data-views]');
+      if (!p) return null;
+      const list = p.dataset.views.split(/\\s+/);
+      return list.includes(document.body.dataset.view) ? null : list[0];`, [selector]);
+    if (need) await this.view(need);
+  }
+
   async find(selector) {
+    await this.ensureView(selector);
     const r = await this.send('WebDriver:FindElement', { using: 'css selector', value: selector });
     return r.value[ELEMENT_KEY];
   }

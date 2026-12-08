@@ -281,7 +281,8 @@ test('JSON export then restore into an empty browser state preserves the dossier
 
 test('printed agenda and minutes: A4, totals, no votes in the agenda, no override flag in the minutes', async () => {
   const outDir = process.env.FINAL_PDF_DIR ?? tmp;
-  // Agenda (frozen notified snapshot)
+  // Agenda (frozen notified snapshot), printed from its view
+  await ff.view('preparation');
   await ff.run('document.querySelectorAll(".pub-print")[document.querySelectorAll(".pub-print").length - 1].click()');
   const agendaPdf = path.join(outDir, 'final-agenda.pdf');
   fs.writeFileSync(agendaPdf, await ff.printPdf());

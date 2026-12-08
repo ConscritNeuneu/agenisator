@@ -165,3 +165,14 @@ test('the preview offers a one-click fix for voted resolutions still in draft', 
   assert.equal(stored.resolutions.items.find((r) => r.id === 'r7').completion, 'draft');
   assert.match(await ff.run('return document.querySelector("#pv-preview .pv-page").textContent'), /Élection du président/);
 });
+
+test('an open PV preview still prints when another view is shown (top menu)', async () => {
+  await load(longDossier());
+  await ff.click('#pv-open');
+  await ff.view('sauvegarde');
+  const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'pv-nav-')), 'pv.pdf');
+  fs.writeFileSync(out, await ff.printPdf());
+  const text = execFileSync('pdftotext', ['-layout', out, '-'], { encoding: 'utf8' });
+  assert.match(text, /Résolution n°01/i);
+  assert.doesNotMatch(text, /Exporter le dossier|Agenisator/);
+});

@@ -94,3 +94,9 @@
   .print-frame > tbody { display: table-row-group; }
 }
 .agenda-table caption { text-align: left; caption-side: top; }
+
+/* Top menu (ticket 72): an open preview stays open when its view is left, and still prints from any view. */
+@media print {
+  body[data-print-preview="agenda"] > #agenda-preview.view-off,
+  body[data-print-preview="pv"] > #pv-preview.view-off { display: block !important; }
+}

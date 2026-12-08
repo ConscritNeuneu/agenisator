@@ -96,6 +96,7 @@ test('comment column is imported, stored and shown in the register table', async
 });
 
 test('empty register: export gives the header-only template, hint is visible, re-import is refused', async () => {
+  await ff.view('immeuble');
   assert.equal(await ff.run('return !document.getElementById("register-format-hint").hidden && document.getElementById("register-format-hint").offsetHeight > 0'), true);
   await ff.run(`window.__blob = null; const o = URL.createObjectURL;
     URL.createObjectURL = (b) => { window.__blob = b; return o.call(URL, b); };`);
