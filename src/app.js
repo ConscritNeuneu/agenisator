@@ -246,7 +246,13 @@ function reloadStored() {
 
 function init() {
   installPrintUrl();
-  mountNav();
+  mountNav({
+    onChange: (view) => {
+      // In the AG view the agreed date, place and convened time are shown read-only (ticket 73).
+      for (const id of ['meeting-date', 'meeting-place', 'meeting-opening']) $(id).readOnly = view === 'assemblee';
+      resolutionsView?.render();
+    },
+  });
   for (const el of document.querySelectorAll('.print-help')) el.textContent = PRINT_HELP;
   document.querySelectorAll('[data-fr]').forEach((input) => bindFrDateTime(input, input.dataset.fr));
   const loaded = loadDossier(storage);

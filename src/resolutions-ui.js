@@ -57,7 +57,7 @@ function select(cls, options, value, label) {
 
 // getList(): current list. commit(list): validates and saves, returns true on success.
 // getKeys(): [{id, label}] from the voting register (may be empty before it exists).
-export function mountResolutions({ container, getList, commit, getKeys = () => [], hasBallots = () => false, renderVote = null, eventRows = () => [], openEvent = null }) {
+export function mountResolutions({ container, getList, commit, getKeys = () => [], hasBallots = () => false, renderVote = null, eventRows = () => [], openEvent = null, getView = () => document.body.dataset.view }) {
   let pendingDelete = null;
   let pendingDismiss = null;
   let message = '';
@@ -74,6 +74,9 @@ export function mountResolutions({ container, getList, commit, getKeys = () => [
     if (result.ok) change(result.list);
     else render();
   }
+
+  // Préparation shows the working card only: no voting tools, events or outcomes (ticket 73).
+  const preparing = () => getView() === 'preparation';
 
   function itemView(r, index, label) {
     const list = getList();
@@ -112,7 +115,9 @@ export function mountResolutions({ container, getList, commit, getKeys = () => [
     pass.value = r.passerelle === null || r.passerelle === undefined ? '' : String(r.passerelle);
     pass.addEventListener('change', () => change(updateResolution(getList(), r.id, { passerelle: pass.value === '' ? null : pass.value === 'true' }), false));
     const labels = new Map(numberResolutions(list).map((n) => [n.id, n.label]));
-    const completion = select('res-completion', COMPLETIONS, r.completion, 'Avancement');
+    // While preparing, only draft/ready can be chosen; an outcome already recorded stays displayed.
+    const completionOptions = preparing() ? COMPLETIONS.filter((c) => c.id === 'draft' || c.id === 'ready' || c.id === r.completion) : COMPLETIONS;
+    const completion = select('res-completion', completionOptions, r.completion, 'Avancement');
     completion.addEventListener('change', () => change(updateResolution(getList(), r.id, { completion: completion.value }), completion.value === 'dismissed' || r.completion === 'dismissed'));
 
     const kind = el('select', { class: 'res-kind', ariaLabel: 'Type de résolution' }, el('option', { value: '', textContent: 'Résolution ordinaire' }),
@@ -137,7 +142,7 @@ export function mountResolutions({ container, getList, commit, getKeys = () => [
       controls.append(button('res-group-next', 'Grouper avec la suivante', () => attempt(groupWithNext(getList(), r.id))));
     }
     const voted = hasBallots(r.id);
-    if (voted && r.completion !== 'dismissed') {
+    if (voted && r.completion !== 'dismissed' && !preparing()) {
       if (pendingDismiss === r.id) {
         const why = el('input', { class: 'res-dismiss-why', type: 'text', size: 30, ariaLabel: 'Motif (facultatif)' });
         controls.append(
@@ -167,7 +172,7 @@ export function mountResolutions({ container, getList, commit, getKeys = () => [
     }
 
     const voteSlot = el('div');
-    if (renderVote) renderVote(r, voteSlot);
+    if (renderVote && !preparing()) renderVote(r, voteSlot);
 
     return el('li', { class: 'resolution', 'data-id': r.id },
       el('h3', { class: 'res-number', textContent: `Résolution ${label} (numéro provisoire)` }),
@@ -261,7 +266,8 @@ export function mountResolutions({ container, getList, commit, getKeys = () => [
       ev.addEventListener('click', () => openEvent?.(anchorId));
       const sec = el('button', { class: 'res-insert-section', type: 'button', textContent: '+ Intertitre' });
       sec.addEventListener('click', () => insertSectionAt(index));
-      row.append(add, sec, ev);
+      row.append(add, sec);
+      if (!preparing()) row.append(ev);
       return row;
     };
     // Headings sit between the insertion row and the card they precede.
@@ -275,7 +281,7 @@ export function mountResolutions({ container, getList, commit, getKeys = () => [
       const g = r.groupId;
       const first = g && list.items[i - 1]?.groupId !== g;
       const inside = g && list.items[i - 1]?.groupId === g;
-      const rows = [...eventRows(r.id), insertionRow(i, r.id, false)];
+      const rows = [...(preparing() ? [] : eventRows(r.id)), insertionRow(i, r.id, false)];
       const card = itemView(r, i, labels.get(r.id));
       if (first) ol.append(groupHeader(list, g, labels.get(r.id)));
       if (inside) { rows.forEach((x) => x.classList.add('res-in-group')); }
@@ -284,7 +290,7 @@ export function mountResolutions({ container, getList, commit, getKeys = () => [
       if (lastMember) card.classList.add('res-group-last');
       ol.append(...rows, ...sectionRows(r.id), card);
     });
-    ol.append(...eventRows(null), insertionRow(list.items.length, null, true), ...trailing);
+    ol.append(...(preparing() ? [] : eventRows(null)), insertionRow(list.items.length, null, true), ...trailing);
     container.append(ol);
   }
 

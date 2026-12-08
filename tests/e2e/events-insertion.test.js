@@ -17,6 +17,7 @@ beforeEach(async () => {
   await ff.goto(URL_APP);
   await ff.run('localStorage.clear()');
   await ff.goto(URL_APP);
+  await ff.view('assemblee');
 });
 
 const wait = () => ff.run('return new Promise(r => setTimeout(r, 300))');

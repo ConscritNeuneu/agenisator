@@ -39,6 +39,7 @@ beforeEach(async () => {
   await ff.goto(URL_APP);
   await ff.run('localStorage.clear()');
   await seed();
+  await ff.view('assemblee');
 });
 
 const card = (id) => `.resolution[data-id="${id}"]`;
