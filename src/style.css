@@ -88,3 +88,7 @@ label[hidden] { display: none; }
 
 /* Per-view panels (ticket 73): the session times belong to the AG view only. */
 body[data-view="preparation"] .meeting-session-only { display: none; }
+
+#phase-banner { padding: .5rem; margin: .5rem 0; border: 2px solid #b60; background: #ffe9c7; }
+#phase-banner p { margin: .2rem 0; }
+#main-nav a[data-phase]::after { content: attr(data-phase); margin-left: .3rem; padding: 0 .35rem; border-radius: .6rem; background: #b60; color: #fff; font-size: .75em; }

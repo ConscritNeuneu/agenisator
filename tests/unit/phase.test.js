@@ -51,3 +51,26 @@ test('ballot time nudge uses the session opening time, not the convened time', (
   assert.equal(timeNudge('18:45', m), '');
   assert.equal(timeNudge('08:00', { openingTime: '18:00' }), '');
 });
+
+import { phaseWarnings } from '../../src/phase.js';
+
+test('phaseWarnings: each banner only in its phase and view', () => {
+  const fr = (d) => d.split('-').reverse().join('/');
+  const d = createEmptyDossier();
+  assert.deepEqual(phaseWarnings(d, 'assemblee', fr), ["L'ordre du jour n'a pas encore été notifié."]);
+  for (const v of ['preparation', 'avant-ag', 'immeuble', 'sauvegarde']) assert.deepEqual(phaseWarnings(d, v, fr), []);
+  notified(d);
+  assert.deepEqual(phaseWarnings(d, 'assemblee', fr), []);
+  assert.deepEqual(phaseWarnings(d, 'preparation', fr), ["L'ordre du jour a été notifié le 01/01/2026 : une nouvelle publication remplacera l'ordre du jour notifié."]);
+  assert.deepEqual(phaseWarnings(d, 'avant-ag', fr), []);
+  d.meeting.sessionOpenedAt = '18:35';
+  assert.equal(phaseWarnings(d, 'preparation', fr).length, 2);
+  assert.equal(phaseWarnings(d, 'preparation', fr)[1], 'La séance est ouverte : ne modifiez la préparation que pour corriger une erreur.');
+  assert.deepEqual(phaseWarnings(d, 'assemblee', fr), []);
+});
+
+test('phaseWarnings: opened session without any notification does not crash and keeps only the session note', () => {
+  const d = createEmptyDossier();
+  d.meeting.sessionOpenedAt = '18:35';
+  assert.deepEqual(phaseWarnings(d, 'preparation'), ['La séance est ouverte : ne modifiez la préparation que pour corriger une erreur.']);
+});

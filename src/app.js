@@ -1,6 +1,6 @@
 // Browser UI. Voting and validation logic live in other modules.
 import { bindFrDateTime } from './datetime-input.js';
-import { clock } from './util.js';
+import { clock, formatFrDate } from './util.js';
 import { createEmptyDossier, validateDossier, prefillVenue } from './dossier.js';
 import { loadDossier } from './storage.js';
 import { initRegisterUi } from './register-ui.js';
@@ -23,12 +23,14 @@ import { defaultRunningTitle } from './running-title.js';
 import { installPrintUrl } from './print-url.js';
 import { PRINT_HELP } from './print-frame.js';
 import { mountNav } from './nav-ui.js';
+import { phaseWarnings, meetingPhase, PHASE_LABELS } from './phase.js';
 import { showSaveProblem, hideSaveProblem, wireSaveProblem } from './save-ui.js';
 
 const $ = (id) => document.getElementById(id);
 const storage = window.localStorage;
 
 let dossier;
+let nav;
 let pendingImport = null;
 let resolutionsView;
 let registerUi;
@@ -72,7 +74,24 @@ function showRunningTitleDefault() {
   $('meeting-running-title').placeholder = defaultRunningTitle(dossier.meeting);
 }
 
+// Phase nudges (ticket 74): banner for the current view and a badge on the menu entry of the current phase.
+function refreshPhase() {
+  if (!dossier) return;
+  const view = nav?.current() ?? 'preparation';
+  const msgs = phaseWarnings(dossier, view, formatFrDate);
+  const box = $('phase-banner');
+  box.replaceChildren(...msgs.map((m) => Object.assign(document.createElement('p'), { textContent: m })));
+  box.hidden = msgs.length === 0;
+  const phase = meetingPhase(dossier);
+  const target = { preparation: 'preparation', notified: 'avant-ag', started: 'assemblee' }[phase];
+  document.querySelectorAll('#main-nav a').forEach((a) => {
+    if (a.dataset.view === target) a.dataset.phase = PHASE_LABELS[phase];
+    else delete a.dataset.phase;
+  });
+}
+
 function render() {
+  refreshPhase();
   for (const [id, section, key, type] of FIELDS) {
     const v = dossier[section][key];
     $(id).value = type === 'year' ? (v === null ? '' : String(v)) : v;
@@ -132,6 +151,7 @@ function persist(next) {
   showRunningTitleDefault();
   hideSaveProblem();
   notify([]);
+  refreshPhase();
   publicationUi?.refresh();
   correspondenceUi?.refresh();
   annualResetUi?.refresh();
@@ -246,11 +266,12 @@ function reloadStored() {
 
 function init() {
   installPrintUrl();
-  mountNav({
+  nav = mountNav({
     onChange: (view) => {
       // In the AG view the agreed date, place and convened time are shown read-only (ticket 73).
       for (const id of ['meeting-date', 'meeting-place', 'meeting-opening']) $(id).readOnly = view === 'assemblee';
       resolutionsView?.render();
+      refreshPhase();
     },
   });
   for (const el of document.querySelectorAll('.print-help')) el.textContent = PRINT_HELP;
