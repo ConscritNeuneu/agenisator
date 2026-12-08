@@ -78,3 +78,10 @@ label[hidden] { display: none; }
 #main-nav a { padding: .4rem .8rem; text-decoration: none; color: #1a3a78; border: 1px solid #99a; border-bottom: 0; border-radius: .4rem .4rem 0 0; background: #f3f5fa; }
 #main-nav a[aria-current] { background: #3a63a8; color: #fff; font-weight: bold; }
 @media print { #main-nav { display: none !important; } }
+.register-edit-dialog { max-width: 96vw; width: 96vw; }
+.register-edit-dialog .re-scroll { overflow-x: auto; }
+.register-edit-dialog .re-table th, .register-edit-dialog .re-table td { padding: .15rem .25rem; text-align: left; vertical-align: top; }
+.register-edit-dialog .re-table input[type="text"] { width: 100%; box-sizing: border-box; }
+.register-edit-dialog .re-table input.re-weight[type="text"] { width: 6rem; }
+.register-edit-dialog .re-address { width: 14rem; }
+.register-edit-dialog .re-confirm { border: 1px solid #a60; padding: .4rem .8rem; margin: .5rem 0; }

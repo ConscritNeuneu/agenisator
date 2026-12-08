@@ -1,5 +1,8 @@
 // Register import preview, view and CSV export. Logic lives in register.js.
 import { parseRegisterCsv, exportRegisterCsv, applyRegister, replacementEffects } from './register.js';
+import { draftRows, emptyRow, editTotals, validateRegisterEdit, deletionEffects, applyRegisterEdit } from './register-edit.js';
+import { createDialog } from './dialog.js';
+import { meetingPhase } from './phase.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -32,6 +35,115 @@ export function initRegisterUi(ctx) {
       }
     }
   }
+
+  // Hand editing of the register, before notification only (tantièmes keys stay CSV-only).
+  const dialog = createDialog({ id: 'register-edit-dialog', className: 'register-edit-dialog' });
+  const make = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+
+  function refreshEditButton() {
+    const d = ctx.getDossier();
+    const phase = meetingPhase(d);
+    const button = $('register-edit');
+    const note = $('register-edit-note');
+    button.hidden = phase !== 'preparation';
+    button.disabled = d.register.keys.length === 0;
+    button.title = button.disabled ? 'Importez d\'abord un registre CSV : les clés de tantièmes se définissent dans le fichier CSV.' : '';
+    note.hidden = phase === 'preparation' && !button.disabled;
+    note.textContent = phase !== 'preparation'
+      ? 'L\'ordre du jour est notifié : le registre ne peut plus être modifié librement ici.'
+      : 'Importez d\'abord un registre CSV : les clés de tantièmes se définissent dans le fichier CSV.';
+  }
+
+  function openEdit() {
+    const d0 = ctx.getDossier();
+    if (meetingPhase(d0) !== 'preparation' || d0.register.keys.length === 0) return;
+    const keys = d0.register.keys;
+    const rows = draftRows(d0.register);
+    const tbody = make('tbody');
+    const totals = make('p', { className: 're-totals' });
+    const errors = make('div', { className: 're-errors tool-error', role: 'alert' });
+    const confirmBox = make('div', { className: 're-confirm', hidden: true });
+    const save = make('button', { type: 'button', className: 're-save', textContent: 'Enregistrer' });
+    const cancel = make('button', { type: 'button', className: 're-cancel', textContent: 'Annuler' });
+    const add = make('button', { type: 'button', className: 're-add', textContent: 'Ajouter un copropriétaire' });
+
+    const updateTotals = () => {
+      const t = editTotals(keys, rows);
+      totals.textContent = `${rows.length} copropriétaire(s). Totaux : ${keys.map((k) => `${k} = ${t[k]}`).join(' ; ')}.`;
+    };
+    const cell = (control) => make('td', {}, control);
+    function renderRows(focusLast = false) {
+      tbody.replaceChildren();
+      rows.forEach((row, i) => {
+        const bind = (control, set, label) => {
+          control.setAttribute('aria-label', `${label} (ligne ${i + 1})`);
+          control.addEventListener('input', () => { set(control.value); confirmBox.hidden = true; updateTotals(); });
+          return control;
+        };
+        const tr = make('tr', { className: 're-row' });
+        tr.append(
+          cell(bind(make('input', { type: 'text', className: 're-name', value: row.name }), (v) => { row.name = v; }, 'Nom du copropriétaire')),
+          cell(bind(make('input', { type: 'text', className: 're-lots', value: row.lots }), (v) => { row.lots = v; }, 'Numéro des lots')),
+          cell(bind(make('textarea', { className: 're-address', rows: 2, value: row.address }), (v) => { row.address = v; }, 'Adresse')),
+          cell(bind(make('input', { type: 'text', className: 're-comment', value: row.comment }), (v) => { row.comment = v; }, 'Commentaire')),
+          ...keys.map((k, j) => cell(bind(make('input', { type: 'text', inputMode: 'numeric', className: 're-weight', value: row.weights[k] }), (v) => { row.weights[k] = v; }, k))),
+        );
+        const del = make('button', { type: 'button', className: 're-delete', textContent: 'Supprimer' });
+        del.setAttribute('aria-label', `Supprimer la ligne ${i + 1}`);
+        del.addEventListener('click', () => { rows.splice(i, 1); confirmBox.hidden = true; renderRows(); updateTotals(); });
+        tr.append(cell(del));
+        tbody.append(tr);
+      });
+      updateTotals();
+      if (focusLast) tbody.lastElementChild?.querySelector('.re-name').focus();
+    }
+
+    function commitEdit(result) {
+      const cur = ctx.getDossier();
+      if (!ctx.commit(applyRegisterEdit(cur, result.register, result.removedIds))) {
+        errors.textContent = 'L\'enregistrement a échoué : le registre n\'a pas été modifié.';
+        return;
+      }
+      dialog.close();
+      refresh();
+      ctx.notify('Registre modifié.', 'info');
+    }
+    save.addEventListener('click', () => {
+      errors.replaceChildren();
+      confirmBox.hidden = true;
+      const cur = ctx.getDossier();
+      const result = validateRegisterEdit(cur, rows);
+      if (!result.ok) { errors.replaceChildren(...result.errors.map((m) => make('p', { textContent: m }))); return; }
+      const effects = deletionEffects(cur, result.removedIds);
+      if (!result.removedIds.length) { commitEdit(result); return; }
+      const ok = make('button', { type: 'button', className: 're-confirm-ok', textContent: 'Confirmer la suppression' });
+      const back = make('button', { type: 'button', className: 're-confirm-back', textContent: 'Revenir à la saisie' });
+      ok.addEventListener('click', () => commitEdit(result));
+      back.addEventListener('click', () => { confirmBox.hidden = true; save.focus(); });
+      const names = cur.register.holders.filter((h) => result.removedIds.includes(h.id)).map((h) => h.name);
+      confirmBox.replaceChildren(
+        make('p', { textContent: effects.length ? effects[0] : `Suppression de : ${names.join(', ')}.` }),
+        ...(effects.length ? [make('ul', {}, ...effects.slice(1).map((t) => make('li', { textContent: t })))] : []),
+        ok, ' ', back,
+      );
+      confirmBox.hidden = false;
+      ok.focus();
+    });
+    cancel.addEventListener('click', () => dialog.close());
+    add.addEventListener('click', () => { rows.push(emptyRow(keys)); confirmBox.hidden = true; renderRows(true); });
+
+    const head = make('thead');
+    head.append(make('tr', {}, ...['Nom du copropriétaire', 'Numéro des lots', 'Adresse', 'Commentaire', ...keys, ''].map((t) => make('th', { textContent: t }))));
+    dialog.body.replaceChildren(
+      make('p', { textContent: 'Lots séparés par des virgules. Les clés de tantièmes ne se modifient que par l\'import CSV.' }),
+      make('div', { className: 're-scroll' }, make('table', { className: 're-table' }, head, tbody)),
+      add, totals, errors, confirmBox, make('div', { className: 're-actions' }, save, ' ', cancel),
+    );
+    renderRows();
+    dialog.open('Modifier le registre');
+    (tbody.querySelector('.re-name') ?? add).focus();
+  }
+  $('register-edit').addEventListener('click', openEdit);
 
   function closePreview() {
     pending = null;
@@ -75,7 +187,7 @@ export function initRegisterUi(ctx) {
     if (!pending) return;
     if (ctx.commit(applyRegister(ctx.getDossier(), pending))) {
       closePreview();
-      renderTable();
+      refresh();
       ctx.notify('Registre remplacé.', 'info');
     }
   });
@@ -85,6 +197,7 @@ export function initRegisterUi(ctx) {
     download(exportRegisterCsv(d.register), 'registre-de-vote.csv');
   });
 
-  renderTable();
-  return { refresh: renderTable };
+  const refresh = () => { renderTable(); refreshEditButton(); };
+  refresh();
+  return { refresh };
 }
