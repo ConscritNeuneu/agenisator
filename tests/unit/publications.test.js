@@ -124,11 +124,11 @@ test('publications survive validateDossier round trip and bad data is rejected',
   assert.equal(validateDossier({ ...structuredClone(d), publications: { nextId: 2, editions: [] } }).ok, false);
 });
 
-test('register replacement keeps notified editions', () => {
+test('register replacement after notification clears the notified agenda (ticket 71)', () => {
   const d = dossierWith([{ title: 'A' }]);
   d.publications = publishAgenda(createEmptyPublications(), d, opts()).publications;
   const next = applyRegister(d, d.register);
-  assert.ok(next.publications.notified);
+  assert.equal(next.publications.notified, null);
 });
 
 test('new editions freeze only non-draft items and report the omitted drafts', () => {

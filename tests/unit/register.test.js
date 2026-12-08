@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseRegisterCsv, exportRegisterCsv, validateRegister, createEmptyRegister, applyRegister } from '../../src/register.js';
+import { meetingPhase } from '../../src/phase.js';
+import { parseRegisterCsv, exportRegisterCsv, validateRegister, createEmptyRegister, applyRegister, replacementEffects } from '../../src/register.js';
 import { createEmptyDossier, validateDossier } from '../../src/dossier.js';
 
 const HEAD = 'Nom du copropriétaire;Numéro des lots;Tantièmes Généraux';
@@ -232,4 +233,52 @@ test('validateRegister and JSON: address kept, older data without address defaul
   assert.equal(validateDossier(old).dossier.register.holders[0].address, '');
   old.register.holders[0].address = 3;
   assert.equal(validateDossier(old).ok, false);
+});
+
+function notifiedDossier({ started = false } = {}) {
+  const d = createEmptyDossier();
+  d.building.name = 'Rés';
+  d.meeting.place = 'Salle';
+  d.minutes.president = 'Mme X';
+  d.resolutions.items = [
+    { id: 'r1', title: 'A', text: 'texte A', rule: 'art24', keyId: 'general', recurrent: true, completion: 'done', groupId: null, templateId: null, passerelle: false },
+    { id: 'r2', title: 'B', text: 'texte B', rule: 'art24', keyId: 'general', recurrent: false, completion: 'dismissed', dismissReason: 'retirée', groupId: null, templateId: null, passerelle: false },
+  ];
+  d.publications.notified = { notifiedAt: '2026-02-01', createdAt: '2026-02-01', header: {}, items: [] };
+  if (started) d.meeting.sessionOpenedAt = '19:30';
+  return d;
+}
+
+for (const started of [false, true]) {
+  test(`applyRegister after notification (${started ? 'started' : 'notified'}) resets to preparation, keeps texts and details`, () => {
+    const d = notifiedDossier({ started });
+    const parsed = parseRegisterCsv(`${HEAD}\nA;1;10\n`);
+    const next = applyRegister(d, parsed.register);
+    assert.equal(meetingPhase(next), 'preparation');
+    assert.equal(next.publications.notified, null);
+    assert.equal(next.meeting.sessionOpenedAt, '');
+    assert.deepEqual(next.resolutions.items.map((r) => r.completion), ['draft', 'draft']);
+    assert.equal('dismissReason' in next.resolutions.items[1], false);
+    assert.deepEqual(next.resolutions.items.map((r) => r.text), ['texte A', 'texte B']);
+    assert.equal(next.meeting.place, 'Salle');
+    assert.equal(next.building.name, 'Rés');
+    assert.equal(next.minutes.president, 'Mme X');
+    assert.deepEqual(next.register, parsed.register);
+    assert.equal(d.publications.notified !== null, true); // input untouched
+    assert.equal(d.resolutions.items[0].completion, 'done');
+  });
+}
+
+test('applyRegister in preparation leaves resolutions and publications as they are', () => {
+  const d = notifiedDossier();
+  d.publications.notified = null;
+  const next = applyRegister(d, parseRegisterCsv(`${HEAD}\nA;1;10\n`).register);
+  assert.deepEqual(next.resolutions.items.map((r) => r.completion), ['done', 'dismissed']);
+});
+
+test('replacementEffects mentions the notified agenda reset only after notification', () => {
+  const msg = "L'ordre du jour notifié sera effacé et toutes les résolutions repassent en projet.";
+  assert.equal(replacementEffects(notifiedDossier()).includes(msg), true);
+  assert.equal(replacementEffects(notifiedDossier({ started: true })).includes(msg), true);
+  assert.equal(replacementEffects(createEmptyDossier()).includes(msg), false);
 });

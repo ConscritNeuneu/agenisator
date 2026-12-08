@@ -2,6 +2,8 @@ import { createEmptyAttendance } from './attendance.js';
 import { createEmptyBallots } from './ballots.js';
 import { createEmptyCorrespondence } from './correspondence.js';
 import { createEmptyCouncil, clearHolderLinks } from './council.js';
+import { createEmptyPublications } from './publications.js';
+import { meetingPhase } from './phase.js';
 // Voting register: CSV import/export and validation. Pure, no DOM.
 import { parseCsv, formatCsv } from './csv.js';
 import { isObj } from './util.js';
@@ -169,13 +171,25 @@ export function exportRegisterCsv(register) {
   return formatCsv(rows);
 }
 
+// Recovery after notification: drop the notified snapshot and the session opening time,
+// put every resolution back to draft (dismiss reasons removed). Texts, order, groups, sections,
+// building, other meeting fields and minutes are kept. Holder-linked data is cleared by applyRegister.
+export function resetToPreparation(dossier) {
+  const d = structuredClone(dossier);
+  d.publications = createEmptyPublications();
+  d.meeting.sessionOpenedAt = '';
+  d.resolutions.items = d.resolutions.items.map(({ dismissReason: _reason, ...r }) => ({ ...r, completion: 'draft' }));
+  return d;
+}
+
 // Replace the register. Meeting data linked to holders (ballots, attendance,
 // mandates, correspondence, role holders) does not exist in the dossier yet;
 // when it does, clear it here. Resolution text, building and meeting details are kept.
 export function applyRegister(dossier, register) {
   // Holder-linked data cleared here: attendance and mandates (ticket 11), ballots (ticket 12), correspondence (ticket 16).
+  const base = meetingPhase(dossier) === 'preparation' ? structuredClone(dossier) : resetToPreparation(dossier);
   return {
-    ...structuredClone(dossier), register: structuredClone(register),
+    ...base, register: structuredClone(register),
     // A freshly imported register was just reviewed in the import preview.
     registerReviewPending: false,
     attendance: createEmptyAttendance(), ballots: createEmptyBallots(), ballotDraft: null,
@@ -198,6 +212,7 @@ export function replacementEffects(dossier) {
   if (links > 0) lines.push(`${links} lien(s) entre candidats au conseil syndical et copropriétaires seront effacés (les noms des candidats sont conservés).`);
   const events = dossier.attendance ? dossier.attendance.events.length : 0;
   if (events > 0) lines.push(`${events} événement(s) de présence (arrivées, départs, changements de mandataire) seront effacés.`);
+  if (meetingPhase(dossier) !== 'preparation') lines.push("L'ordre du jour notifié sera effacé et toutes les résolutions repassent en projet.");
   lines.push('Seront effacés : scrutins et résultats, présences, mandats, correspondance, rôles attribués à des copropriétaires et événements associés.');
   lines.push('Seront conservés : textes et ordre des résolutions, immeuble, détails de la réunion, notes et modèles de candidats.');
   return lines;
