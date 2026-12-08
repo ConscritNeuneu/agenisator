@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { insertResolution, updateResolution, validateResolutionList, groupWithNext } from '../../src/resolutions.js';
 import { createEmptyDossier, validateDossier } from '../../src/dossier.js';
-import { buildAgenda, agendaFromEdition, agendaEntries } from '../../src/agenda.js';
-import { createEmptyPublications, publishAgenda, compareToEdition, validatePublications } from '../../src/publications.js';
+import { buildAgenda, agendaFromNotified, agendaEntries } from '../../src/agenda.js';
+import { createEmptyPublications, publishAgenda, compareToNotified, validatePublications } from '../../src/publications.js';
 import { applyAnnualReset, previewAnnualReset } from '../../src/annual-reset.js';
 import { buildMinutes } from '../../src/pv.js';
 
@@ -65,24 +65,24 @@ test('the PV does not contain the preamble', () => {
 test('editions store the preamble, show it frozen, and a later change is a modification with a diff', () => {
   const d = dossierWith([{ title: 'A', preamble: 'Ancien contexte' }]);
   const pubs = publishAgenda(createEmptyPublications(), d, opts).publications;
-  const e = pubs.editions[0];
+  const e = pubs.notified;
   assert.equal(e.items[0].preamble, 'Ancien contexte');
-  assert.equal(agendaFromEdition(e).items[0].preambleBlocks[0].lines[0], 'Ancien contexte');
-  assert.equal(compareToEdition(d, e).items[0].status, 'unchanged');
+  assert.equal(agendaFromNotified(e).items[0].preambleBlocks[0].lines[0], 'Ancien contexte');
+  assert.equal(compareToNotified(d, e).items[0].status, 'unchanged');
   d.resolutions = updateResolution(d.resolutions, 'r1', { preamble: 'Nouveau contexte' });
-  const cmp = compareToEdition(d, e).items[0];
+  const cmp = compareToNotified(d, e).items[0];
   assert.equal(cmp.status, 'modified');
   assert.deepEqual(cmp.preambleDiff.filter((s) => s.type !== 'same').map((s) => [s.type, s.text]), [['removed', 'Ancien contexte'], ['added', 'Nouveau contexte']]);
-  assert.equal(publishAgenda(pubs, d, { ...opts, confirmNewEdition: true }).status, 'created');
+  assert.equal(publishAgenda(pubs, d, { ...opts, confirmReplace: true }).status, 'replaced');
 });
 
 test('adding a preamble to an item of an older edition is a modification; no preamble keeps it unchanged', () => {
   const d = dossierWith([{ title: 'A' }]);
-  const e = publishAgenda(createEmptyPublications(), d, opts).publications.editions[0];
+  const e = publishAgenda(createEmptyPublications(), d, opts).publications.notified;
   assert.equal('preamble' in e.items[0], false);
-  assert.equal(compareToEdition(d, e).items[0].status, 'unchanged');
+  assert.equal(compareToNotified(d, e).items[0].status, 'unchanged');
   d.resolutions = updateResolution(d.resolutions, 'r1', { preamble: 'Nouveau' });
-  assert.equal(compareToEdition(d, e).items[0].status, 'modified');
+  assert.equal(compareToNotified(d, e).items[0].status, 'modified');
 });
 
 test('editions validate and round trip the preamble', () => {

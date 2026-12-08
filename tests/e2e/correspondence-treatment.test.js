@@ -53,7 +53,7 @@ test('amended text turns a favourable form into a défaillant named in the PV; t
   await ff.run('localStorage.setItem("agenisator.dossier", arguments[0])', [JSON.stringify(d0)]);
   await ff.reload();
   await setInput('.res-text', 'Texte amendé en séance');
-  assert.match(await ff.text('.ct-body'), /texte modifié/);
+  assert.match(await ff.text('.ct-body'), /[Tt]exte modifié/);
   await ff.click('.ct-amendment');
   assert.match(await ff.text('.ct-row[data-holder="h3"]'), /Assimilé à défaillant/);
   const rid = (await stored()).resolutions.items[0].id;
@@ -90,12 +90,12 @@ test('a notified resolution moved back to draft is shown as removed, not unchang
   await setInput('#corr-dialog .cm-choice', 'pour');
   await ff.click('#corr-dialog .cm-save');
   await wait();
-  assert.equal(await ff.run('return !!document.querySelector(".ct-edition .ct-removed")'), false);
+  assert.equal(await ff.run('return !!document.querySelector(".ct-notified .ct-removed")'), false);
   await ff.run("const c = document.querySelector('.res-completion'); c.value = 'draft'; c.dispatchEvent(new Event('change', {bubbles: true}));");
   await wait();
-  assert.equal(await ff.run('return !!document.querySelector(".ct-edition .ct-removed")'), true);
+  assert.equal(await ff.run('return !!document.querySelector(".ct-notified .ct-removed")'), true);
   await ff.run("const c = document.querySelector('.res-completion'); c.value = 'dismissed'; c.dispatchEvent(new Event('change', {bubbles: true}));");
   await wait();
-  assert.equal(await ff.run('return !!document.querySelector(".ct-edition .ct-dismissed")'), true);
-  assert.equal(await ff.run('return !!document.querySelector(".ct-edition .ct-removed")'), false);
+  assert.equal(await ff.run('return !!document.querySelector(".ct-notified .ct-dismissed")'), true);
+  assert.equal(await ff.run('return !!document.querySelector(".ct-notified .ct-removed")'), false);
 });

@@ -7,7 +7,7 @@ import {
 import { generateMissingModels, MODEL_SECTIONS } from '../../src/resolution-models.js';
 import { createEmptyDossier, validateDossier } from '../../src/dossier.js';
 import { buildAgenda, agendaEntries, entryHeadings, printedHeadings } from '../../src/agenda.js';
-import { createEmptyPublications, publishAgenda, compareToEdition, validatePublications } from '../../src/publications.js';
+import { createEmptyPublications, publishAgenda, compareToNotified, validatePublications } from '../../src/publications.js';
 import { applyAnnualReset, previewAnnualReset } from '../../src/annual-reset.js';
 
 function listOf(n, completion = 'ready') {
@@ -236,26 +236,26 @@ test('publication: heading changes after publishing mark the edition as modified
   const dossier = dossierOf(base);
   const pub = publishAgenda(createEmptyPublications(), dossier, { notifiedAt: '2026-05-01', now: 'n' });
   assert.equal(pub.status, 'created');
-  assert.deepEqual(pub.edition.items[0].headings, ['Titre']);
-  assert.equal('headings' in pub.edition.items[1], false);
-  const ed = pub.edition;
-  const status = (l) => compareToEdition(dossierOf(l), ed).items.map((i) => i.status);
+  assert.deepEqual(pub.notified.items[0].headings, ['Titre']);
+  assert.equal('headings' in pub.notified.items[1], false);
+  const ed = pub.notified;
+  const status = (l) => compareToNotified(dossierOf(l), ed).items.map((i) => i.status);
   assert.deepEqual(status(base), ['unchanged', 'unchanged']);
   assert.deepEqual(status(updateSection(base, 's1', 'Autre')), ['modified', 'unchanged']);
   assert.deepEqual(status(deleteSection(base, 's1')), ['modified', 'unchanged']);
   assert.deepEqual(status(withSection(base, 1, 'Neuf')), ['unchanged', 'modified']);
   assert.deepEqual(status(moveSection(base, 's1', 1)), ['modified', 'modified']);
-  assert.equal(compareToEdition(dossierOf(updateSection(base, 's1', 'Autre')), ed).items[0].headingsChanged, true);
+  assert.equal(compareToNotified(dossierOf(updateSection(base, 's1', 'Autre')), ed).items[0].headingsChanged, true);
   // Publishing again with the same headings creates nothing, with a change it needs confirmation.
   assert.equal(publishAgenda(pub.publications, dossier, { notifiedAt: '2026-05-02', now: 'n' }).status, 'unchanged');
   assert.equal(publishAgenda(pub.publications, dossierOf(updateSection(base, 's1', 'Autre')), { notifiedAt: '2026-05-02', now: 'n' }).status, 'needs-confirmation');
   // Round trip of the edition and an edition frozen before headings existed.
   const v = validatePublications(JSON.parse(JSON.stringify(pub.publications)));
   assert.equal(v.ok, true);
-  assert.deepEqual(v.publications.editions[0].items[0].headings, ['Titre']);
-  const plain = publishAgenda(createEmptyPublications(), dossierOf(listOf(1)), { notifiedAt: '2026-05-01', now: 'n' }).edition;
-  assert.deepEqual(compareToEdition(dossierOf(listOf(1)), plain).items.map((i) => i.status), ['unchanged']);
-  assert.deepEqual(compareToEdition(dossierOf(withSection(listOf(1), 0, 'Neuf')), plain).items.map((i) => i.status), ['modified']);
+  assert.deepEqual(v.publications.notified.items[0].headings, ['Titre']);
+  const plain = publishAgenda(createEmptyPublications(), dossierOf(listOf(1)), { notifiedAt: '2026-05-01', now: 'n' }).notified;
+  assert.deepEqual(compareToNotified(dossierOf(listOf(1)), plain).items.map((i) => i.status), ['unchanged']);
+  assert.deepEqual(compareToNotified(dossierOf(withSection(listOf(1), 0, 'Neuf')), plain).items.map((i) => i.status), ['modified']);
 });
 
 test('standard models create the four headings, without duplicates', () => {

@@ -3,7 +3,7 @@
 // resolution and round, whether the choice is counted, assimilated to a défaillant, set aside or not counted.
 //
 // Working input kept in dossier.correspondence (the secretary's decisions, not the treatment itself):
-//   amendments: { 'editionId|resolutionId': { status:'correction'|'amendment', note } }
+//   amendments: { 'resolutionId': { status:'correction'|'amendment', note } }
 //   treatments: { 'holderId|resolutionId|round': { formId|null, treatment|null, choice|null, reason } }
 // The treatment actually applied is frozen on each recorded ballot entry (entry.correspondence).
 import { formsFor, formLateness } from './correspondence.js';
@@ -16,16 +16,15 @@ export const OVERRIDE_TREATMENTS = ['counted', 'defaillant', 'not-counted'];
 const COUNTABLE = ['pour', 'contre', 'abstention'];
 const CHOICE_FR = { pour: 'pour', contre: 'contre', abstention: 'abstention', blank: 'blanc', ambiguous: 'ambigu' };
 
-export const amendmentKey = (editionId, resolutionId) => `${editionId}|${resolutionId}`;
+export const amendmentKey = (resolutionId) => resolutionId;
 export const candidateKey = (holderId, resolutionId, round, candidateId) => `${holderId}|${resolutionId}|${round}|${candidateId}`;
 export const treatmentKey = (holderId, resolutionId, round) => `${holderId}|${resolutionId}|${round}`;
 
 const frDate = (iso) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso.split('-').reverse().join('/') : iso);
 
-// Compares the notified edition item with the working resolution: 'unchanged' | 'modified' | 'unnotified'.
-export function textComparison(dossier, form, resolution) {
-  const edition = dossier.publications.editions.find((e) => e.id === form.editionId);
-  const item = edition?.items.find((i) => i.id === resolution.id);
+// Compares the notified item with the working resolution: 'unchanged' | 'modified' | 'unnotified'.
+export function textComparison(dossier, resolution) {
+  const item = dossier.publications.notified?.items.find((i) => i.id === resolution.id);
   if (!item) return 'unnotified';
   return item.title === resolution.title && item.text === resolution.text && item.rule === resolution.rule ? 'unchanged' : 'modified';
 }
@@ -43,7 +42,7 @@ function decideText(dossier, resolution, round, form, candidates, override) {
   const corr = dossier.correspondence;
   const base = {
     formId: form.id, formChoice: form.choice, receivedOn: form.receivedOn, channel: form.channel,
-    editionId: form.editionId, flags: [], overridden: false,
+    flags: [], overridden: false,
   };
   const out = (treatment, reason, extra = {}) => ({ ...base, treatment, reason, choice: null, ...extra });
   const label = `formulaire reçu le ${frDate(form.receivedOn)}`;
@@ -65,12 +64,12 @@ function decideText(dossier, resolution, round, form, candidates, override) {
     return out('not-counted', `Choix ${CHOICE_FR[form.choice]} sur le ${label} : décision documentée du secrétaire nécessaire pour le compter.`, { pending: true });
   }
   if (lateness.status === 'unknown') base.flags.push('lateness-unknown');
-  const cmp = textComparison(dossier, form, resolution);
+  const cmp = textComparison(dossier, resolution);
   if (cmp === 'unnotified') {
     return out('not-counted', 'Question absente de l\'ordre du jour notifié : aucun vote par correspondance présumé.');
   }
   if (cmp === 'unchanged') return out('counted', `Vote par correspondance (${label}).`, { choice: form.choice });
-  const q = corr.amendments?.[amendmentKey(form.editionId, resolution.id)];
+  const q = corr.amendments?.[amendmentKey(resolution.id)];
   if (!q) {
     return out('not-counted', 'Texte modifié depuis la notification : indiquez s\'il s\'agit d\'un amendement ou d\'une correction.', { pending: true });
   }
@@ -112,7 +111,7 @@ export function correspondenceReview(dossier, resolution, { round = 1, candidate
         holderId: h.id, candidates,
         correspondence: {
           formId: form?.id ?? null, formChoice: form?.choice ?? null, receivedOn: form?.receivedOn ?? null, channel: form?.channel ?? null,
-          editionId: form?.editionId ?? null, treatment: 'set-aside', choice: null, flags: [], overridden: false,
+          treatment: 'set-aside', choice: null, flags: [], overridden: false,
           reason: att.status === 'present' ? 'Présent au vote : le vote en séance prévaut, formulaire conservé.' : 'Représenté au vote : le vote du mandataire prévaut, formulaire conservé.',
         },
       });
@@ -149,19 +148,18 @@ export function correspondenceProvider(dossier, resolution, { round = 1, candida
 
 const cleanReason = (s) => (typeof s === 'string' ? s.trim() : '');
 
-export function setAmendmentDecision(correspondence, dossier, { editionId, resolutionId, status, note = '' }) {
-  const edition = dossier.publications.editions.find((e) => e.id === editionId);
-  if (!edition || !edition.items.some((i) => i.id === resolutionId)) return { ok: false, error: 'Édition ou question inconnue.', correspondence };
+export function setAmendmentDecision(correspondence, dossier, { resolutionId, status, note = '' }) {
+  if (!dossier.publications.notified?.items.some((i) => i.id === resolutionId)) return { ok: false, error: "Question absente de l'ordre du jour notifié.", correspondence };
   if (!AMENDMENT_STATUSES.includes(status)) return { ok: false, error: 'Qualification invalide.', correspondence };
   return {
     ok: true,
-    correspondence: { ...correspondence, amendments: { ...correspondence.amendments, [amendmentKey(editionId, resolutionId)]: { status, note: String(note) } } },
+    correspondence: { ...correspondence, amendments: { ...correspondence.amendments, [amendmentKey(resolutionId)]: { status, note: String(note) } } },
   };
 }
 
-export function clearAmendmentDecision(correspondence, { editionId, resolutionId }) {
+export function clearAmendmentDecision(correspondence, { resolutionId }) {
   const amendments = { ...correspondence.amendments };
-  delete amendments[amendmentKey(editionId, resolutionId)];
+  delete amendments[amendmentKey(resolutionId)];
   return { ...correspondence, amendments };
 }
 
@@ -232,7 +230,7 @@ export function validateDecisions(input, forms) {
   const tr = input.treatments ?? {};
   if (!isObj(am) || !isObj(tr)) return { ok: false, errors: ['Correspondance : décisions invalides.'] };
   for (const [k, v] of Object.entries(am)) {
-    if (!isObj(v) || !AMENDMENT_STATUSES.includes(v.status) || typeof (v.note ?? '') !== 'string' || !/^[^|]+\|[^|]+$/.test(k)) errors.push(`Correspondance : qualification ${k} invalide.`);
+    if (!isObj(v) || !AMENDMENT_STATUSES.includes(v.status) || typeof (v.note ?? '') !== 'string' || !/^[^|]+$/.test(k)) errors.push(`Correspondance : qualification ${k} invalide.`);
     else amendments[k] = { status: v.status, note: v.note ?? '' };
   }
   for (const [k, v] of Object.entries(tr)) {

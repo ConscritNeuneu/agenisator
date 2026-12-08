@@ -5,7 +5,7 @@ import { createEmptyDossier } from '../../src/dossier.js';
 import { parseRegisterCsv } from '../../src/register.js';
 import { publishAgenda } from '../../src/publications.js';
 import { insertResolution } from '../../src/resolutions.js';
-import { batchItems, prefillBatch, planBatch, applyBatch } from '../../src/correspondence-batch.js';
+import { batchItems, prefillBatch, planBatch, applyBatch, holderRounds, deleteHolderRound } from '../../src/correspondence-batch.js';
 
 function dossier() {
   const d = createEmptyDossier();
@@ -20,14 +20,14 @@ function dossier() {
   return d;
 }
 const header = { channel: 'post', receivedOn: '2026-09-04', sentOn: '', presumeSendDate: false, note: '' };
-const input = (d, choices, extra = {}) => ({ holderId: 'h1', editionId: 'e1', round: 1, header, choices, ...extra });
-const ids = (d) => batchItems(d.publications.editions[0]).map((i) => i.id);
+const input = (d, choices, extra = {}) => ({ holderId: 'h1', round: 1, header, choices, ...extra });
+const ids = (d) => batchItems(d.publications.notified).map((i) => i.id);
 
 test('offers the edition items except information points, in agenda order', () => {
   const d = dossier();
-  const items = batchItems(d.publications.editions[0]);
+  const items = batchItems(d.publications.notified);
   assert.deepEqual(items.map((i) => i.title), ['Budget', 'Travaux']);
-  assert.equal(d.publications.editions[0].items.length, 3);
+  assert.equal(d.publications.notified.items.length, 3);
 });
 
 test('creates one form per answered row with shared header, skipping unanswered rows', () => {
@@ -38,7 +38,7 @@ test('creates one form per answered row with shared header, skipping unanswered 
   assert.equal(r.created, 1);
   assert.equal(r.correspondence.forms.length, 1);
   // Same shape as a form added one at a time.
-  const single = addForm(createEmptyCorrespondence(), d, { ...header, holderId: 'h1', editionId: 'e1', resolutionId: a, round: 1, choice: 'pour' });
+  const single = addForm(createEmptyCorrespondence(), d, { ...header, holderId: 'h1', resolutionId: a, round: 1, choice: 'pour' });
   assert.deepEqual(r.correspondence.forms[0], single.form);
   assert.equal(validateCorrespondence(r.correspondence, d).ok, true);
 });
@@ -53,7 +53,7 @@ test('records several rows in one commit with consecutive ids and the chosen rou
 
 test('refuses information points and unknown items', () => {
   const d = dossier();
-  const info = d.publications.editions[0].items.find((i) => i.rule === 'information').id;
+  const info = d.publications.notified.items.find((i) => i.rule === 'information').id;
   assert.equal(applyBatch(createEmptyCorrespondence(), d, input(d, { [info]: 'pour' })).ok, false);
   assert.equal(applyBatch(createEmptyCorrespondence(), d, input(d, { r99: 'pour' })).ok, false);
 });
@@ -72,12 +72,12 @@ test('prefill, update, add and clear in one batch; deletes are planned for confi
   const d = dossier();
   const [a, b] = ids(d);
   let corr = applyBatch(createEmptyCorrespondence(), d, input(d, { [a]: 'pour' })).correspondence;
-  const pre = prefillBatch(corr, d.publications.editions[0], { holderId: 'h1', round: 1 });
+  const pre = prefillBatch(corr, d.publications.notified, { holderId: 'h1', round: 1 });
   assert.deepEqual(pre.rows[a], { choice: 'pour', formId: 'f1', duplicate: false });
   assert.deepEqual(pre.rows[b], { choice: '', formId: null, duplicate: false });
   assert.equal(pre.header.receivedOn, '2026-09-04');
-  assert.equal(prefillBatch(corr, d.publications.editions[0], { holderId: 'h1', round: 2 }).header, null);
-  assert.equal(prefillBatch(corr, d.publications.editions[0], { holderId: 'h2', round: 1 }).rows[a].formId, null);
+  assert.equal(prefillBatch(corr, d.publications.notified, { holderId: 'h1', round: 2 }).header, null);
+  assert.equal(prefillBatch(corr, d.publications.notified, { holderId: 'h2', round: 1 }).rows[a].formId, null);
 
   const upd = applyBatch(corr, d, input(d, { [a]: 'contre', [b]: 'abstention' }));
   assert.deepEqual([upd.created, upd.updated, upd.deleted], [1, 1, 0]);
@@ -103,14 +103,36 @@ test('unchanged batch is a no-op and keeps the same object', () => {
 test('a row with duplicate forms is left alone; other holders and rounds are untouched; deleting removes treatments', () => {
   const d = dossier();
   const [a, b] = ids(d);
-  const mk = (corr, hid, rid, round, choice) => addForm(corr, d, { ...header, holderId: hid, editionId: 'e1', resolutionId: rid, round, choice }).correspondence;
+  const mk = (corr, hid, rid, round, choice) => addForm(corr, d, { ...header, holderId: hid, resolutionId: rid, round, choice }).correspondence;
   let corr = createEmptyCorrespondence();
   corr = mk(corr, 'h1', a, 1, 'pour'); corr = mk(corr, 'h1', a, 1, 'contre'); // duplicates
   corr = mk(corr, 'h1', b, 1, 'pour'); corr = mk(corr, 'h2', b, 1, 'pour'); corr = mk(corr, 'h1', b, 2, 'pour');
-  assert.equal(prefillBatch(corr, d.publications.editions[0], { holderId: 'h1', round: 1 }).rows[a].duplicate, true);
+  assert.equal(prefillBatch(corr, d.publications.notified, { holderId: 'h1', round: 1 }).rows[a].duplicate, true);
   corr = { ...corr, treatments: { x: { formId: 'f3' } } };
   const r = applyBatch(corr, d, input(d, { [a]: '', [b]: '' }));
   assert.equal(r.ok, true, r.error);
   assert.deepEqual(r.correspondence.forms.map((f) => f.id), ['f1', 'f2', 'f4', 'f5']);
   assert.deepEqual(r.correspondence.treatments, {});
+});
+
+test('holderRounds gives one row per holder and round with the answer count; deleteHolderRound removes only that row', () => {
+  const d = dossier();
+  const [a, b] = ids(d);
+  let corr = applyBatch(createEmptyCorrespondence(), d, input(d, { [a]: 'pour', [b]: 'contre' })).correspondence;
+  corr = applyBatch(corr, d, input(d, { [a]: 'abstention' }, { round: 2 })).correspondence;
+  corr = applyBatch(corr, d, input(d, { [a]: 'pour' }, { holderId: 'h2' })).correspondence;
+  const rows = holderRounds(corr);
+  assert.deepEqual(rows.map((r) => [r.holderId, r.round, r.answers]), [['h1', 1, 2], ['h1', 2, 1], ['h2', 1, 1]]);
+  assert.equal(rows[0].receivedOn, '2026-09-04');
+  const next = deleteHolderRound(corr, { holderId: 'h1', round: 1 });
+  assert.deepEqual(holderRounds(next).map((r) => [r.holderId, r.round]), [['h1', 2], ['h2', 1]]);
+  assert.equal(corr.forms.length, 4, 'input untouched');
+});
+
+test('a batch needs a notified agenda', () => {
+  const d = dossier();
+  d.publications = { notified: null };
+  const r = applyBatch(createEmptyCorrespondence(), d, input(d, {}));
+  assert.equal(r.ok, false);
+  assert.match(r.error, /publiez/);
 });

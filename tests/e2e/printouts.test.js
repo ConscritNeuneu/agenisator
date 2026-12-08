@@ -84,7 +84,7 @@ function dossier() {
   // Notified edition 1, then correspondence forms on it, then an amendment to a text not yet voted.
   d.publications = publishAgenda(d.publications, d, { notifiedAt: '2026-02-01', now: '2026-02-01T10:00:00Z' }).publications;
   for (const [h, r, c] of [['h7', 'r4', 'pour'], ['h7', 'r12', 'contre'], ['h8', 'r4', 'pour'], ['h8', 'r12', 'pour']]) {
-    const f = addForm(d.correspondence, d, { holderId: h, receivedOn: '2026-02-20', channel: 'post', sentOn: '', presumeSendDate: false, editionId: 'e1', resolutionId: r, round: 1, choice: c, note: '' });
+    const f = addForm(d.correspondence, d, { holderId: h, receivedOn: '2026-02-20', channel: 'post', sentOn: '', presumeSendDate: false, resolutionId: r, round: 1, choice: c, note: '' });
     assert.equal(f.ok, true, f.error);
     d.correspondence = f.correspondence;
   }

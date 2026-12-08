@@ -58,7 +58,7 @@ export function previewAnnualReset(dossier) {
   const ballots = dossier.ballots.items.length;
   const cleared = [
     'Date, lieu, hôte, heures, exercice comptable, année du budget et titre courant (pied de page) de l\'assemblée.',
-    `${plural(count(dossier.publications.editions), 'édition publiée', 'éditions publiées')} de l'ordre du jour.`,
+    dossier.publications.notified ? "L'ordre du jour notifié." : "Aucun ordre du jour notifié.",
     `${plural(ballots, 'scrutin ou enregistrement de vote', 'scrutins ou enregistrements de vote')} (résultats, corrections, ajustements manuels, décisions sans vote).`,
     `${plural(count(dossier.correspondence.forms), 'formulaire de correspondance', 'formulaires de correspondance')} et leurs traitements.`,
     `Présences, mandats et ${plural(count(dossier.attendance.events), 'événement de présence', 'événements de présence')}.`,

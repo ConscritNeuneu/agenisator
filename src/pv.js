@@ -37,12 +37,12 @@ const BUREAU_SENTENCE = 'Les copropriétaires ayant voté par correspondance son
 
 const frDate = (iso) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso.split('-').reverse().join('/') : iso);
 
-// Where the voted text differs from the notified edition in force, say which agenda point it replaces.
+// Where the voted text differs from the notified agenda, say which agenda point it replaces.
 function agendaReference(dossier, snapshot) {
-  const edition = dossier.publications.editions.find((e) => e.id === snapshot.editionId);
-  if (!edition) return null;
-  const when = `édition n° ${edition.number} de l'ordre du jour notifiée le ${frDate(edition.notifiedAt)}`;
-  const item = edition.items.find((i) => i.id === snapshot.resolutionId);
+  const notified = dossier.publications.notified;
+  if (!notified) return null;
+  const when = `ordre du jour notifié le ${frDate(notified.notifiedAt)}`;
+  const item = notified.items.find((i) => i.id === snapshot.resolutionId);
   if (!item) return `Question non inscrite à l'ordre du jour notifié (${when}).`;
   if (item.title === snapshot.title && item.text === snapshot.text && item.rule === snapshot.rule) return null;
   return `Texte soumis au vote différent du texte notifié : point ${item.label} de l'ordre du jour (${when}).`;

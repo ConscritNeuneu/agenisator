@@ -37,7 +37,7 @@ export function createEmptyDossier() {
     resolutions: emptyResolutionList(),
     // Opening attendance and mandates (ticket 11); cleared by register replacement and annual reset.
     attendance: createEmptyAttendance(),
-    // Notified agenda editions (ticket 10); kept by register replacement, cleared by annual reset.
+    // Notified agenda snapshot (ticket 10); kept by register replacement, cleared by annual reset.
     publications: createEmptyPublications(),
     // Recorded ballots and discussed information points (ticket 12): frozen snapshots.
     ballots: createEmptyBallots(),

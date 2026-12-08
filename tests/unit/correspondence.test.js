@@ -7,6 +7,7 @@ import {
 import { createEmptyDossier, validateDossier } from '../../src/dossier.js';
 import { parseRegisterCsv, applyRegister, replacementEffects } from '../../src/register.js';
 import { publishAgenda } from '../../src/publications.js';
+import { textComparison } from '../../src/correspondence-treatment.js';
 import { insertResolution, updateResolution } from '../../src/resolutions.js';
 
 function dossierWithEdition() {
@@ -20,7 +21,7 @@ function dossierWithEdition() {
   return d;
 }
 const base = (d) => ({
-  holderId: 'h1', receivedOn: '2026-09-04', channel: 'post', editionId: 'e1',
+  holderId: 'h1', receivedOn: '2026-09-04', channel: 'post',
   resolutionId: d.resolutions.items[0].id, round: 1, choice: 'pour',
 });
 const add = (d, fields) => addForm(d.correspondence ?? createEmptyCorrespondence(), d, fields);
@@ -39,10 +40,10 @@ test('records a form per holder, edition, resolution and round, keeping the orig
   assert.equal(formsFor(r2.correspondence, { holderId: 'h1' }).length, 2);
 });
 
-test('refuses unknown holder, edition, resolution, choice, channel, round and dates', () => {
+test('refuses unknown holder, resolution, choice, channel, round and dates', () => {
   const d = dossierWithEdition();
   for (const bad of [
-    { holderId: 'h9' }, { editionId: 'e9' }, { resolutionId: 'r99' }, { choice: 'oui' },
+    { holderId: 'h9' }, { resolutionId: 'r99' }, { choice: 'oui' },
     { channel: 'pigeon' }, { round: 3 }, { receivedOn: '2026-02-30' }, { receivedOn: '' },
   ]) {
     const r = add(d, { ...base(d), ...bad });
@@ -98,15 +99,16 @@ test('update corrects a form; delete removes it', () => {
   assert.equal(deleteForm(c, 'f1').forms.length, 0);
 });
 
-test('re-publication keeps forms bound to their original edition', () => {
+test('republishing replaces the snapshot and keeps the forms, now read against the new text', () => {
   let d = dossierWithEdition();
   d.correspondence = add(d, base(d)).correspondence;
   d.resolutions = updateResolution(d.resolutions, d.resolutions.items[0].id, { text: 'Texte amendé' });
-  const pub = publishAgenda(d.publications, d, { notifiedAt: '2026-08-20', now: '2026-08-20T10:00:00Z', confirmNewEdition: true });
-  assert.equal(pub.status, 'created');
+  const pub = publishAgenda(d.publications, d, { notifiedAt: '2026-08-20', now: '2026-08-20T10:00:00Z', confirmReplace: true });
+  assert.equal(pub.status, 'replaced');
   d.publications = pub.publications;
-  assert.equal(d.publications.editions.length, 2);
-  assert.equal(d.correspondence.forms[0].editionId, 'e1');
+  assert.equal(d.correspondence.forms.length, 1);
+  assert.equal('editionId' in d.correspondence.forms[0], false);
+  assert.equal(textComparison(d, d.resolutions.items[0]), 'unchanged');
   assert.equal(validateDossier(d).ok, true);
 });
 
@@ -125,7 +127,7 @@ test('JSON round trip preserves forms; imports with bad references are rejected'
   assert.deepEqual(back.dossier.correspondence, d.correspondence);
   for (const mutate of [
     (x) => { x.correspondence.forms[0].holderId = 'h9'; },
-    (x) => { x.correspondence.forms[0].editionId = 'e9'; },
+    (x) => { x.publications.notified = null; },
     (x) => { x.correspondence.forms[0].resolutionId = 'zz'; },
     (x) => { x.correspondence.forms[0].choice = 'maybe'; },
     (x) => { x.correspondence.forms.push({ ...x.correspondence.forms[0] }); },
@@ -148,7 +150,7 @@ test('register replacement clears correspondence, keeps publications, and says s
   d.correspondence = add(d, base(d)).correspondence;
   const next = applyRegister(d, parseRegisterCsv('Nom du copropriétaire;Numéro des lots;Tantièmes Généraux\nZ;1;5\n').register);
   assert.deepEqual(next.correspondence, createEmptyCorrespondence());
-  assert.equal(next.publications.editions.length, 1);
+  assert.ok(next.publications.notified);
   assert.ok(replacementEffects(d).some((l) => /1 formulaire/.test(l)));
   assert.ok(!replacementEffects(createEmptyDossier()).some((l) => /formulaire\(s\) de correspondance/.test(l)));
 });

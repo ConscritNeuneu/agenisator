@@ -36,7 +36,7 @@ function dossier() {
   d.register = { keys: [G], holders: people.map(([n, w], i) => ({ id: `h${i + 1}`, name: n, lots: [String(i + 1)], weights: { [G]: w } })) };
   d.resolutions = { nextId: 3, items: [res('r1', 'Première'), res('r2', 'Seconde')] };
   d.publications = publishAgenda(d.publications, d, { notifiedAt: '2026-02-01', now: '2026-02-01T10:00:00Z' }).publications;
-  d.correspondence.forms.push({ id: 'f1', holderId: 'h3', receivedOn: '2026-03-01', channel: 'post', sentOn: '', presumeSendDate: false, editionId: 'e1', resolutionId: 'r1', round: 1, choice: 'pour', note: '' });
+  d.correspondence.forms.push({ id: 'f1', holderId: 'h3', receivedOn: '2026-03-01', channel: 'post', sentOn: '', presumeSendDate: false, resolutionId: 'r1', round: 1, choice: 'pour', note: '' });
   d.correspondence.nextId = 2;
   let a = createEmptyAttendance();
   a = setEntry(a, 'h1', { status: 'present' });

@@ -23,7 +23,7 @@ function busyDossier() {
   list = groupWithNext(list, list.items[1].id).list;
   d.resolutions = list;
   d.attendance = { ...createEmptyAttendance(), blankProxyAllocator: 'X', events: [{ id: 'a1' }], nextEventId: 2 };
-  d.publications = { nextId: 2, editions: [{ id: 'e1' }] };
+  d.publications = { notified: { notifiedAt: '2026-01-01' } };
   d.ballots = { ...createEmptyBallots(), items: [{ id: 'b1', kind: 'ballot' }] };
   d.correspondence = { ...createEmptyCorrespondence(), forms: [{ id: 'f1' }] };
   d.council = { ...createEmptyCouncil(), seats: 3, candidates: [{ id: 'c1', name: 'Dupont', holderId: 'h1' }] };
@@ -74,7 +74,7 @@ test('input dossier is not mutated', () => {
 test('preview lists retained and cleared categories with counts', () => {
   const p = previewAnnualReset(busyDossier());
   const cleared = p.cleared.join('\n');
-  assert.match(cleared, /1 édition/);
+  assert.match(cleared, /ordre du jour notifié/);
   assert.match(cleared, /1 scrutin/);
   assert.match(cleared, /1 formulaire/);
   assert.match(cleared, /1 candidat/);

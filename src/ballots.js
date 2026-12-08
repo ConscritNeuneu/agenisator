@@ -5,10 +5,9 @@
 //   ballot:      { id, kind:'ballot', resolutionId, round, title, text, rule, votingRule, ruleVersion,
 //                  key:{name,general}, collegeConfirmed, entries:[{holderId,name,weight,effectiveWeight,
 //                  inCollege,participating,choice,reason,overridden}], calculation, outcome, adopted,
-//                  position, time:'HH:MM', recordedAt, firstRoundId, passerelleAllowed, editionId, amendments }
-//     editionId is the notified agenda edition in force when the ballot was recorded (null if none was published);
-//     amendments lists, per edition referenced by an applied correspondence form, the secretary's
-//     amendment-or-correction decision at that time: [{ editionId, status:'correction'|'amendment'|null, note }].
+//                  position, time:'HH:MM', recordedAt, firstRoundId, passerelleAllowed, amendment }
+//     amendment is the secretary's amendment-or-correction decision in force when the ballot was recorded
+//     for the notified text: { status:'correction'|'amendment'|null, note }.
 //     round is 1, or 2 for a passerelle second round (firstRoundId = the round-1 snapshot id, else null).
 //     rule is the resolution's rule; votingRule is the rule actually applied (art24 or art26-1 in round 2).
 //   information: { id, kind:'information', resolutionId, title, text, rule, position, time, recordedAt }
@@ -315,16 +314,11 @@ export function recordBallot(dossier, draft, { now = new Date(), linked = false,
   const done = calculateComplete(draftCalculationInput(draft), 'Des choix ne sont pas saisis : saisissez-les ou indiquez une abstention.');
   if (!done.ok) return done;
   const { calc, effectiveOf } = done;
-  const editions = dossier.publications.editions;
-  const editionId = editions.length ? editions[editions.length - 1].id : null;
-  const formEditions = [...new Set(draft.entries.map((e) => e.correspondence?.editionId).filter(Boolean))];
-  const amendments = formEditions.map((ed) => {
-    const q = dossier.correspondence.amendments?.[amendmentKey(ed, resolution.id)];
-    return { editionId: ed, status: q?.status ?? null, note: q?.note ?? '' };
-  });
+  const q = dossier.correspondence.amendments?.[amendmentKey(resolution.id)];
+  const amendment = { status: q?.status ?? null, note: q?.note ?? '' };
   const appended = appendItem(dossier, ({ id, position }) => ({
     id, kind: 'ballot', resolutionId: resolution.id, round, firstRoundId: round === 2 ? draft.firstRoundId : null,
-    editionId, amendments,
+    amendment,
     title: resolution.title, text: resolution.text,
     rule: resolution.rule, votingRule: calc.rule,
     // Frozen: a later correction recalculates with the permission that applied at the time.
@@ -449,9 +443,8 @@ export function validateBallots(input, register) {
     if (b.linkedTo !== undefined && b.linkedTo !== null && kindById.get(b.linkedTo) !== 'ballot') bad('scrutin lié introuvable.');
     if (b.operative !== undefined && typeof b.operative !== 'boolean') bad('indicateur de résultat retenu invalide.');
     if (b.passerelleAllowed !== undefined && typeof b.passerelleAllowed !== 'boolean') bad('autorisation de passerelle invalide.');
-    if (b.editionId !== undefined && b.editionId !== null && typeof b.editionId !== 'string') bad('édition notifiée invalide.');
-    if (b.amendments !== undefined && (!Array.isArray(b.amendments) || b.amendments.some((a) => !isObj(a) || typeof a.editionId !== 'string'
-      || !(a.status === null || a.status === 'correction' || a.status === 'amendment') || typeof a.note !== 'string'))) bad('contexte d\'amendement invalide.');
+    if (b.amendment !== undefined && (!isObj(b.amendment) || !(b.amendment.status === null || b.amendment.status === 'correction' || b.amendment.status === 'amendment')
+      || typeof b.amendment.note !== 'string')) bad('contexte d\'amendement invalide.');
     const o = b.override;
     if (o !== undefined && o !== null && (!isObj(o) || typeof o.adopted !== 'boolean' || typeof o.reason !== 'string' || !o.reason.trim() || typeof o.calculatedAdopted !== 'boolean')) bad('résultat forcé invalide.');
     if (b.revisions !== undefined) {

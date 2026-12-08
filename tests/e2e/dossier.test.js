@@ -110,12 +110,12 @@ test('dossier workflow: register, resolutions, publication, correspondence, atte
   const items = (await stored()).resolutions.items;
   assert.deepEqual(items.filter((r) => r.completion !== 'draft').map((r) => r.id), ['r1', 'r5', 'r6', 'r7', 'r10', 'r11', 'r13', 'r14']);
 
-  // Publication edition 1
+  // Publication of the notified agenda
   await setInput('.pub-date', '2026-08-01');
   await ff.click('.pub-publish');
-  await waitFor(async () => (await stored()).publications.editions.length === 1, 'edition 1');
+  await waitFor(async () => (await stored()).publications.notified !== null, 'notified agenda');
 
-  // Correspondence on edition 1: Copro 9 votes favourably on the budget
+  // Correspondence on the notified agenda: Copro 9 votes favourably on the budget
   await choose('.corr-holder', 'h9');
   await ff.click('.corr-add');
   await choose('#corr-dialog .cm-channel', 'post');
@@ -123,13 +123,10 @@ test('dossier workflow: register, resolutions, publication, correspondence, atte
   await choose('#corr-dialog [data-resolution="r10"] .cm-choice', 'pour');
   await ff.click('#corr-dialog .cm-save');
   await waitFor(async () => (await stored()).correspondence.forms.length === 1, 'form');
-  assert.equal((await stored()).correspondence.forms[0].editionId, 'e1');
+  assert.equal('editionId' in (await stored()).correspondence.forms[0], false);
 
-  // Amended text, re-notified as edition 2
+  // Text amended after the notification (not republished): the form is now an amendment question
   await setInput(res('r10', '.res-text'), 'Le budget prévisionnel est approuvé pour 135 000 euros.');
-  await ff.click('.pub-publish');
-  await ff.click('.pub-confirm');
-  await waitFor(async () => (await stored()).publications.editions.length === 2, 'edition 2');
 
   // Attendance: Copro 1-6 present, 7 and 10 represented, 8 arrives later
   for (let i = 1; i <= 6; i++) await choose(`tr[data-holder="h${i}"] .att-status`, 'present');
@@ -284,7 +281,7 @@ test('JSON export then restore into an empty browser state preserves the dossier
 
 test('printed agenda and minutes: A4, totals, no votes in the agenda, no override flag in the minutes', async () => {
   const outDir = process.env.FINAL_PDF_DIR ?? tmp;
-  // Agenda (frozen edition 2)
+  // Agenda (frozen notified snapshot)
   await ff.run('document.querySelectorAll(".pub-print")[document.querySelectorAll(".pub-print").length - 1].click()');
   const agendaPdf = path.join(outDir, 'final-agenda.pdf');
   fs.writeFileSync(agendaPdf, await ff.printPdf());
@@ -296,7 +293,8 @@ test('printed agenda and minutes: A4, totals, no votes in the agenda, no overrid
   assert.match(at, /Poste 1\b/);
   assert.match(at, /Poste 60\b/);
   assert.match(at, /Fin du tableau/);
-  assert.match(at, /135 000 euros/);
+  assert.match(at, /120 000 euros/);
+  assert.doesNotMatch(at, /135 000 euros/);
   assert.doesNotMatch(at, /Pour|Contre|Abstention|Adoptée|Rejetée|MOTIF-INTERNE/);
   // drafts are left out of the agenda: the accounts group (r8 is a draft) is 3-A and 3-B
   assert.match(at, /\b03-A –/);
