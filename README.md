@@ -25,6 +25,7 @@ The application is complete as specified in issue #1 (all feature tickets and th
   signatures. They are not included in a fresh checkout. Their paths are listed
   in the brief.
 - [Legal reference](loi_65-557_regime_copropriete.pdf) — the supplied law PDF.
+- [Application Decree](decret_67-223_application_loi_65-557.pdf) — the decree in application.
 
 The app must be static, keep state in the browser, support JSON backup/restore,
 and target Firefox. The interface and reports are in French; code uses English.
