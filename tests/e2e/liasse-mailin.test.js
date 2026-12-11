@@ -70,7 +70,11 @@ test('front page: deadline, syndic, holder, shares; rows struck; legal recap wit
   assert.match(rows[2][2], /^03 – Question numéro 3/);
   const legal = await ff.text(`${m} .liasse-mailin-legal`);
   assert.match(legal, /assimilé à un copropriétaire défaillant/);
-  assert.equal(await ff.run('return document.querySelectorAll(arguments[0] + " .liasse-mailin-legal-placeholder").length', [m]), 3);
+  assert.match(legal, /Il est tenu une feuille de présence/);
+  assert.match(legal, /Au moment du vote, le formulaire de vote par correspondance n'est pas pris en compte/);
+  assert.match(legal, /Le procès-verbal comporte, sous l'intitulé de chaque question/);
+  assert.doesNotMatch(legal, /à compléter|à vérifier/);
+  assert.equal(await ff.run('return document.querySelectorAll(arguments[0] + " .liasse-mailin-legal-block:not([data-status=verified])").length', [m]), 0);
 });
 
 test('printed with 30 rows: identification and header repeat on each table page, no row split', async () => {

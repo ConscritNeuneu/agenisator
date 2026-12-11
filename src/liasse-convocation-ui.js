@@ -58,8 +58,8 @@ export function renderConvocation(target, docs) {
     table.append(tr);
   }
   nodes.push(el('h2', 'liasse-convocation-heading', c.recap.heading), el('p', 'liasse-convocation-para liasse-convocation-keep', c.recap.intro), table);
-  const art10 = el('p', `liasse-convocation-para liasse-convocation-art10${c.art10.placeholder ? ' liasse-convocation-placeholder' : ''}`, c.art10.text);
-  nodes.push(el('h2', 'liasse-convocation-heading', c.art10.heading), art10);
+  nodes.push(el('h2', 'liasse-convocation-heading', c.art10.heading));
+  for (const t of c.art10.paragraphs) nodes.push(el('p', 'liasse-convocation-para liasse-convocation-art10', t));
   const end = el('div', 'liasse-convocation-end');
   end.append(el('p', 'liasse-convocation-para', c.closing), el('p', 'liasse-convocation-signature', c.signature));
   nodes.push(end);

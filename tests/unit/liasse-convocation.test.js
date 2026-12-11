@@ -86,9 +86,15 @@ test('empty annexes, consultation text, host and place are omitted cleanly', () 
   assert.doesNotMatch(c.paragraphs.join('\n'), /soit au plus tard/);
 });
 
-test('article 10 stays a marked placeholder until the verified text is supplied', () => {
+test('article 10 is the verified current text: paragraphs 1 and 3 verbatim, 2 and 4 omitted, no placeholder', () => {
   const c = content(dossier());
-  assert.equal(ART10_TEXT, null);
-  assert.equal(c.art10.placeholder, true);
-  assert.match(c.art10.text, /à insérer après vérification/);
+  assert.equal(c.art10.paragraphs, ART10_TEXT);
+  assert.equal(ART10_TEXT.length, 4);
+  assert.match(ART10_TEXT[0], /^A tout moment, un ou plusieurs copropriétaires, ou le conseil syndical, peuvent notifier au syndic/);
+  assert.match(ART10_TEXT[0], /elles le sont à l'assemblée suivante\.$/);
+  assert.equal(ART10_TEXT[1], '[…]');
+  assert.match(ART10_TEXT[2], /des 7° et 8° du I de l'article 11\. Lorsque le projet de résolution porte sur l'application du b de l'article 25 de la loi du 10 juillet 1965, il est accompagné/);
+  assert.doesNotMatch(ART10_TEXT[2], /troisième alinéa de l'article 24/);
+  assert.equal(ART10_TEXT[3], '[…]');
+  assert.doesNotMatch(JSON.stringify(c.art10), /à insérer|placeholder|17-1 AA/);
 });
