@@ -96,6 +96,8 @@ export function holderDocuments(dossier, holderId, source = liasseSource(dossier
     recipient: [holder.name, ...(own.length ? own : defaultLines)],
     lots: [...holder.lots],
     shares,
+    // Building as notified (address falls back to the default postal address); one entry per line.
+    building: { name: h.buildingName ?? '', address: lines(h.buildingAddress).length ? lines(h.buildingAddress) : defaultLines },
     meeting: { date: h.date, openingTime: h.openingTime, place: h.place, host: h.host, type: h.meetingType ?? 'ordinaire', accountingYear: h.accountingYear },
     letterDate: source.agenda.notified?.notifiedAt ?? null,
     syndic: { name: s.name, email: s.email, address: syndicAddress.length ? syndicAddress : defaultLines, sentFrom: s.sentFrom, consultationText: s.consultationText, volunteer: s.volunteer },
