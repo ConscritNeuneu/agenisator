@@ -116,3 +116,34 @@
   body[data-print-preview="liasse"] .liasse-holder:first-child > .liasse-doc:first-child { break-before: auto; }
   body[data-print-preview="liasse"] .liasse-draft-mark:not([hidden]) { display: block; position: fixed; bottom: 0; left: 0; font-size: 9pt; letter-spacing: .2em; color: #666; }
 }
+
+/* Liasse: mail-in form (ticket 81) */
+.liasse-mailin-title, .liasse-mailin-legal-title { text-align: center; }
+.liasse-mailin-box { border: 1px solid #000; padding: 2mm 4mm; margin: 6mm 0; }
+.liasse-mailin-label { font-weight: bold; margin-bottom: 0; }
+.liasse-mailin-to { margin: 6mm 0 6mm 45%; text-align: left; }
+.liasse-mailin-to p, .liasse-mailin-who p, .liasse-mailin-box p { margin: 0 0 1mm; }
+.liasse-mailin-shares { margin: 0 0 1mm; padding-left: 8mm; }
+.liasse-mailin-sign-space { height: 22mm; }
+.liasse-mailin-table { width: 100%; border-collapse: collapse; margin-top: 4mm; }
+.liasse-mailin-table th, .liasse-mailin-table td { border: 1px solid #000; padding: 1.5mm 2mm; text-align: left; vertical-align: middle; }
+.liasse-mailin-table .liasse-mailin-ident th { font-weight: normal; }
+.liasse-mailin-table .liasse-mailin-cols th { text-align: center; }
+.liasse-mailin-c-group { width: 22%; }
+.liasse-mailin-choice { width: 14mm; text-align: center !important; font-weight: bold; }
+.liasse-mailin-struck .liasse-mailin-question { text-decoration: line-through; }
+.liasse-mailin-group { border-top: none !important; border-bottom: none !important; }
+.liasse-mailin-group-start { border-top: 1px solid #000 !important; }
+.liasse-mailin-legal-block h3 { margin-bottom: 1mm; }
+.liasse-mailin-quote { font-style: italic; }
+.liasse-mailin-legal-placeholder { border: 1px dashed #000; padding: 1mm 2mm; font-weight: bold; }
+@media print {
+  body[data-print-preview="liasse"] .liasse-mailin-tablepage, body[data-print-preview="liasse"] .liasse-mailin-legal { break-before: page; }
+  body[data-print-preview="liasse"] .liasse-mailin-table thead { display: table-header-group; }
+  body[data-print-preview="liasse"] .liasse-mailin-row { break-inside: avoid; }
+  body[data-print-preview="liasse"] .liasse-mailin-signature, body[data-print-preview="liasse"] .liasse-mailin-legal-block { break-inside: avoid; }
+  body[data-print-preview="liasse"] .liasse-mailin-table { font-size: 10pt; }
+}
+.liasse-mailin-table tbody tr:last-child .liasse-mailin-group { border-bottom: 1px solid #000 !important; }
+.liasse-mailin-title { font-size: 17pt; }
+.liasse-mailin-table th { hyphens: manual; }

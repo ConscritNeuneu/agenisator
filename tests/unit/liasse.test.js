@@ -69,6 +69,7 @@ test('header, syndic, signature, sender, annexes, deadline and letter date', () 
   assert.equal(y.signature, 'Syndic Exemple, syndic');
   assert.deepEqual(y.syndic.address, ['9 rue S']);
   assert.deepEqual(y.sender, ['Syndicat des copropriétaires', 'Résidence Test', '1 rue Test', '75000 Ville']);
+  assert.deepEqual(y.building, { name: 'Résidence Test', address: ['1 rue Test', '75000 Ville'] });
   assert.equal(y.mailInDeadline, '2026-04-09');
   assert.deepEqual(y.annexes, [{ text: 'Comptes', children: ['Bilan', 'Annexe'] }, { text: 'Plan', children: [] }]);
   assert.deepEqual(annexTree('- seul'), [{ text: 'seul', children: [] }]);
