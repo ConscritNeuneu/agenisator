@@ -66,13 +66,15 @@ test('single and all-holders preview, documents in order, one page break each, n
   await ff.click('.liasse-print-all');
   assert.deepEqual(await docs(), [...ORDER.map((d) => `${d}:h1`), ...ORDER.map((d) => `${d}:h2`)]);
   assert.match(await text('#liasse-preview .liasse-help'), /en-têtes et pieds de page/);
-  // Printed: the convocation takes two pages (ticket 80), the other documents one each, in order,
-  // no browser page numbers, no fixed running footer.
+  // Printed in order, no browser page numbers, no fixed running footer.
   const pages = await pdfPages();
-  assert.equal(pages.length, 12);
+  // Per co-owner: convocation 2 pages (ticket 80), agenda 1, pouvoir 1, intentions 1, mail-in form 3
+  // (front, table, legal recap; ticket 81): 8 pages, so 16 for two co-owners.
+  assert.equal(pages.length, 16);
   assert.match(pages[0], /convocation/i); assert.match(pages[0], /Alpha/);
   assert.match(pages[2], /ORDRE DU JOUR/);
-  assert.match(pages[5], /correspondance/); assert.match(pages[11], /Beta/);
+  assert.match(pages[5], /CORRESPONDANCE/); assert.match(pages[7], /DISPOSITIONS LÉGALES/);
+  assert.match(pages[8], /Beta/); assert.match(pages[15], /DISPOSITIONS LÉGALES/);
   assert.doesNotMatch(pages[2], /Assemblée générale 2025/);
 });
 
@@ -83,7 +85,7 @@ test('draft mark and notice before notification, none after', async () => {
   await ff.click('.liasse-print-all');
   assert.equal(await ff.isVisible('#liasse-preview .liasse-draft-mark'), true);
   const draftPages = await pdfPages();
-  assert.equal(draftPages.length, 12);
+  assert.equal(draftPages.length, 16);
   assert.ok(draftPages.every((p) => /PROJET/.test(p)), 'PROJET on every page');
   await ff.click('#liasse-preview .liasse-close');
   await ff.run('const e = document.querySelector(".pub-date"); e.value = "2026-03-01"; e.dispatchEvent(new Event("input", {bubbles:true}));');
