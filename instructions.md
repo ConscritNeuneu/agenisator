@@ -329,3 +329,7 @@ You will find samples of final reports and the ordre du jour.
 - [agenda 2025](samples/0-odj_ago_2026_de_finitif.pdf)
 - [final report 2025](samples/CR_AGO_2025_15_4_2026_19h_30.pdf)
 - [loi 65-557](loi_65-557_regime_copropriete.pdf)
+
+### Liasse de convocations
+
+Please consider [liasse de convocation](liasse-convocation.md) additional brief.

@@ -11,6 +11,8 @@ The application is complete as specified in issue #1 (all feature tickets and th
 - [GitHub issue #1](https://github.com/ConscritNeuneu/agenisator/issues/1) contains
   the implementation specification, delivery sequence and acceptance criteria.
 - [instructions.md](instructions.md) — the current product brief.
+- [liasse-convocation.md](liasse-convocation.md) — the additional brief for the
+  liasse de convocation.
 - [Voting rules research](docs/research/voting-rules.md) — applicable provisions
   and worked examples.
 - [spec-readiness-review.txt](spec-readiness-review.txt) — follow-up review and

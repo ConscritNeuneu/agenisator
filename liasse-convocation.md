@@ -1,5 +1,3 @@
-IGNORE THIS FILE FOR NOW WIP
-
 # Context
 
 Another time consuming activity in doing an assemblée générale is to
@@ -21,11 +19,12 @@ information that what we have now:
    newlines, figure something out that can be entered by somebody who only
    has a notepad (use $ maybe?). This new column will take place before the
    commentaire column;
+ - default address for co-owners and syndic if it's not filled-in for a copropriétaire
  - current syndic name and email: new entries in the immeuble section;
  - address du syndicat: we can infer it to be the same as the building:
    something like "Syndicat des Copropriétaires\n[name of the building]\n[address
    of the building etc.]".
- - address du syndic: by default the immeuble, but can be tailored
+ - address du syndic: by default the default address, but can be tailored
    (typically our building has two numbers in its name but everyone uses one
    or the other, so has to be tailorable); Group this with name and email of
    syndic.
@@ -38,10 +37,29 @@ information that what we have now:
 
 You will find a sample of a convocation plus the forms as follows:
 
-- Convocation itself: samples/xxx.pdf
-- Pouvoir form: samples/yyy.pdf
-- Intentions de vote form: samples/zzz.pdf
-- Formulaire de vote par correspondance sample: samples/www.pdf
+- Convocation itself: samples/liasse/0-convocation_ago_2026-sans_nom.pdf
+  Please note that this sample i could find is not personalized.
+  The address will have to appear at the top right hand side of the 
+  document, like if it were a letter. Note that the last line of the pdf
+  is the name of the syndic. It says "syndic bénévole" this part should
+  be created if a tickbox is ticked in the syndic data box
+- Pouvoir form: samples/liasse/1-pouvoir_ago_2026_sans_nom.pdf
+  Please note that this sample I could find is not personalized.
+  The address will have to be filled-in (stripping the newlines?), the lot numbers as well and the
+  représentant xxx tantièmes sur zzzz -> ideally we could improve that
+  bit to detail the various lots rather than only the main one.
+  Note that the "ordinaire" so ideally we should have a tickbox somewhere in
+  the "ag infobox" to specify the type of AG if that is not already the case.
+  The time & place of the AG has to be filled-in.
+- Intentions de vote form: samples/liasse/2-intentions_de_vote_ag_2026-sans_nom.pdf
+  Again, name to be filled-in, address without the newlines, lot numbers, tantièmes, building name, and each resolution
+- Formulaire de vote par correspondance sample: samples/liasse/3-vote_par_correspondance-sans_nom.pdf.pdf
+  This one has been printed in two in one, if you can't replicate that
+  with the liasse, you can ignore that, rather consume a bit of paper instead of the time of the unpaid syndic
+  note the personalization bits as well, same as the others. Variable fields in
+  addition: adrress of the syndic, email of the syndic, date/place/host of the
+  AG. Note that the resolutions that pertain to the AG internal organisation
+  itself are striked through as well as the points d'information sans vote.
 
 ### Departure from samples
 
@@ -104,7 +122,7 @@ tickets.
    « Assemblée générale » view. Annexes are filled in before notification,
    so they should be edited in « Préparation ». (If "Assemblée générale"
    above meant the new AG menu view, that is a mismatch.)
-   Suggestion: edit them in « Préparation »; possibly note it on #73.
+   Suggestion: edit them in « Préparation »; possibly note it on #73. -> note for the inference: yes, preparation is a good fit
 2. **Source of the liasse.** Convocation and forms should be built from the
    notified snapshot (`publications.notified`), not the working resolutions.
    The snapshot freezes date, place, times and resolutions, but not the
@@ -114,22 +132,22 @@ tickets.
    the liasse before publishing should at least warn.
 3. **"Per lot" or per co-owner.** This brief says "a single lot", but voting
    rights are stored per co-owner (one co-owner can hold several lots), and
-   letters go to each co-owner. Suggestion: rephrase as "per co-owner".
+   letters go to each co-owner. Suggestion: rephrase as "per co-owner". -> note for the inference: yes agree
 4. **Lot split after notification (#70).** The new co-owner created by a split
    has no convocation. Should their liasse be printable on its own? This
-   works if the liasse reads the live register (see point 2).
+   works if the liasse reads the live register (see point 2). -> note for the inference: I guess, yes, but the main point of allow lot splitting is for a partial sale of a lot between notification and the AG, so the problem is moot. make the code simple, don't bake additional business rules.
 5. **Republish warnings (#64/#74).** They do not mention printed letters. Once
    the liasse exists, add that letters already printed no longer match. Small
    addition to the liasse ticket.
 6. **Annual reset.** The project rules require defining what it clears.
-   Suggestion: keep syndic name, email and address; clear the annexes list.
+   Suggestion: keep syndic name, email and address; clear the annexes list. -> note for the inference: yes thank you
 7. **Mail-in deadline.** Confirmed in `docs/research/voting-rules.md`: décret
    67-223, art. 9 bis, form received at the latest "trois jours francs"
    before the meeting (meeting on Tuesday 8 → received by Friday 4). Email
-   to the address the syndic gave is presumed received the day it is sent.
+   to the address the syndic gave is presumed received the day it is sent. -> note for the inference: yes thank you
 8. **Old backups.** #64 makes JSON import strict and rejects old shapes.
    Decide whether backups without the syndic and annexes fields load with
-   empty defaults (as #67 does for the address) or are rejected.
+   empty defaults (as #67 does for the address) or are rejected. -> make simple, e.g. a nil/undefined cast as an empty string is fine, dont think it will happen in practice.
 
 
 # Feasibility (to consider)
