@@ -10,8 +10,8 @@ export const OLD_DEFAULT_LEGAL_REMARKS = 'Conformément à l\'article 42 de la l
 // {heure} is the closing time ("21 h 15"). A text without it is followed by "La séance est levée à …".
 export const DEFAULT_CLOSING_TEXT = 'Sur interpellation du Président, personne ne demandant la parole, la séance est levée à {heure}.';
 export const OLD_DEFAULT_CLOSING_TEXT = 'L\'ordre du jour étant épuisé et personne ne demandant plus la parole, le président de séance lève la séance.';
-// Placeholders: {date} {heure} {hôte} {lieu} {adresse}. Unknown placeholders print as typed.
-export const DEFAULT_OPENING_TEXT = 'Le {date} à {heure}, sur convocation adressée individuellement à chaque copropriétaire, s\'est déroulée, chez {hôte} – {lieu}, l\'assemblée générale annuelle des copropriétaires du {adresse}, afin de délibérer sur l\'ordre du jour joint à la convocation.';
+// Placeholders: {date} {heure} {hôte} {lieu} {adresse} {type} (ordinaire | extraordinaire). Unknown placeholders print as typed.
+export const DEFAULT_OPENING_TEXT = 'Le {date} à {heure}, sur convocation adressée individuellement à chaque copropriétaire, s\'est déroulée, chez {hôte} – {lieu}, l\'assemblée générale {type} des copropriétaires du {adresse}, afin de délibérer sur l\'ordre du jour joint à la convocation.';
 
 // "21:15" -> "21 h 15"; anything else is returned as typed.
 export const frClock = (hhmm) => (/^\d{2}:\d{2}$/.test(hhmm ?? '') ? hhmm.replace(':', ' h ') : (hhmm ?? ''));

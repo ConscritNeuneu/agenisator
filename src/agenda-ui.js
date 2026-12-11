@@ -64,6 +64,7 @@ export function renderAgenda(target, agenda) {
   const h = agenda.header;
   target.replaceChildren();
   target.append(el('h1', 'agenda-title', 'ORDRE DU JOUR'));
+  if (h.meetingType) target.append(el('p', 'agenda-subtitle', `de l'assemblée générale ${h.meetingType}`));
   const details = el('ul', 'agenda-details');
   const rows = [
     ['Date', frDate(h.date)],
@@ -131,7 +132,7 @@ export function mountAgendaPreview({ container, openButton, closeButton, printBu
   const show = (agenda, from = 'live') => {
     source = from;
     renderAgenda(page, agenda);
-    const title = runningTitle({ runningTitle: getDossier().meeting.runningTitle, date: agenda.header.date, accountingYear: agenda.header.accountingYear });
+    const title = runningTitle({ runningTitle: getDossier().meeting.runningTitle, date: agenda.header.date, accountingYear: agenda.header.accountingYear, type: agenda.header.meetingType });
     wrapInFrame(page, title);
     // Screen-only note (it sits in the actions bar, which is not printed).
     const omitted = agenda.omittedDrafts ?? [];
