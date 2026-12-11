@@ -70,6 +70,7 @@ export function buildAgenda(dossier) {
       openingTime: m.openingTime,
       accountingYear: m.accountingYear,
       budgetYear: m.budgetYear,
+      meetingType: m.type ?? 'ordinaire',
     },
     omittedDrafts: draftsOmitted(dossier),
     warnings: pendingFondsChoices(dossier.resolutions.items.filter(isOnAgenda)).map((r) => FONDS_NUDGE),

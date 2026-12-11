@@ -40,6 +40,16 @@
       <label>Adresse <input id="building-address" name="building.address" type="text"></label>
       <label>Lieu habituel des assemblées <input id="building-preferred-place" name="building.preferredPlace" type="text"></label>
       <label>Hôte habituel <input id="building-preferred-host" name="building.preferredHost" type="text"></label>
+      <label>Adresse postale par défaut (une ligne par ligne d'adresse ; utilisée pour les copropriétaires sans adresse et pour le syndic) <textarea id="building-default-address" name="building.defaultAddress" rows="3"></textarea></label>
+    </fieldset>
+    <fieldset data-views="immeuble" id="syndic-fieldset">
+      <legend>Syndic</legend>
+      <label>Nom du syndic <input id="syndic-name" name="syndic.name" type="text"></label>
+      <label>Courriel <input id="syndic-email" name="syndic.email" type="text"></label>
+      <label>Adresse du syndic (vide : adresse postale par défaut) <textarea id="syndic-address" name="syndic.address" rows="3"></textarea></label>
+      <label><input id="syndic-volunteer" name="syndic.volunteer" type="checkbox"> Syndic bénévole</label>
+      <label>Fait à (ville, facultatif) <input id="syndic-sent-from" name="syndic.sentFrom" type="text"></label>
+      <label>Consultation des pièces justificatives <textarea id="syndic-consultation" name="syndic.consultationText" rows="3"></textarea></label>
     </fieldset>
     <fieldset data-views="preparation assemblee">
       <legend>Assemblée générale</legend>
@@ -53,6 +63,8 @@
       <label>Exercice comptable <input id="meeting-accounting-year" name="meeting.accountingYear" type="number" min="1900" max="2200" step="1"></label>
       <label>Titre courant (pied de page des impressions) <input id="meeting-running-title" name="meeting.runningTitle" type="text"></label>
       <label>Année du budget <input id="meeting-budget-year" name="meeting.budgetYear" type="number" min="1900" max="2200" step="1"></label>
+      <label>Type d'assemblée <select id="meeting-type" name="meeting.type"><option value="ordinaire">Ordinaire</option><option value="extraordinaire">Extraordinaire</option></select></label>
+      <label>Documents annexés à la convocation (un par ligne ; une ligne commençant par « - » est un sous-élément de la ligne précédente) <textarea id="meeting-annexes" name="meeting.annexes" rows="4"></textarea></label>
     </fieldset>
   </form>
 

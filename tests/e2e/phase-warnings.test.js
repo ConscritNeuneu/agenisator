@@ -42,7 +42,8 @@ test('AG view warns before notification, only there, and nothing is disabled', a
     assert.equal(await banner(), null, v);
   }
   await ff.view('assemblee');
-  assert.equal(await ff.run(`return document.querySelectorAll('#dossier-form :disabled, #resolutions-section :disabled').length`), 0);
+  // The meeting type select is disabled in this view like the other read-only meeting details (ticket 77).
+  assert.equal(await ff.run(`return document.querySelectorAll('#dossier-form :disabled:not(#meeting-type), #resolutions-section :disabled').length`), 0);
   await setInput('#meeting-place', 'Hall');
   assert.equal((await ff.run('return JSON.parse(localStorage.getItem("agenisator.dossier"))')).meeting.place, 'Hall');
 });

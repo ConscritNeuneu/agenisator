@@ -10,13 +10,23 @@ import { createEmptyCorrespondence, validateCorrespondence } from './corresponde
 
 export const SCHEMA_VERSION = 1;
 
+export const MEETING_TYPES = ['ordinaire', 'extraordinaire'];
+export const DEFAULT_CONSULTATION_TEXT = "Nous vous rappelons que les pièces justificatives des charges peuvent être vérifiées par tous les copropriétaires le 6e jour ouvré qui précède l'assemblée générale ou sur rendez-vous.";
+
+// Syndic data (liasse, ticket 77): kept by the annual reset. Empty address means the building's default address.
+export function createEmptySyndic() {
+  return { name: '', email: '', address: '', volunteer: false, sentFrom: '', consultationText: DEFAULT_CONSULTATION_TEXT };
+}
+
 export function createEmptyDossier() {
   return {
     schemaVersion: SCHEMA_VERSION,
     revision: 0,
     // Building identity: reused from year to year.
     // preferredPlace/preferredHost: the usual venue, prefilled into an empty meeting place/host.
-    building: { name: '', address: '', preferredPlace: '', preferredHost: '' },
+    // defaultAddress: multi-line postal address (\n between lines) for co-owners without one and for the syndic.
+    building: { name: '', address: '', preferredPlace: '', preferredHost: '', defaultAddress: '' },
+    syndic: createEmptySyndic(),
     // Voting register (holders and tantièmes keys). Reviewed each year.
     register: createEmptyRegister(),
     // Set by the annual reset: the retained register must be reviewed before use (ticket 20).
@@ -34,6 +44,9 @@ export function createEmptyDossier() {
       budgetYear: null,
       // Footer and document title of printouts; empty means the computed default (running-title.js).
       runningTitle: '',
+      // 'ordinaire' | 'extraordinaire'; annexes: one line per document annexed to the convocation ('-' starts a sub-item).
+      type: 'ordinaire',
+      annexes: '',
     },
     // Working list of resolutions (ticket 6).
     resolutions: emptyResolutionList(),
@@ -164,6 +177,24 @@ export function validateDossier(input) {
   for (const f of ['preferredPlace', 'preferredHost']) {
     if (building[f] !== undefined && typeof building[f] !== 'string') errors.push(`Immeuble : le champ « ${f} » doit être du texte.`);
   }
+  if (building.defaultAddress !== undefined && typeof building.defaultAddress !== 'string') errors.push('Immeuble : l\'adresse postale par défaut doit être du texte.');
+  let syndic = createEmptySyndic();
+  if (input.syndic !== undefined) {
+    if (!isPlainObject(input.syndic)) errors.push('Syndic : la section est invalide.');
+    else {
+      for (const f of ['name', 'email', 'address', 'sentFrom', 'consultationText']) {
+        if (input.syndic[f] === undefined) continue;
+        if (typeof input.syndic[f] !== 'string') errors.push(`Syndic : le champ « ${f} » doit être du texte.`);
+        else syndic[f] = input.syndic[f];
+      }
+      if (input.syndic.volunteer !== undefined) {
+        if (typeof input.syndic.volunteer !== 'boolean') errors.push('Syndic : « syndic bénévole » doit être vrai ou faux.');
+        else syndic.volunteer = input.syndic.volunteer;
+      }
+    }
+  }
+  if (meeting.type !== undefined && !MEETING_TYPES.includes(meeting.type)) errors.push('Réunion : le type d\'assemblée doit être « ordinaire » ou « extraordinaire ».');
+  if (meeting.annexes !== undefined && typeof meeting.annexes !== 'string') errors.push('Réunion : les documents annexés doivent être du texte.');
   for (const f of ['place', 'host']) {
     if (typeof meeting[f] !== 'string') errors.push(`Réunion : le champ « ${f} » doit être du texte.`);
   }
@@ -239,7 +270,8 @@ export function validateDossier(input) {
     dossier: {
       schemaVersion: SCHEMA_VERSION,
       revision: input.revision,
-      building: { name: building.name, address: building.address, preferredPlace: building.preferredPlace ?? '', preferredHost: building.preferredHost ?? '' },
+      building: { name: building.name, address: building.address, preferredPlace: building.preferredPlace ?? '', preferredHost: building.preferredHost ?? '', defaultAddress: building.defaultAddress ?? '' },
+      syndic,
       register: reg.register,
       registerReviewPending: input.registerReviewPending === true,
       meeting: {
@@ -252,6 +284,8 @@ export function validateDossier(input) {
         accountingYear: meeting.accountingYear,
         budgetYear: meeting.budgetYear,
         runningTitle: meeting.runningTitle ?? '',
+        type: meeting.type ?? 'ordinaire',
+        annexes: meeting.annexes ?? '',
       },
       resolutions,
       attendance,

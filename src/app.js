@@ -50,6 +50,15 @@ const FIELDS = [
   ['building-address', 'building', 'address', 'text'],
   ['building-preferred-place', 'building', 'preferredPlace', 'text'],
   ['building-preferred-host', 'building', 'preferredHost', 'text'],
+  ['building-default-address', 'building', 'defaultAddress', 'text'],
+  ['syndic-name', 'syndic', 'name', 'text'],
+  ['syndic-email', 'syndic', 'email', 'text'],
+  ['syndic-address', 'syndic', 'address', 'text'],
+  ['syndic-volunteer', 'syndic', 'volunteer', 'bool'],
+  ['syndic-sent-from', 'syndic', 'sentFrom', 'text'],
+  ['syndic-consultation', 'syndic', 'consultationText', 'text'],
+  ['meeting-type', 'meeting', 'type', 'text'],
+  ['meeting-annexes', 'meeting', 'annexes', 'text'],
   ['meeting-date', 'meeting', 'date', 'text'],
   ['meeting-place', 'meeting', 'place', 'text'],
   ['meeting-host', 'meeting', 'host', 'text'],
@@ -72,6 +81,7 @@ function notify(messages, kind = 'error') {
 // The computed default shows as a placeholder in the running-title field.
 function showRunningTitleDefault() {
   $('meeting-running-title').placeholder = defaultRunningTitle(dossier.meeting);
+  $('syndic-address').placeholder = dossier.building.defaultAddress;
 }
 
 // Phase nudges (ticket 74): banner for the current view and a badge on the menu entry of the current phase.
@@ -94,7 +104,8 @@ function render() {
   refreshPhase();
   for (const [id, section, key, type] of FIELDS) {
     const v = dossier[section][key];
-    $(id).value = type === 'year' ? (v === null ? '' : String(v)) : v;
+    if (type === 'bool') $(id).checked = v;
+    else $(id).value = type === 'year' ? (v === null ? '' : String(v)) : v;
   }
   showRunningTitleDefault();
 }
@@ -102,6 +113,7 @@ function render() {
 function readForm() {
   const next = structuredClone(dossier);
   for (const [id, section, key, type] of FIELDS) {
+    if (type === 'bool') { next[section][key] = $(id).checked; continue; }
     const raw = $(id).value;
     next[section][key] = type === 'year' ? (raw === '' ? null : Number(raw)) : raw;
   }
@@ -269,7 +281,8 @@ function init() {
   nav = mountNav({
     onChange: (view) => {
       // In the AG view the agreed date, place and convened time are shown read-only (ticket 73).
-      for (const id of ['meeting-date', 'meeting-place', 'meeting-opening']) $(id).readOnly = view === 'assemblee';
+      for (const id of ['meeting-date', 'meeting-place', 'meeting-opening', 'meeting-annexes']) $(id).readOnly = view === 'assemblee';
+      $('meeting-type').disabled = view === 'assemblee';
       resolutionsView?.render();
       refreshPhase();
     },

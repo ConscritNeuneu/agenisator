@@ -57,7 +57,7 @@ export function previewAnnualReset(dossier) {
   const count = (v) => (v ? v.length : 0);
   const ballots = dossier.ballots.items.length;
   const cleared = [
-    'Date, lieu, hôte, heures, exercice comptable, année du budget et titre courant (pied de page) de l\'assemblée.',
+    'Date, lieu, hôte, heures, exercice comptable, année du budget, titre courant (pied de page), type d\'assemblée (remis à « ordinaire ») et documents annexés à la convocation.',
     dossier.publications.notified ? "L'ordre du jour notifié." : "Aucun ordre du jour notifié.",
     `${plural(ballots, 'scrutin ou enregistrement de vote', 'scrutins ou enregistrements de vote')} (résultats, corrections, ajustements manuels, décisions sans vote).`,
     `${plural(count(dossier.correspondence.forms), 'formulaire de correspondance', 'formulaires de correspondance')} et leurs traitements.`,
@@ -67,7 +67,8 @@ export function previewAnnualReset(dossier) {
     `${plural(removed.length, 'résolution non récurrente retirée', 'résolutions non récurrentes retirées')}.`,
   ];
   const retained = [
-    'Immeuble : nom, adresse, lieu et hôte habituels (préremplis dans la nouvelle assemblée).',
+    'Immeuble : nom, adresse, adresse postale par défaut, lieu et hôte habituels (préremplis dans la nouvelle assemblée).',
+    'Syndic : nom, courriel, adresse, mention « bénévole », ville d\'envoi et texte de consultation des pièces.',
     'Mentions légales et texte de clôture du procès-verbal, propres à l\'immeuble.',
     `Registre de vote : ${plural(holders.length, 'copropriétaire', 'copropriétaires')} (à relire avant usage).`,
     `${plural(next.resolutions.items.length, 'résolution récurrente conservée', 'résolutions récurrentes conservées')}, avec leur ordre, leurs groupes, leur règle et leur clé ; toutes repassent en brouillon.`,
