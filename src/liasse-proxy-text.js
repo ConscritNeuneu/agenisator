@@ -54,19 +54,23 @@ export function hostText(docs) {
   return [docs.meeting.host, docs.meeting.place].filter((x) => x).join(', ');
 }
 
-// Legal note of the pouvoir.
-// Source: art. 22 de la loi n° 65-557 du 10 juillet 1965 (mandat, délégations de vote), consolidated text of
-// 2026-10-07 as summarised in docs/research/voting-rules.md (« Mandats et présence au vote »); Légifrance:
-// https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000039313531
-// NOT VERIFIED VERBATIM: Légifrance blocks automated access, so the wording below is a paraphrase of the
-// summary in docs/research/voting-rules.md, not a quotation. It must be checked against the current article
-// before the documents are used in earnest. The sample wrongly cites a « loi du 31 décembre 1985 ».
+// Legal note of the pouvoir: verbatim extract of art. 22 I, loi n° 65-557 du 10 juillet 1965.
+// Source: the Légifrance export « loi_65-557_regime_copropriete.pdf » (repo root, printed 30/11/2026, pages 35-36),
+// version in force since 01/06/2020, modified by ordonnance n° 2019-1101 du 30 octobre 2019, art. 6.
+// Omitted on purpose (marked « [...] »): the sentence on the syndicat principal / secondaire. The old sample wrongly
+// cites a « loi du 31 décembre 1985 ».
 export const POUVOIR_LAW = {
-  heading: 'Article 22 de la loi n° 65-557 du 10 juillet 1965',
+  heading: 'Article 22 de la loi n° 65-557 du 10 juillet 1965 (I, extraits)',
   paragraphs: [
-    'Tout copropriétaire peut déléguer son droit de vote à un mandataire, copropriétaire ou non. Un mandataire ne peut en principe recevoir plus de trois délégations de vote ; au-delà, le total des voix dont il dispose lui-même et de celles de ses mandants ne doit pas excéder 10 % des voix du syndicat (exception prévue par la loi pour certains mandants relevant d’un même syndicat secondaire). Le mandataire peut subdéléguer son mandat à une autre personne, sauf interdiction dans le mandat.',
+    "Tout copropriétaire peut déléguer son droit de vote à un mandataire, que ce dernier soit ou non membre du syndicat. Chaque mandataire ne peut, à quelque titre que ce soit, recevoir plus de trois délégations de vote. Toutefois, un mandataire peut recevoir plus de trois délégations de vote si le total des voix dont il dispose lui-même et de celles de ses mandants n'excède pas 10 % des voix du syndicat. Chacun des époux copropriétaires communs ou indivis d'un lot peut recevoir personnellement des délégations de vote, dans les conditions prévues au présent article. Tout mandataire désigné peut subdéléguer son mandat à une autre personne, à condition que cela ne soit pas interdit par le mandat. [...] Lorsque le syndic a reçu des mandats sans indication de mandataire, il ne peut ni les conserver pour voter en son nom, ni les distribuer lui-même aux mandataires qu'il choisit.",
   ],
-  syndic: 'Le syndic, ses préposés et les proches énumérés par la loi (notamment le conjoint et le partenaire lié par un PACS) ne peuvent pas recevoir de mandat pour représenter un copropriétaire.',
+  syndicIntro: "Ne peuvent ni recevoir de mandat pour représenter un copropriétaire, ni présider l'assemblée générale :",
+  syndicList: [
+    "1° Le syndic, son conjoint, le partenaire lié à lui par un pacte civil de solidarité, son concubin ;",
+    "2° Les ascendants et descendants du syndic ainsi que ceux de son conjoint ou du partenaire lié à lui par un pacte civil de solidarité ou de son concubin ;",
+    "3° Les préposés du syndic, leur conjoint, le partenaire lié à eux par un pacte civil de solidarité, leur concubin ;",
+    "4° Les ascendants et descendants des préposés du syndic ainsi que ceux de leur conjoint ou du partenaire lié à eux par un pacte civil de solidarité ou de leur concubin.",
+  ],
 };
 
 export const POUVOIR_FOOTNOTES = [

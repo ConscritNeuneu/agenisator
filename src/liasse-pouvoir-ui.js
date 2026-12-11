@@ -78,7 +78,8 @@ export function renderPouvoir(target, docs) {
   const nota = el('div', 'liasse-pouvoir-nota');
   nota.append(el('p', 'liasse-pouvoir-nota-title', 'Nota :'), el('p', 'liasse-pouvoir-nota-head', `– ${POUVOIR_LAW.heading}`));
   for (const t of POUVOIR_LAW.paragraphs) nota.append(el('p', 'liasse-pouvoir-nota-text', t));
-  nota.append(el('p', 'liasse-pouvoir-nota-text', `– ${POUVOIR_LAW.syndic}`));
+  nota.append(el('p', 'liasse-pouvoir-nota-text', POUVOIR_LAW.syndicIntro));
+  for (const t of POUVOIR_LAW.syndicList) nota.append(el('p', 'liasse-pouvoir-nota-item', t));
   root.append(nota);
 
   const notes = el('ol', 'liasse-pouvoir-footnotes');

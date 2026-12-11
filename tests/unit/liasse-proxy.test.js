@@ -63,3 +63,9 @@ test('legal note cites the 1965 law, not 1985', () => {
   assert.match(POUVOIR_LAW.heading, /10 juillet 1965/);
   assert.doesNotMatch(JSON.stringify(POUVOIR_LAW), /1985/);
 });
+
+test('legal note quotes the persons barred from holding a proxy', () => {
+  assert.equal(POUVOIR_LAW.syndicList.length, 4);
+  assert.match(POUVOIR_LAW.syndicList[1], /ascendants et descendants du syndic/);
+  assert.match(POUVOIR_LAW.paragraphs[0], /ne soit pas interdit par le mandat\. \[\.\.\.\] Lorsque le syndic/);
+});

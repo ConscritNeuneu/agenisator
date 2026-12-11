@@ -133,9 +133,10 @@
 .liasse-pouvoir-fait { width: 80mm; margin-top: 4mm; }
 .liasse-pouvoir-signatures { display: flex; justify-content: space-between; margin-top: 4mm; height: 32mm; }
 .liasse-pouvoir-sig { margin: 0; }
-.liasse-pouvoir-nota { margin-top: 5mm; font-size: 8.5pt; line-height: 1.2; }
+.liasse-pouvoir-nota { margin-top: 5mm; font-size: 8pt; line-height: 1.2; }
 .liasse-pouvoir-nota-title { margin: 0; }
-.liasse-pouvoir-nota-text { font-style: italic; margin: 0 0 1mm; }
+.liasse-pouvoir-nota-text, .liasse-pouvoir-nota-item { font-style: italic; margin: 0 0 1mm; }
+.liasse-pouvoir-nota-item { margin-left: 4mm; }
 .liasse-pouvoir-footnotes { list-style: none; margin-top: 7mm; padding-top: 1.5mm; border-top: 1px solid #000; width: 55%; font-size: 8.5pt; line-height: 1.2; counter-reset: fn; }
 .liasse-pouvoir-footnotes li { counter-increment: fn; }
 .liasse-pouvoir-footnotes li::before { content: counter(fn) " "; vertical-align: super; font-size: 70%; }
