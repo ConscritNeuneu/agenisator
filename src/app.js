@@ -16,6 +16,7 @@ import { reanchorEvents } from './attendance.js';
 import { hasRecordedBallots } from './ballots.js';
 import { mountAgendaPreview } from './agenda-ui.js';
 import { initPublicationUi } from './publication-ui.js';
+import { mountLiasse } from './liasse-ui.js';
 import { mountResolutionModels } from './resolution-models-ui.js';
 import { initAnnualResetUi } from './annual-reset-ui.js';
 import { commitDossier } from './save.js';
@@ -42,6 +43,7 @@ let councilUi;
 let minutesUi;
 let annualResetUi;
 let agendaView;
+let liasseView;
 let unusableRaw = null; // raw stored string rejected at load; replaced by the first successful save
 let unsaved = null; // edits that could not be saved; still shown in the form
 
@@ -125,6 +127,7 @@ function readForm() {
 function refreshPreviews() {
   minutesUi?.rebuild();
   agendaView?.rebuild();
+  liasseView?.rebuild();
 }
 
 function saveBase() {
@@ -367,6 +370,7 @@ function init() {
     container: $('agenda-preview'), openButton: $('agenda-open'), closeButton: $('agenda-close'),
     printButton: $('agenda-print'), getDossier: () => dossier,
   });
+  liasseView = mountLiasse({ section: $('liasse-section'), container: $('liasse-preview'), getDossier: () => dossier });
   publicationUi = initPublicationUi({
     container: $('publication-section'), getDossier: () => dossier,
     commit: (next) => { const ok = persist(next); registerUi.refresh(); return ok; }, showAgenda: (agenda) => agendaView.show(agenda, 'notified'),

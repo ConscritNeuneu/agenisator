@@ -174,6 +174,27 @@
     <div class="agenda-page"></div>
   </section>
 
+  <section id="liasse-section" data-views="preparation">
+    <h2>Liasse de convocation</h2>
+    <p class="liasse-draft-notice" hidden>Ordre du jour non notifié : la liasse est un aperçu de travail.</p>
+    <p class="liasse-address-warning" role="status" hidden></p>
+    <label>Copropriétaire <select class="liasse-holder-select"></select></label>
+    <button class="liasse-print-one" type="button">Imprimer la liasse de ce copropriétaire</button>
+    <button class="liasse-print-all" type="button">Imprimer toutes les liasses</button>
+  </section>
+
+  <section id="liasse-preview" data-views="preparation" hidden>
+    <div class="agenda-actions">
+      <button class="liasse-print" type="button">Imprimer</button>
+      <button class="liasse-close" type="button">Fermer l'aperçu</button>
+      <p class="liasse-draft-notice" hidden>Ordre du jour non notifié : la liasse est un aperçu de travail.</p>
+      <p class="liasse-address-warning" role="status" hidden></p>
+    </div>
+    <p class="liasse-help"></p>
+    <div class="liasse-draft-mark" hidden>PROJET</div>
+    <div class="liasse-page liasse-fonts"></div>
+  </section>
+
   <section id="minutes-section" data-views="assemblee">
     <h2>Procès-verbal</h2>
     <label>Président de séance <input id="pv-president" type="text"></label>

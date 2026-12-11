@@ -22,7 +22,7 @@ const banner = async () => ff.run(`const b = document.getElementById('phase-bann
 const badge = () => ff.run(`return [...document.querySelectorAll('#main-nav a[data-phase]')].map((a) => a.dataset.view + ':' + a.dataset.phase)`);
 
 const NOT_NOTIFIED = ["L'ordre du jour n'a pas encore été notifié."];
-const NOTIFIED = ["L'ordre du jour a été notifié le 01/02/2026 : une nouvelle publication remplacera l'ordre du jour notifié."];
+const NOTIFIED = ["L'ordre du jour a été notifié le 01/02/2026 : une nouvelle publication remplacera l'ordre du jour notifié. Les liasses déjà imprimées ne correspondront plus."];
 const STARTED = [...NOTIFIED, 'La séance est ouverte : ne modifiez la préparation que pour corriger une erreur.'];
 
 async function publish() {
