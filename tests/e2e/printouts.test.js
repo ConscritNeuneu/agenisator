@@ -86,7 +86,7 @@ test('PV structure: title block, opening, attendance groups, bands in agenda ord
   const raw = pdfText(out.pv);
   const flat = flatten(raw);
   orderOf(flat, [
-    /PROCÈS-VERBAL DE SÉANCE DE L'ASSEMBLÉE GÉNÉRALE ANNUELLE DES COPROPRIÉTAIRES DU 12 RUE DES TESTS, 75000 VILLE AU TITRE DE L'ANNÉE 2025/,
+    /PROCÈS-VERBAL DE SÉANCE DE L'ASSEMBLÉE GÉNÉRALE ORDINAIRE DES COPROPRIÉTAIRES DU 12 RUE DES TESTS, 75000 VILLE AU TITRE DE L'ANNÉE 2025/,
     /Le 10 mars 2026 à 18 h 30, sur convocation/, /chez Mme Hôte – la salle commune/,
     /Après vérification de la feuille de présence signée en entrant en séance, il est constaté que :/,
     /Copropriétaires présents : 5\/12 copropriétaires représentant 5 030\/10 024 tantièmes :/,
