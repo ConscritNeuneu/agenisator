@@ -4,7 +4,7 @@
 // on every page, rows never split); a final page with the legal recap (src/liasse-mailin-legal.js).
 import { printLabel } from './resolutions.js';
 import { longDate } from './running-title.js';
-import { LEGAL_INTRO, LEGAL_TEXTS, PLACEHOLDER } from './liasse-mailin-legal.js';
+import { LEGAL_INTRO, LEGAL_TEXTS } from './liasse-mailin-legal.js';
 
 export const TITLE = 'FORMULAIRE DE VOTE PAR CORRESPONDANCE';
 
@@ -112,8 +112,7 @@ function legalPage(target) {
     const block = el('div', 'liasse-mailin-legal-block');
     block.dataset.status = t.status;
     block.append(el('h3', '', `${t.ref} :`));
-    if (t.text === null) block.append(el('p', 'liasse-mailin-legal-placeholder', `[${PLACEHOLDER}]`));
-    else for (const p of t.text) block.append(el('p', 'liasse-mailin-quote', p));
+    for (const p of t.text) block.append(el('p', 'liasse-mailin-quote', p));
     page.append(block);
   }
   target.append(page);

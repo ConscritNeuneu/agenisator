@@ -9,11 +9,11 @@
 //     21 novembre 2024) and the second art. 26-1 (since 1er juin 2020). The majority recap below is generated from
 //     src/rules.js and worded from those texts.
 //   - décret n° 67-223 du 17 mars 1967 art. 9 bis (in force since 4 juillet 2020): form received three clear days
-//     before the meeting; checked through docs/research/voting-rules.md only (the date comes from mailInDeadline()).
-//   - décret art. 10 (in force since 4 juillet 2020, décret 2020-834 art. 12; the current text has more alinéas than
-//     the owner's sample, including the art. 17-1 AA and calls-for-funds alinéas): NOT verifiable verbatim (no local
-//     copy, Légifrance blocks automated access). The sample's older wording must not be reproduced, so ART10_TEXT is a
-//     clearly marked placeholder until the owner pastes the verified text.
+//     before the meeting; the date comes from mailInDeadline().
+//   - décret art. 10: quoted from the Légifrance export decret_67-223_application_loi_65-557.pdf (« en vigueur au
+//     11/12/2026 »). Version line: « EN VIGUEUR DEPUIS LE 04 JUIL. 2020 - Modifié par Décret n°2020-834 du 2 juillet
+//     2020 - art. 12 ». Paragraphs 1 and 3 are verbatim (Légifrance spelling kept, link-spacing artefacts removed);
+//     paragraphs 2 (art. 17-1 AA requests) and 4 (calls for funds) are replaced by « [...] ».
 import { RULE_TABLE, passerelleOf } from './rules.js';
 import { longDate } from './running-title.js';
 
@@ -29,9 +29,13 @@ export function weekdayLongDate(iso) {
 
 const clock = (hhmm) => (/^\d{2}:\d{2}$/.test(hhmm ?? '') ? hhmm.replace(':', ' h ') : '');
 
-// Placeholder printed until the verified current text of décret 67-223 art. 10 is supplied.
-export const ART10_TEXT = null;
-export const ART10_PLACEHOLDER = '[Texte de l\'article 10 du décret du 17 mars 1967 à insérer après vérification sur Légifrance.]';
+// Décret 67-223 art. 10 as printed: one string per paragraph (see the header comment).
+export const ART10_TEXT = [
+  'A tout moment, un ou plusieurs copropriétaires, ou le conseil syndical, peuvent notifier au syndic la ou les questions dont ils demandent qu\'elles soient inscrites à l\'ordre du jour d\'une assemblée générale. Le syndic porte ces questions à l\'ordre du jour de la convocation de la prochaine assemblée générale. Toutefois, si la ou les questions notifiées ne peuvent être inscrites à cette assemblée compte tenu de la date de réception de la demande par le syndic, elles le sont à l\'assemblée suivante.',
+  '[…]',
+  'Le ou les copropriétaires ou le conseil syndical qui demandent l\'inscription d\'une question à l\'ordre du jour notifient au syndic, avec leur demande, le projet de résolution lorsque cette notification est requise en application des 7° et 8° du I de l\'article 11. Lorsque le projet de résolution porte sur l\'application du b de l\'article 25 de la loi du 10 juillet 1965, il est accompagné d\'un document précisant l\'implantation et la consistance des travaux.',
+  '[…]',
+];
 
 // Majority recap, one row per voting rule of src/rules.js (information has no majority).
 // Wording per rule id; the article numbers of the passerelle come from the rule table.
@@ -105,7 +109,7 @@ export function convocationContent(docs) {
       intro: 'Les précisions rappelées ci-dessous sont issues de la loi du 10 juillet 1965 fixant le statut de la copropriété des immeubles bâtis et de son décret d\'application du 17 mars 1967.',
       rows: majorityRecap(),
     },
-    art10: { heading: 'Rappel de l\'article 10 du décret du 17 mars 1967', text: ART10_TEXT ?? ART10_PLACEHOLDER, placeholder: ART10_TEXT === null },
+    art10: { heading: 'Rappel de l\'article 10 du décret du 17 mars 1967', paragraphs: ART10_TEXT },
     closing: 'Nous vous prions de croire, Mesdames, Messieurs, en l\'assurance de nos sentiments dévoués.',
     signature: docs.signature,
   };
