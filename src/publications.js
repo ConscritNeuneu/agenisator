@@ -1,17 +1,18 @@
 // Agenda publication: the single notified snapshot. Pure, no DOM, no storage.
 // dossier.publications = { notified: null | { notifiedAt, createdAt, header,
-//   items:[{ id, label, title, text, rule, groupId, procedure, groupTitle, headings?, preamble? }] } }
+//   items:[{ id, label, title, text, rule, groupId, kind, procedure, groupTitle, headings?, preamble? }], header incl. meetingType } }
 // The snapshot holds copies only: later working edits or deletions never touch it.
 // Publishing again replaces it (the UI asks for confirmation first).
 import { buildAgenda, isOnAgenda, draftsOmitted, printedHeadings } from './agenda.js';
 import { isObj } from './util.js';
 import { groupTitleOf } from './resolutions.js';
+import { MEETING_TYPES } from './dossier.js';
 
 export function createEmptyPublications() {
   return { notified: null };
 }
 
-const HEADER_FIELDS = ['buildingName', 'buildingAddress', 'date', 'place', 'host', 'openingTime', 'accountingYear', 'budgetYear'];
+const HEADER_FIELDS = ['buildingName', 'buildingAddress', 'date', 'place', 'host', 'openingTime', 'accountingYear', 'budgetYear', 'meetingType'];
 
 function isRealDate(s) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
@@ -34,6 +35,8 @@ function snapshotContent(dossier) {
     text: byId.get(i.id).text,
     rule: i.rule,
     groupId: byId.get(i.id).groupId ?? null,
+    // Kind of resolution ('bureau', 'council', ...) or null, frozen for the liasse.
+    kind: byId.get(i.id).kind ?? null,
     // The printed procedure line is frozen with the snapshot (key and passerelle wording).
     procedure: i.procedure,
     // The group name printed on the agenda, frozen with the snapshot ('' when none).
@@ -146,18 +149,18 @@ export function validatePublications(input) {
   if (!isObj(e.header) || !Array.isArray(e.items)) return bad("contenu de l'ordre du jour notifié invalide.");
   const header = {};
   for (const f of HEADER_FIELDS) {
-    const v = e.header[f];
+    const v = f === 'meetingType' && e.header[f] === undefined ? 'ordinaire' : e.header[f];
     const yearField = f === 'accountingYear' || f === 'budgetYear';
-    if (yearField ? !(v === null || Number.isInteger(v)) : typeof v !== 'string') return bad("en-tête de l'ordre du jour notifié invalide.");
+    if (f === 'meetingType' ? !MEETING_TYPES.includes(v) : yearField ? !(v === null || Number.isInteger(v)) : typeof v !== 'string') return bad("en-tête de l'ordre du jour notifié invalide.");
     header[f] = v;
   }
   const items = [];
   for (const i of e.items) {
     if (!isObj(i) || ['id', 'label', 'title', 'text', 'rule', 'procedure', 'groupTitle'].some((k) => typeof i[k] !== 'string')
-      || !(i.groupId === null || typeof i.groupId === 'string')) {
+      || !(i.groupId === null || typeof i.groupId === 'string') || !(i.kind === undefined || i.kind === null || typeof i.kind === 'string')) {
       return bad("point invalide dans l'ordre du jour notifié.");
     }
-    items.push({ id: i.id, label: i.label, title: i.title, text: i.text, rule: i.rule, groupId: i.groupId,
+    items.push({ id: i.id, label: i.label, title: i.title, text: i.text, rule: i.rule, groupId: i.groupId, kind: i.kind ?? null,
       procedure: i.procedure, groupTitle: i.groupTitle,
       ...(Array.isArray(i.headings) && i.headings.length && i.headings.every((h) => typeof h === 'string') ? { headings: [...i.headings] } : {}),
       ...(typeof i.preamble === 'string' && i.preamble !== '' ? { preamble: i.preamble } : {}) });
