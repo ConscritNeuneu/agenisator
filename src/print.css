@@ -117,6 +117,33 @@
   body[data-print-preview="liasse"] .liasse-draft-mark:not([hidden]) { display: block; position: fixed; bottom: 0; left: 0; font-size: 9pt; letter-spacing: .2em; color: #666; }
 }
 
+/* Liasse: convocation (ticket 80) */
+.liasse-convocation-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12mm; }
+.liasse-convocation-top p { margin: 0; text-align: left; }
+.liasse-convocation-recipient { min-width: 70mm; }
+.liasse-convocation-date { margin: 8mm 0 6mm; }
+.liasse-convocation-title { text-align: center; font-size: 15pt; font-variant: small-caps; margin: 0 0 4mm; }
+.liasse-convocation-invitation, .liasse-convocation-when { text-align: center; }
+.liasse-convocation-when p { margin: 0 0 1mm; }
+.liasse-convocation-meeting { font-weight: bold; }
+.liasse-convocation-host { font-weight: bold; }
+.liasse-convocation-para { margin: 0 0 3mm; }
+.liasse-convocation-heading { font-size: 11pt; margin: 4mm 0 2mm 8mm; break-after: avoid; }
+.liasse-convocation-annexes { margin: 0 0 3mm; padding-left: 8mm; }
+.liasse-convocation-annexes ul { padding-left: 8mm; }
+.liasse-convocation-majorities { width: 100%; border-collapse: collapse; margin: 0 0 3mm; font-size: 10pt; }
+.liasse-convocation-majorities th, .liasse-convocation-majorities td { border: 0.3mm solid #000; padding: 1.2mm 2mm; vertical-align: top; text-align: left; }
+.liasse-convocation-majorities th { width: 32%; }
+.liasse-convocation-majorities td p { margin: 0 0 1mm; }
+.liasse-convocation-majorities tr { break-inside: avoid; }
+.liasse-convocation-placeholder { border: 0.3mm dashed #000; padding: 1mm 2mm; }
+.liasse-convocation-end { break-inside: avoid; margin-top: 6mm; }
+.liasse-convocation-signature { text-align: right; margin: 12mm 0 0; }
+@media print {
+  body[data-print-preview="liasse"] .liasse-doc-convocation { font-size: 10.5pt; line-height: 1.3; }
+}
+.liasse-convocation-keep { break-after: avoid; }
+
 /* Liasse: pouvoir and intentions de vote (ticket 82) */
 .liasse-pouvoir, .liasse-intentions { text-align: left; hyphens: none; overflow-wrap: anywhere; }
 .liasse-pouvoir { font-size: 10.5pt; line-height: 1.3; }
