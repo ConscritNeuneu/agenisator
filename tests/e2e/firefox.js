@@ -7,21 +7,16 @@ import path from 'node:path';
 
 const ELEMENT_KEY = 'element-6066-11e4-a52e-4f735466cecf';
 
-function freePort() {
-  return new Promise((resolve, reject) => {
-    const s = net.createServer();
-    s.listen(0, '127.0.0.1', () => {
-      const { port } = s.address();
-      s.close(() => resolve(port));
-    });
-    s.on('error', reject);
-  });
-}
+// With marionette.port set to 0, Firefox picks a free port itself and writes it to this file of the
+// profile, so parallel test files never race for the same port.
+const PORT_FILE = 'MarionetteActivePort';
 
-async function connect(port, proc) {
+async function connect(profile, proc) {
   for (let i = 0; i < 100; i++) {
     if (proc.exitCode !== null) throw new Error('Firefox exited early');
     try {
+      const port = Number(fs.readFileSync(path.join(profile, PORT_FILE), 'utf8').trim());
+      if (!port) throw new Error('no port yet');
       return await new Promise((resolve, reject) => {
         const sock = net.connect(port, '127.0.0.1');
         sock.once('connect', () => resolve(sock));
@@ -38,14 +33,14 @@ export class Firefox {
   // Options: { profile } reuses a profile directory (kept after quit) to test a full restart;
   // { locale: 'en-US' } sets the browser and regional locale (date/time widgets follow it).
   static async launch({ profile: given, locale } = {}) {
-    const port = await freePort();
     const profile = given ?? fs.mkdtempSync(path.join(os.tmpdir(), 'agenisator-ff-'));
+    fs.rmSync(path.join(profile, PORT_FILE), { force: true }); // stale after a restart with the same profile
     const localePrefs = locale
       ? `user_pref("intl.locale.requested", "${locale}");\nuser_pref("intl.regional_prefs.use_os_locales", false);\nuser_pref("intl.accept_languages", "${locale}");\n`
       : '';
     fs.writeFileSync(
       path.join(profile, 'user.js'),
-      `user_pref("marionette.port", ${port});\nuser_pref("browser.shell.checkDefaultBrowser", false);\nuser_pref("datareporting.policy.dataSubmissionEnabled", false);\n${localePrefs}`,
+      `user_pref("marionette.port", 0);\nuser_pref("browser.shell.checkDefaultBrowser", false);\nuser_pref("datareporting.policy.dataSubmissionEnabled", false);\n${localePrefs}`,
     );
     const proc = spawn(
       process.env.FIREFOX_BIN || 'firefox',
@@ -54,7 +49,7 @@ export class Firefox {
     );
     const ff = new Firefox(proc, profile);
     ff.keepProfile = Boolean(given);
-    ff.sock = await connect(port, proc);
+    ff.sock = await connect(profile, proc);
     ff.sock.on('data', (d) => ff.onData(d));
     await ff.readHello();
     await ff.send('WebDriver:NewSession', { capabilities: {} });
