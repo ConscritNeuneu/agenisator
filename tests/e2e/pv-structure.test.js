@@ -70,7 +70,7 @@ test('PV print: title, opening, five attendance groups, constitution, late arriv
   const flat = text.replace(/\u2010\s*/g, '').replace(/[\s\u00a0\u202f]+/g, ' ');
   const at = (re) => { const i = flat.search(re); assert.ok(i >= 0, `missing ${re}`); return i; };
   const order = [
-    /Procès-verbal de séance de l'assemblée générale annuelle des copropriétaires du 12 rue des Tests, 75000 Ville au titre de l'année 2025/i,
+    /Procès-verbal de séance de l'assemblée générale ordinaire des copropriétaires du 12 rue des Tests, 75000 Ville au titre de l'année 2025/i,
     /Le 10 mars 2026 à 18 h 30, sur convocation adressée individuellement à chaque copropriétaire, s'est déroulée, chez Mme Hôte – la salle commune,/,
     /Après vérification de la feuille de présence signée en entrant en séance, il est constaté que :/,
     /Copropriétaires présents : 1\/5 copropriétaires représentant 2 500\/10 024 tantièmes : DURAND \(2 500\)/,

@@ -8,11 +8,12 @@ export function longDate(iso) {
   return `${Number(m[3]) === 1 ? '1er' : Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}`;
 }
 
-// "Assemblée générale 2025 (13 avril 2026)"; parts that are not known yet are left out.
-export function defaultRunningTitle({ date, accountingYear } = {}) {
+// "Assemblée générale ordinaire 2025 (13 avril 2026)"; parts that are not known yet are left out.
+export function defaultRunningTitle({ date, accountingYear, type } = {}) {
+  const kind = type === 'ordinaire' || type === 'extraordinaire' ? ` ${type}` : '';
   const year = accountingYear === null || accountingYear === undefined ? '' : ` ${accountingYear}`;
   const when = longDate(date);
-  return `Assemblée générale${year}${when ? ` (${when})` : ''}`;
+  return `Assemblée générale${kind}${year}${when ? ` (${when})` : ''}`;
 }
 
 // The typed title wins; an empty one means the computed default.

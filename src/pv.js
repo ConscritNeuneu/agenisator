@@ -381,10 +381,10 @@ export function buildMinutes(dossier) {
     : [minutes.closingText.trim(), m.closingTime ? `La séance est levée à ${heure}.` : ''].filter(Boolean).join('\n');
   const address = dossier.building.address || dossier.building.name;
   const intro = {
-    title: ['Procès-verbal de séance de l\'assemblée générale', 'annuelle des copropriétaires', dossier.building.address ? `du ${dossier.building.address}` : dossier.building.name, m.accountingYear !== null && m.accountingYear !== undefined ? `au titre de l'année ${m.accountingYear}` : ''].filter(Boolean),
+    title: ['Procès-verbal de séance de l\'assemblée générale', `${m.type ?? 'ordinaire'} des copropriétaires`, dossier.building.address ? `du ${dossier.building.address}` : dossier.building.name, m.accountingYear !== null && m.accountingYear !== undefined ? `au titre de l'année ${m.accountingYear}` : ''].filter(Boolean),
     paragraph: fillTemplate(minutes.openingText?.trim() ? minutes.openingText : DEFAULT_OPENING_TEXT, {
       date: longDate(m.date) || '(date non renseignée)', heure: frClock(m.sessionOpenedAt) || '(heure non renseignée)',
-      'hôte': m.host, lieu: m.place, adresse: dossier.building.address || dossier.building.name,
+      'hôte': m.host, lieu: m.place, adresse: dossier.building.address || dossier.building.name, type: m.type ?? 'ordinaire',
     }),
   };
 
@@ -395,7 +395,7 @@ export function buildMinutes(dossier) {
     header: {
       buildingName: dossier.building.name, buildingAddress: dossier.building.address,
       date: m.date, place: m.place, host: m.host, openingTime: m.openingTime, sessionOpenedAt: m.sessionOpenedAt, closingTime: m.closingTime,
-      accountingYear: m.accountingYear, budgetYear: m.budgetYear,
+      accountingYear: m.accountingYear, budgetYear: m.budgetYear, meetingType: m.type ?? 'ordinaire',
     },
     roles: { ...roles },
     attendance: {
