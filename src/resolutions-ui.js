@@ -118,7 +118,11 @@ export function mountResolutions({ container, getList, commit, getKeys = () => [
     // While preparing, only draft/ready can be chosen; an outcome already recorded stays displayed.
     const completionOptions = preparing() ? COMPLETIONS.filter((c) => c.id === 'draft' || c.id === 'ready' || c.id === r.completion) : COMPLETIONS;
     const completion = select('res-completion', completionOptions, r.completion, 'Avancement');
-    completion.addEventListener('change', () => change(updateResolution(getList(), r.id, { completion: completion.value }), completion.value === 'dismissed' || r.completion === 'dismissed'));
+    completion.addEventListener('change', () => change(updateResolution(getList(), r.id, { completion: completion.value }), [completion.value, r.completion].some((c) => c === 'dismissed' || c === 'draft')));
+
+    // Shortcut for choosing « Prête » in the select; same update, no confirmation.
+    const markReady = el('button', { class: 'res-mark-ready', type: 'button', textContent: 'Marquer prête' });
+    markReady.addEventListener('click', () => change(updateResolution(getList(), r.id, { completion: 'ready' })));
 
     const kind = el('select', { class: 'res-kind', ariaLabel: 'Type de résolution' }, el('option', { value: '', textContent: 'Résolution ordinaire' }),
       ...KINDS.map((k) => el('option', { value: k.id, textContent: k.label })));
@@ -187,6 +191,7 @@ export function mountResolutions({ container, getList, commit, getKeys = () => [
         el('label', {}, recurrent, ' Récurrente'),
         el('label', {}, 'Second vote (passerelle) ', pass),
         el('label', {}, 'Avancement ', completion),
+        ...(r.completion === 'draft' ? [markReady] : []),
         ...(r.completion === 'dismissed' ? [el('label', {}, 'Motif de l\'écart ', reason)] : [])),
       ...(KINDS.some((k) => k.id === r.kind) ? [el('span', { class: 'res-kind-badge', textContent: KINDS.find((k) => k.id === r.kind).label })] : []),
       ...competitionBadge(r, { getList, labels }),
