@@ -6,7 +6,8 @@ model: sonnet
 
 You implement exactly one GitHub ticket in `ConscritNeuneu/agenisator`, given by the orchestrator.
 
-1. Read `AGENTS.md` and follow it. Read the ticket body and comments, then the
+1. Read `AGENTS.md` and follow it. Use `docs/code-map.md` to find modules, and
+   update it if you add, rename or remove one. Read the ticket body and comments, then the
    parent spec (issue #1) sections the ticket relies on. Check its blockers are closed;
    if not, stop and report.
 2. Stay within the ticket's scope. Note follow-up work in your report instead of
