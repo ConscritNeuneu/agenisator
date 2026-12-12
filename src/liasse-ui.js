@@ -30,7 +30,24 @@ function el(tag, cls, text) {
   return e;
 }
 
-export function renderLiasse(target, dossier, holderIds) {
+export const LIASSE_LABELS = {
+  convocation: 'Convocation',
+  agenda: 'Ordre du jour',
+  pouvoir: 'Pouvoir',
+  intentions: 'Intentions de vote',
+  mailin: 'Formulaire de vote par correspondance',
+};
+export const NO_DOCUMENT_HINT = 'Cochez au moins un document pour imprimer.';
+
+// Documents to print, in LIASSE_DOCUMENTS order. Without docIds, every document.
+export function selectDocuments(docIds) {
+  if (!docIds) return LIASSE_DOCUMENTS;
+  const wanted = new Set(docIds);
+  return LIASSE_DOCUMENTS.filter((doc) => wanted.has(doc.id));
+}
+
+export function renderLiasse(target, dossier, holderIds, docIds) {
+  const documents = selectDocuments(docIds);
   const source = liasseSource(dossier);
   target.replaceChildren();
   for (const id of holderIds) {
@@ -38,7 +55,7 @@ export function renderLiasse(target, dossier, holderIds) {
     if (!docs) continue;
     const bundle = el('div', 'liasse-holder');
     bundle.dataset.holder = id;
-    for (const doc of LIASSE_DOCUMENTS) {
+    for (const doc of documents) {
       const page = el('div', `liasse-doc agenda-page liasse-doc-${doc.id}`);
       page.dataset.doc = doc.id;
       doc.render(page, docs, source);
@@ -56,6 +73,27 @@ export function mountLiasse({ section, container, getDossier }) {
   // null = closed; otherwise 'all' or a holder id.
   let mode = null;
 
+  // Session-only selection of documents (not saved anywhere).
+  const picks = $('.liasse-picks');
+  const boxes = [];
+  for (const doc of LIASSE_DOCUMENTS) {
+    const label = el('label', 'liasse-pick');
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.checked = true;
+    box.dataset.doc = doc.id;
+    label.append(box, ` ${LIASSE_LABELS[doc.id]}`);
+    picks.append(label);
+    boxes.push(box);
+  }
+  const allBox = $('.liasse-pick-all');
+  const selectedIds = () => boxes.filter((b) => b.checked).map((b) => b.dataset.doc);
+  const syncPicks = () => {
+    const n = selectedIds().length;
+    allBox.checked = n === boxes.length;
+    allBox.indeterminate = n > 0 && n < boxes.length;
+  };
+
   const warning = (dossier) => {
     const missing = holdersWithoutAddress(dossier);
     for (const box of [$('.liasse-address-warning'), $('.liasse-address-warning', container)]) {
@@ -67,7 +105,7 @@ export function mountLiasse({ section, container, getDossier }) {
   const show = () => {
     const dossier = getDossier();
     const ids = mode === 'all' ? dossier.register.holders.map((h) => h.id) : [mode];
-    const source = renderLiasse(page, dossier, ids);
+    const source = renderLiasse(page, dossier, ids, selectedIds());
     container.querySelector('.liasse-draft-mark').hidden = !source.draft;
     $('.liasse-draft-notice', container).hidden = !source.draft;
     warning(dossier);
@@ -82,8 +120,10 @@ export function mountLiasse({ section, container, getDossier }) {
     const kept = select.value;
     select.replaceChildren(...holders.map((h) => { const o = el('option', '', h.name); o.value = h.id; return o; }));
     if (holders.some((h) => h.id === kept)) select.value = kept;
-    $('.liasse-print-one').disabled = !holders.length;
-    $('.liasse-print-all').disabled = !holders.length;
+    const none = !selectedIds().length;
+    $('.liasse-print-one').disabled = !holders.length || none;
+    $('.liasse-print-all').disabled = !holders.length || none;
+    $('.liasse-pick-hint').hidden = !none;
     $('.liasse-draft-notice').hidden = !!dossier.publications.notified;
     warning(dossier);
     if (mode === null || container.hidden) return;
@@ -94,6 +134,10 @@ export function mountLiasse({ section, container, getDossier }) {
   };
   const close = () => { mode = null; setPrintPreview('liasse', false); };
 
+  const onPick = () => { syncPicks(); refresh(); };
+  for (const box of boxes) box.addEventListener('change', onPick);
+  allBox.addEventListener('change', () => { for (const box of boxes) box.checked = allBox.checked; onPick(); });
+  syncPicks();
   $('.liasse-print-one').addEventListener('click', () => { mode = select.value; show(); });
   $('.liasse-print-all').addEventListener('click', () => { mode = 'all'; show(); });
   $('.liasse-close', container).addEventListener('click', close);

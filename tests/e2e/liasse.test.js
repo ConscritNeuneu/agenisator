@@ -120,3 +120,28 @@ test('republish confirmation and banner warn that printed liasses will no longer
   await ff.click('.pub-publish');
   assert.match(await text('#pub-dialog'), /Les liasses déjà imprimées ne correspondront plus\./);
 });
+
+test('document selection: subset, Tout sélectionner, empty selection, both buttons', async () => {
+  await load(seed());
+  const box = (id) => `.liasse-picks input[data-doc="${id}"]`;
+  const state = () => ff.run('const a = document.querySelector(".liasse-pick-all"); return [a.checked, a.indeterminate, document.querySelector(".liasse-print-one").disabled, document.querySelector(".liasse-print-all").disabled, !document.querySelector(".liasse-pick-hint").hidden]');
+  assert.deepEqual(await state(), [true, false, false, false, false]);
+  await ff.click('.liasse-print-all');
+  assert.equal((await docs()).length, 10);
+  // Untick everything but the pouvoir: the open preview follows.
+  for (const id of ORDER.filter((d) => d !== 'pouvoir')) await ff.click(box(id));
+  assert.deepEqual(await docs(), ['pouvoir:h1', 'pouvoir:h2']);
+  assert.deepEqual(await state(), [false, true, false, false, false]);
+  await ff.run('document.querySelector(".liasse-holder-select").value = "h2"');
+  await ff.click('.liasse-print-one');
+  assert.deepEqual(await docs(), ['pouvoir:h2']);
+  // « Tout sélectionner » restores everything.
+  await ff.click('.liasse-pick-all');
+  assert.deepEqual(await docs(), ORDER.map((d) => d + ':h2'));
+  assert.deepEqual(await state(), [true, false, false, false, false]);
+  // Untick all: buttons disabled with a hint.
+  await ff.click('.liasse-pick-all');
+  assert.deepEqual(await state(), [false, false, true, true, true]);
+  // The selection is not stored.
+  assert.equal(await ff.run('return localStorage.getItem("agenisator.dossier").includes("liasse-pick")'), false);
+});
