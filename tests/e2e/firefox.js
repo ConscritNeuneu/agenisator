@@ -11,6 +11,27 @@ const ELEMENT_KEY = 'element-6066-11e4-a52e-4f735466cecf';
 // profile, so parallel test files never race for the same port.
 const PORT_FILE = 'MarionetteActivePort';
 
+// Firefox processes still running. If the test process ends without quit() (crash, timeout,
+// Ctrl-C, killed run), kill them so no headless Firefox is left behind. SIGKILL cannot be caught.
+const live = new Set();
+let cleanupInstalled = false;
+
+function killAll() {
+  for (const proc of live) {
+    try { proc.kill('SIGKILL'); } catch (e) { /* already gone */ }
+  }
+  live.clear();
+}
+
+function installCleanup() {
+  if (cleanupInstalled) return;
+  cleanupInstalled = true;
+  process.on('exit', killAll);
+  for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129]]) {
+    process.once(signal, () => { killAll(); process.exit(code); });
+  }
+}
+
 async function connect(profile, proc) {
   for (let i = 0; i < 100; i++) {
     if (proc.exitCode !== null) throw new Error('Firefox exited early');
@@ -47,6 +68,9 @@ export class Firefox {
       ['--headless', '--marionette', '--no-remote', '--profile', profile, 'about:blank'],
       { stdio: 'ignore' },
     );
+    installCleanup();
+    live.add(proc);
+    proc.once('exit', () => live.delete(proc));
     const ff = new Firefox(proc, profile);
     ff.keepProfile = Boolean(given);
     ff.sock = await connect(profile, proc);

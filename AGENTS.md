@@ -69,6 +69,9 @@
   tables, grouped numbering, information points, omitted drafts and signatures.
 - Once implementation exists, document actual setup and verification commands
   in `README.md`; do not invent commands before choosing the tooling.
+- Run the test suite in the foreground with a long timeout, or wait for a
+  background run's completion notification. Never wait with `sleep` loops or
+  `pgrep -f` (it matches the waiting shell itself, so the loop never ends).
 
 ## Delegation
 
