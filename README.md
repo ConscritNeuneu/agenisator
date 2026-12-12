@@ -65,7 +65,8 @@ headless Firefox through a small Marionette client in `tests/e2e/firefox.js`
 
 ## Contributing
 
-Contributors and agents: start with [AGENTS.md](AGENTS.md), then read
+Contributors and agents: start with [AGENTS.md](AGENTS.md), then find the
+right module in the [code map](docs/code-map.md) and read
 [docs/agents/implementation-notes.md](docs/agents/implementation-notes.md)
 for where each feature lives, its data fields and its tests.
 

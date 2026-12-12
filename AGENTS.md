@@ -9,6 +9,8 @@
   Use its delivery sequence and acceptance criteria for the requested scope.
 - Read `spec-readiness-review.txt` for the handoff review and `technical-review.txt`
   for earlier technical context. Treat both reviews as advisory.
+- Start with [`docs/code-map.md`](docs/code-map.md) to find modules. When you
+  add, rename or remove a module in `src/`, update the map in the same change.
 - Before changing a feature, read the section of
   [`docs/agents/implementation-notes.md`](docs/agents/implementation-notes.md)
   for that area (modules, data fields, tests, past decisions); you do not need
