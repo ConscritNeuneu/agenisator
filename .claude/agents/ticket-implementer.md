@@ -1,6 +1,6 @@
 ---
 name: ticket-implementer
-description: Implements one ready-for-agent GitHub ticket of Agenisator end to end (code, tests, README commands) and reports back. Use for ticket implementation delegated by the orchestrator.
+description: Implements one ready-for-agent GitHub ticket of Agenisator end to end (code, tests, implementation notes, README commands) and reports back. Use for ticket implementation delegated by the orchestrator.
 model: sonnet
 ---
 

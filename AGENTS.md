@@ -9,6 +9,11 @@
   Use its delivery sequence and acceptance criteria for the requested scope.
 - Read `spec-readiness-review.txt` for the handoff review and `technical-review.txt`
   for earlier technical context. Treat both reviews as advisory.
+- Before changing a feature, read the section of
+  [`docs/agents/implementation-notes.md`](docs/agents/implementation-notes.md)
+  for that area (modules, data fields, tests, past decisions); you do not need
+  the whole file. Each ticket adds or updates its implementation notes in the
+  matching section there, not in `README.md`.
 - Before changing vote calculations, correspondence handling, or minutes, read
   `docs/research/voting-rules.md` for the applicable French provisions, worked
   examples, and open policy questions.
