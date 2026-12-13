@@ -189,7 +189,10 @@ test('every opposant and défaillant matches the names of the PV', () => {
 
 // ---- Council candidates and no-decision points (ticket 115) ----
 import { addCandidate, recordCouncilReview } from '../../src/council.js';
-import { recordNoDecision } from '../../src/corrections.js';
+import { recordNoDecision, recordLinkedBallot } from '../../src/corrections.js';
+import { startRevote } from '../../src/ballots.js';
+import { addForm } from '../../src/correspondence.js';
+import { applyRestrictedEdit, restrictedDraft } from '../../src/register-restricted.js';
 import { notificationContent } from '../../src/notification-wording.js';
 
 function councilDossier() {
@@ -247,4 +250,80 @@ test('no-decision point states the absence of decision with its reason, no vote 
   assert.deepEqual([p.kind, p.vote, p.status, p.reason], ['no-decision', null, null, 'Quorum insuffisant']);
   const row = notificationContent(docs).rows.find((x) => x.label === '02');
   assert.equal(row.result, 'Aucune décision (motif : Quorum insuffisant).');
+});
+
+// ---- Letter-level cases of the ticket (115) ----
+const statusOf = (d, holder, label) => { const p = point(notificationDocuments(d, holder, OPTS), label); return [p.vote, p.status]; };
+
+test('a ballot replaced by a linked revote is ignored; statuses follow the operative ballot', () => {
+  let d = vote(setup(), 'r1', { h1: 'pour', h2: 'pour', h4: 'contre', h5: 'abstention' });
+  assert.deepEqual(statusOf(d, 'h4', '01'), ['contre', 'opposant']);
+  const first = d.ballots.items[0];
+  let draft = startRevote(d, first.id).draft;
+  draft = setChoice(draft, 'h4', 'pour');
+  draft = setChoice(draft, 'h5', 'contre');
+  const r = recordLinkedBallot(d, draft, { linkedTo: first.id, operative: 'new', reason: 'Vote à refaire' }, { now: NOW });
+  assert.equal(r.ok, true, r.error);
+  d = r.dossier;
+  assert.deepEqual(statusOf(d, 'h4', '01'), ['pour', null]);
+  assert.deepEqual(statusOf(d, 'h5', '01'), ['contre', 'opposant']);
+});
+
+test('competing resolutions each get their own outcome and the holder\'s own status', () => {
+  let d = setup();
+  d.resolutions.items[0].competitionId = 'c1';
+  d.resolutions.items[1].competitionId = 'c1';
+  d = vote(d, 'r1', { h1: 'pour', h2: 'pour', h4: 'pour', h5: 'contre' });
+  d = vote(d, 'r2', { h1: 'contre', h2: 'contre', h4: 'pour', h5: 'contre' });
+  const docs = notificationDocuments(d, 'h4', OPTS);
+  assert.deepEqual([point(docs, '01').outcome, point(docs, '01').status], ['Résolution adoptée', null]);
+  assert.deepEqual([point(docs, '02').outcome, point(docs, '02').status], ['Résolution rejetée', 'opposant']);
+});
+
+test('a correspondence « pour » on a non-amended resolution counts as pour, not défaillant', () => {
+  let d = published(setup());
+  const f = addForm(d.correspondence, d, { holderId: 'h3', receivedOn: '2026-03-05', channel: 'post', resolutionId: 'r1', round: 1, choice: 'pour' });
+  assert.equal(f.ok, true, f.error);
+  d = { ...d, correspondence: f.correspondence };
+  d = vote(d, 'r1', { h1: 'pour', h2: 'pour', h4: 'contre', h5: 'abstention' });
+  assert.deepEqual(statusOf(d, 'h3', '01'), ['pour', null]);
+});
+
+test('a holder split before any ballot: both holders get correct statuses on later ballots', () => {
+  let d = setup();
+  d.register = { ...d.register, holders: d.register.holders.map((h) => (h.id === 'h4' ? { ...h, lots: ['4', '40'] } : h)) };
+  const r = applyRestrictedEdit(d, restrictedDraft(d.register), { holderId: 'h4', lots: ['40'], name: 'Acheteur', address: '', weights: { [KEY]: '40' } });
+  assert.equal(r.ok, true, JSON.stringify(r.errors));
+  d = r.dossier;
+  const newId = d.register.holders.find((h) => h.name === 'Acheteur').id;
+  d.attendance = setEntry(d.attendance, newId, { status: 'present' });
+  d = vote(d, 'r1', { h1: 'pour', h2: 'pour', h4: 'contre', h5: 'abstention', [newId]: 'pour' });
+  assert.deepEqual(statusOf(d, 'h4', '01'), ['contre', 'opposant']);
+  assert.deepEqual(statusOf(d, newId, '01'), ['pour', null]);
+  assert.deepEqual(statusOf(d, 'h3', '01'), ['absent', 'defaillant']);
+});
+
+test('PV cross-check on council candidates and a passerelle second round', () => {
+  const d = councilDossier();
+  const docs = allNotificationDocuments(d, OPTS);
+  const pv = buildMinutes(d);
+  const council = pv.items.find((i) => i.council).council;
+  assert.equal(council.candidates.length, 2);
+  for (const c of council.candidates) {
+    const mine = (x) => x.holder && point(x, '01').candidates.find((k) => k.name === c.name);
+    const names = (status) => docs.filter((x) => mine(x).status === status).map((x) => x.holder.name).sort();
+    assert.deepEqual(names('opposant'), c.ballot.namedOpposition.holders.map((h) => h.name).sort(), `opposants ${c.name}`);
+    const absent = docs.filter((x) => mine(x).vote === 'absent').map((x) => x.holder.name);
+    assert.deepEqual(names('defaillant'), [...absent, ...c.ballot.defaillants.map((h) => h.name)].sort(), `défaillants ${c.name}`);
+  }
+  // Passerelle: the PV's second round is the one the letter follows.
+  let p = setup();
+  p.resolutions.items[0].rule = 'art25';
+  p = vote(p, 'r1', { h1: 'pour', h2: 'pour', h4: 'contre', h5: 'contre' });
+  let draft = startSecondRound(p, 'r1').draft;
+  for (const [h, c] of Object.entries({ h1: 'pour', h2: 'pour', h4: 'contre', h5: 'pour' })) draft = setChoice(draft, h, c);
+  p = recordBallot(p, confirmCollege(draft), { now: NOW }).dossier;
+  const second = buildMinutes(p).items.filter((i) => i.ballot && i.round === 2)[0].ballot;
+  const pdocs = allNotificationDocuments(p, OPTS);
+  assert.deepEqual(pdocs.filter((x) => point(x, '01').status === 'opposant').map((x) => x.holder.name).sort(), second.namedOpposition.holders.map((h) => h.name).sort());
 });

@@ -19,7 +19,6 @@ export const CLOSING = CONVOCATION_CLOSING;
 
 export const NOT_RECORDED = 'Aucun vote enregistré';
 export const INFORMATION_ONLY = 'Point d\'information, sans vote';
-export const DETAIL_NOT_LISTED = 'Résultat détaillé non repris dans cette lettre.';
 export const CANDIDATE_OUTCOMES = {
   elected: 'Élu(e)', 'not-elected': 'Non élu(e)',
   adopted: 'Majorité requise atteinte', rejected: 'Majorité requise non atteinte',
@@ -98,7 +97,7 @@ export function notificationContent(docs) {
     else if (p.kind === 'dismissed') result = p.withdrawal;
     else if (p.kind === 'no-decision') result = noDecisionLine(p.reason);
     else if (p.kind === 'none' || p.kind === 'council') result = NOT_RECORDED;
-    else result = DETAIL_NOT_LISTED;
+    else result = '';
     return [{ label: p.printLabel, title: p.title, result, vote: p.vote ? voteLabel(p.vote, form) : '', status: statusLabel(p.status, form), concerned: p.status !== null }];
   });
   const block = docs.formal ? formalBlock(form) : null;
