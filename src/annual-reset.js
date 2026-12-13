@@ -7,6 +7,7 @@ import { createEmptyCorrespondence } from './correspondence.js';
 import { createEmptyPublications } from './publications.js';
 import { createEmptyMinutes } from './minutes.js';
 import { createEmptyCouncil } from './council.js';
+import { nf } from './vote-wording.js';
 
 export function applyAnnualReset(dossier) {
   const d = structuredClone(dossier);
@@ -46,7 +47,7 @@ export function findLiteralValues(text, holderNames = []) {
   return found;
 }
 
-const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
+const plural = (n, one, many) => `${nf(n)} ${n > 1 ? many : one}`;
 
 // What survives and what is cleared, for the confirmation preview.
 export function previewAnnualReset(dossier) {

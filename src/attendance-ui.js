@@ -1,4 +1,5 @@
 // Opening attendance panel. Logic lives in attendance.js.
+import { nf } from './vote-wording.js';
 import { setEntry, setBlankProxyAllocator, mandateWarnings, acknowledgeWarning, openingTotals } from './attendance.js';
 
 const $ = (id) => document.getElementById(id);
@@ -56,13 +57,13 @@ export function initAttendanceUi(ctx) {
     $('attendance-allocator').value = att.blankProxyAllocator;
     if (!reg.holders.length) return;
     const head = table.createTHead().insertRow();
-    for (const t of ['Copropriétaire', ...reg.keys, 'Présence', 'Mandataire']) head.append(el('th', { textContent: t }));
+    for (const t of ['Copropriétaire', ...reg.keys, 'Présence', 'Mandataire']) head.append(el('th', { textContent: t, className: reg.keys.includes(t) ? 'num' : '' }));
     const body = table.createTBody();
     for (const h of reg.holders) {
       const entry = att.entries[h.id];
       const tr = body.insertRow();
       tr.dataset.holder = h.id;
-      tr.append(el('td', { textContent: h.name }), ...reg.keys.map((k) => el('td', { textContent: String(h.weights[k]) })));
+      tr.append(el('td', { textContent: h.name }), ...reg.keys.map((k) => el('td', { textContent: nf(h.weights[k]), className: 'num' })));
       const sel = el('select', { className: 'att-status' });
       for (const [v, label] of Object.entries(STATUS_LABELS)) sel.append(el('option', { value: v, textContent: label }));
       sel.value = entry ? entry.status : 'absent';
@@ -70,7 +71,7 @@ export function initAttendanceUi(ctx) {
       tr.append(el('td', {}, sel), proxyCell(h, entry, d));
     }
     const t = openingTotals(att, reg);
-    const line = (label, b) => `${label} : ${b.count} copropriétaire(s) ; ` + reg.keys.map((k) => `${k} ${b.weights[k]}`).join(' ; ');
+    const line = (label, b) => `${label} : ${nf(b.count)} copropriétaire(s) ; ` + reg.keys.map((k) => `${k} ${nf(b.weights[k])}`).join(' ; ');
     const totals = $('attendance-totals');
     totals.replaceChildren(...[
       line('Présents', t.present), line('Représentés', t.represented), line('Absents', t.absent),

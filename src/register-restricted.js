@@ -2,6 +2,7 @@
 // Pure, no DOM, no storage. Totals per key never change; linked data stays with the original holder.
 import { MAX_WEIGHT, validateRegister } from './register.js';
 import { usedHolderNumbers } from './register-edit.js';
+import { nf } from './vote-wording.js';
 
 export function restrictedDraft(register) {
   return register.holders.map((h) => ({ id: h.id, name: h.name, address: h.address ?? '' }));
@@ -56,7 +57,7 @@ export function applyRestrictedEdit(dossier, rows, split) {
       for (const k of reg.keys) {
         const w = parseWeight(split.weights?.[k]);
         if (w === null) fail(`tantièmes « ${k} » invalides : « ${String(split.weights?.[k] ?? '').trim()} » (entier positif ou nul attendu).`);
-        else if (w > orig.weights[k]) fail(`tantièmes « ${k} » : ${w} dépasse les ${orig.weights[k]} du copropriétaire.`);
+        else if (w > orig.weights[k]) fail(`tantièmes « ${k} » : ${nf(w)} dépasse les ${nf(orig.weights[k])} du copropriétaire.`);
         else moved[k] = w;
       }
       if (ok) {

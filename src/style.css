@@ -95,3 +95,7 @@ body[data-view="preparation"] .meeting-session-only { display: none; }
 .register-edit-dialog .re-split { border: 1px solid #888; padding: .4rem .8rem; margin: .5rem 0; }
 .register-edit-dialog .re-split-field { display: block; margin: .25rem 0; }
 .register-edit-dialog .re-split-field input[type="text"] { width: 12rem; }
+
+/* Ticket 94: numeric table columns (tantièmes, counts) are right-aligned with tabular figures. */
+th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#attendance-totals, #register-summary, .re-totals { font-variant-numeric: tabular-nums; }
