@@ -15,6 +15,7 @@ Ticket and epic numbers refer to GitHub issues.
 - [Ballots and rules](#ballots-and-rules)
 - [Minutes (PV) and printing](#minutes-pv-and-printing)
 - [Liasse de convocation](#liasse-de-convocation)
+- [Screen styling](#screen-styling)
 - [Backup, saving and annual reset](#backup-saving-and-annual-reset)
 - [Testing](#testing)
 - [Direct file opening (`file://`)](#direct-file-opening-file)
@@ -149,6 +150,12 @@ preparation) can change the register. Pure logic in `src/register-restricted.js`
 (`restrictedDraft`, `applyRestrictedEdit`, `splitPreview`), DOM in
 `src/register-ui.js`. Tests: `tests/unit/register-restricted.test.js`,
 `tests/e2e/register-edit.test.js`. (Ticket 70, epic #65.)
+
+### Number formatting on screen (ticket 94)
+
+- `nf()` in `src/vote-wording.js` is the only helper: `Intl` fr-FR grouping with a narrow no-break space (U+202F), « 5 336 ». Use it for every tantième or owner count rendered on screen: attendance table and summary, register preview/table/edit dialogs (totals, split preview), ballot dialog (weights column, calculation lines, history, recorded-ballot text), register replacement effects and annual-reset preview counts.
+- Numeric table cells and headers carry the class `num` (right-aligned, `tabular-nums`, one commented block at the end of `style.css`). Editable inputs (`.re-weight`, split weights) keep raw digits so typing and parsing are unaffected.
+- Unchanged on purpose: CSV export, JSON backup, `describeEvent` (feeds the PV, so a printout), printouts and error messages that echo raw user input. Tests: `tests/unit/number-format.test.js`, and the attendance summary check in `tests/e2e/attendance.test.js`.
 
 ## Preparation and publication
 
@@ -318,13 +325,14 @@ address) and a « Syndic » fieldset (`dossier.syndic`: `name`, `email`, `addres
 details gain `meeting.consultationText` (ticket 91; edited in « Assemblée
 générale » next to the annexes, id `meeting-consultation`, prefilled with the sentence
 on the 6e jour ouvré: `DEFAULT_CONSULTATION_TEXT` in `src/dossier.js`; empty omits
-the liasse section; reset to the default by the annual reset; read-only in the AG
-view). It used to be `syndic.consultationText`: `validateDossier` copies a legacy
+the liasse section; reset to the default by the annual reset; hidden in the AG
+view through the `meeting-preparation-only` class, still printed in the liasse). It used to be `syndic.consultationText`: `validateDossier` copies a legacy
 syndic value into the meeting when the meeting has none, and drops the old key (no
 schema bump; a non-string value is an error). The meeting details also gain `meeting.type` (`'ordinaire'` default or `'extraordinaire'`) and
 `meeting.annexes` (multi-line, one document per line, a line starting with `-`
-is a sub-item); both are read-only (the select disabled) in « Assemblée
-générale ». The notified snapshot freezes `header.meetingType` and each item's
+is a sub-item); the type select is disabled in « Assemblée générale », and
+the annexes label (`#meeting-annexes`) is hidden there through the
+`meeting-preparation-only` class (ticket 98; still printed in the liasse). The notified snapshot freezes `header.meetingType` and each item's
 `kind` (`null` when ordinary); `validatePublications` defaults a missing
 `meetingType` to `'ordinaire'` and a missing `kind` to `null` (stored snapshots
 keep loading) and rejects wrong types; the syndic and the annexes are live data
@@ -441,6 +449,41 @@ liasse preview. Tests: `tests/unit/liasse.test.js` (building),
 `tests/e2e/liasse-mailin.test.js` (content, struck rows, 30-row print with
 repeated header and unsplit rows); `tests/e2e/liasse.test.js` now expects three
 printed pages for the mail-in form. (Ticket 81, epic #76.)
+
+## Screen styling
+
+**Visual foundation (ticket 93, epic #89).** `src/style.css` starts with a
+`:root` block of tokens (accent blue `#3a63a8`, success, danger, warning,
+greys, radius, spacing); no literal colour may appear outside those
+declarations (`tests/unit/style-tokens.test.js` enforces it). The old rules keep
+their place, now using tokens. Everything new sits in one `@media screen`
+block at the end of the file, because the agenda, minutes and liasse previews
+are printed from the same page: never add an unscoped generic rule (`button`,
+`h2`, `table`, `body > section`...) to `style.css`; add it to that block.
+Printouts are therefore unchanged.
+
+- **Buttons.** Secondary is the default `button`. Add `btn-primary` (one per area: publish, record a vote, « Saisir le formulaire de vote... », export, saves in dialogs) or `btn-danger` (delete, dismiss, annual reset, register replacement) next to the existing class, never instead of it. `btn-arrow` marks the compact up/down buttons: text `↑`/`↓`, with `aria-label` and `title` « Monter »/« Descendre » (tests find them by class). The note after a disabled « Supprimer » is a `p.res-delete-locked.res-hint` on its own line.
+- **Forms.** Inputs, selects and textareas share padding and a 2.25 rem minimum height. Textareas are `display: block`, so they sit below their label. Fieldset legends are floated full width to look like `h2`. Short fields go in a `div.field-grid` (two columns); `field-wide` spans both columns, `field-action` is a full-row button, `field-check` aligns a checkbox with its neighbour. The « Assemblée générale » fieldset (including the consultation text moved there by #91) is one grid shared by the Préparation and AG views; the session-only fields are hidden by the existing `.meeting-session-only` rule, which leaves the remaining pairs aligned.
+- **CSV format hint.** `#register-format-hint` is inside `<details id="register-format">`, closed by default; `register.test.js` opens it before checking visibility.
+- **Insert rows.** `.res-insert-row` buttons are borderless and transparent but keep AA text colour; they gain a border and accent on hover and keyboard focus.
+- **Sticky menu.** `#main-nav` is `position: sticky; top: 0` over the page colour. `html { scroll-padding-top }` keeps hash links and `scrollIntoView` targets below it (test: `tests/e2e/visual-foundation.test.js`).
+- **Layout.** Body is 64 rem wide on a light grey page; top-level sections, form fieldsets and `.resolution` cards are white cards. Dialogs reuse the same button and form rules. Focus: `:focus-visible` outline of 3 px accent on every control. Phase badge: white on `--warning-badge` (7:1), inverted on the active tab.
+- **Tests.** `Firefox.click` (tests/e2e/firefox.js) centres the element before clicking: Marionette treats an element under the sticky menu as in view and the click would be intercepted.
+- Number formatting and numeric column alignment belong to ticket #94.
+
+### Resolution cards (ticket 95)
+
+- **Module.** `src/resolution-status.js` (pure, display only): `resolutionBadges(resolution, ballots, { preparing })` and `ballotBadges(ballot)` return `{ id, label, tone }`. `decidingEntry()` picks the deciding ballot like the minutes do (not replaced by a linked ballot, not a first round shown inside a « sans décision » entry, latest wins, so a second vote overrides the first). `mountResolutions` takes `getBallots()` (wired in `app.js`).
+- **Card header.** `.res-header` holds `h3.res-number` (text unchanged: « Résolution N (numéro provisoire) », the provisional part in `.res-provisional`, small and muted), `.res-head-title` (live copy of the title input) and `.res-badges`. Badges are `span.badge.badge-<tone>.res-badge-<id>` with `data-status`. Tones reuse the palette tokens (soft background + strong text, AA contrast); the word is always present.
+- **Status mapping.**
+  - Préparation: the `completion` label (Brouillon, Prête, Terminée, Écartée), plus « Information (sans vote) » for an information point. No outcome is shown.
+  - Assemblée générale: Écartée if dismissed; « Information (sans vote) » for an information point; the deciding entry otherwise: « Sans décision », « Adoptée » or « Rejetée » (a no-expressed-votes rejection is « Rejetée »), followed by « Forcée » when the ballot carries an override and « Corrigée » when it has `revisions`. No ballot yet: the `completion` label.
+  - Decision taken (conservative): council resolutions (`kind: 'council'`) have one ballot per candidate and a review, so the card keeps its `completion` label instead of an outcome.
+  - The « Forcée » badge is interface-only, like the override flag itself; the minutes are unchanged.
+- **Aperçu.** `details.res-preview`, closed by default; the ids of the opened ones are kept in a `Set` of `mountResolutions`, so the state survives `render()`.
+- **Vote results.** Each operative ballot line (`.ballot-recorded`) starts with `.ballot-badge` outcome badges. The figures keep the `vote-wording.js` text; each `.ballot-result-line` is split into `.ballot-result-label` (up to the colon) and `.ballot-result-figures` for a two-column grid. Its `textContent` is the same string as before.
+- **Frames.** Group head and section heading restyled in the screen block.
+- **Tests.** `tests/e2e/resolution-cards.test.js` (badges in both views, aligned figures, Aperçu across re-renders).
 
 ## Backup, saving and annual reset
 

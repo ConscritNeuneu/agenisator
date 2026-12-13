@@ -17,7 +17,7 @@
   <section id="save-problem" role="alert" tabindex="-1" hidden>
     <p id="save-problem-text"></p>
     <p>Vos modifications restent affichées mais ne sont pas enregistrées.</p>
-    <button id="save-retry" type="button">Réessayer l'enregistrement</button>
+    <button id="save-retry" class="btn-primary" type="button">Réessayer l'enregistrement</button>
     <button id="save-export" type="button">Exporter mes modifications (JSON)</button>
     <button id="save-reload" type="button">Recharger le dossier enregistré</button>
   </section>
@@ -25,7 +25,7 @@
   <section id="publication-section" data-views="preparation">
     <h2>Publication de l'ordre du jour</h2>
     <label>Date de notification <input class="pub-date" type="text" data-fr="date"></label>
-    <button class="pub-publish" type="button">Publier l'ordre du jour</button>
+    <button class="pub-publish btn-primary" type="button">Publier l'ordre du jour</button>
     <p class="pub-message" aria-live="polite"></p>
     <p class="pub-drafts-note" hidden></p>
     <p class="pub-current"></p>
@@ -36,35 +36,41 @@
   <form id="dossier-form" autocomplete="off" data-views="immeuble preparation assemblee">
     <fieldset data-views="immeuble">
       <legend>Immeuble</legend>
+      <div class="field-grid">
       <label>Nom de l'immeuble <input id="building-name" name="building.name" type="text"></label>
       <label>Adresse <input id="building-address" name="building.address" type="text"></label>
       <label>Lieu habituel des assemblées <input id="building-preferred-place" name="building.preferredPlace" type="text"></label>
       <label>Hôte habituel <input id="building-preferred-host" name="building.preferredHost" type="text"></label>
-      <label>Adresse postale par défaut (une ligne par ligne d'adresse ; utilisée pour les copropriétaires sans adresse et pour le syndic) <textarea id="building-default-address" name="building.defaultAddress" rows="3"></textarea></label>
+      <label class="field-wide">Adresse postale par défaut (une ligne par ligne d'adresse ; utilisée pour les copropriétaires sans adresse et pour le syndic) <textarea id="building-default-address" name="building.defaultAddress" rows="3"></textarea></label>
+      </div>
     </fieldset>
     <fieldset data-views="immeuble" id="syndic-fieldset">
       <legend>Syndic</legend>
+      <div class="field-grid">
       <label>Nom du syndic <input id="syndic-name" name="syndic.name" type="text"></label>
       <label>Courriel <input id="syndic-email" name="syndic.email" type="text"></label>
-      <label>Adresse du syndic (vide : adresse postale par défaut) <textarea id="syndic-address" name="syndic.address" rows="3"></textarea></label>
-      <label><input id="syndic-volunteer" name="syndic.volunteer" type="checkbox"> Syndic bénévole</label>
+      <label class="field-wide">Adresse du syndic (vide : adresse postale par défaut) <textarea id="syndic-address" name="syndic.address" rows="3"></textarea></label>
+      <label class="field-check"><input id="syndic-volunteer" name="syndic.volunteer" type="checkbox"> Syndic bénévole</label>
       <label>Fait à (ville, facultatif) <input id="syndic-sent-from" name="syndic.sentFrom" type="text"></label>
+      </div>
     </fieldset>
     <fieldset data-views="preparation assemblee">
       <legend>Assemblée générale</legend>
+      <div class="field-grid">
       <label>Date <input id="meeting-date" name="meeting.date" type="text" data-fr="date"></label>
       <label>Lieu <input id="meeting-place" name="meeting.place" type="text"></label>
       <label>Hôte <input id="meeting-host" name="meeting.host" type="text"></label>
       <label>Heure de convocation <input id="meeting-opening" name="meeting.openingTime" type="text" data-fr="time"></label>
       <label class="meeting-session-only">Heure d'ouverture de la séance <input id="meeting-session-opened" name="meeting.sessionOpenedAt" type="text" data-fr="time"></label>
-      <button type="button" id="meeting-session-now" class="meeting-session-only">Maintenant</button>
       <label class="meeting-session-only">Heure de clôture <input id="meeting-closing" name="meeting.closingTime" type="text" data-fr="time"></label>
+      <button type="button" id="meeting-session-now" class="meeting-session-only field-action">Maintenant</button>
       <label>Exercice comptable <input id="meeting-accounting-year" name="meeting.accountingYear" type="number" min="1900" max="2200" step="1"></label>
-      <label>Titre courant (pied de page des impressions) <input id="meeting-running-title" name="meeting.runningTitle" type="text"></label>
       <label>Année du budget <input id="meeting-budget-year" name="meeting.budgetYear" type="number" min="1900" max="2200" step="1"></label>
       <label>Type d'assemblée <select id="meeting-type" name="meeting.type"><option value="ordinaire">Ordinaire</option><option value="extraordinaire">Extraordinaire</option></select></label>
-      <label>Documents annexés à la convocation (un par ligne ; une ligne commençant par « - » est un sous-élément de la ligne précédente) <textarea id="meeting-annexes" name="meeting.annexes" rows="4"></textarea></label>
-      <label>Consultation des pièces justificatives <textarea id="meeting-consultation" name="meeting.consultationText" rows="3"></textarea></label>
+      <label class="field-wide">Titre courant (pied de page des impressions) <input id="meeting-running-title" name="meeting.runningTitle" type="text"></label>
+      <label class="field-wide meeting-preparation-only">Documents annexés à la convocation (un par ligne ; une ligne commençant par « - » est un sous-élément de la ligne précédente) <textarea id="meeting-annexes" name="meeting.annexes" rows="4"></textarea></label>
+      <label class="field-wide meeting-preparation-only">Consultation des pièces justificatives <textarea id="meeting-consultation" name="meeting.consultationText" rows="3"></textarea></label>
+      </div>
     </fieldset>
   </form>
 
@@ -73,14 +79,15 @@
     <p id="register-review" role="alert" hidden>Registre conservé de l'année précédente : relisez-le (propriétaires, lots, tantièmes) ou importez-en un nouveau avant de l'utiliser.
       <button id="register-review-done" type="button">J'ai relu le registre</button></p>
     <label>Importer un registre (CSV, séparateur « ; ») <input id="register-file" type="file" accept=".csv,text/csv"></label>
-    <p id="register-format-hint" class="register-format-hint">Format attendu : fichier CSV encodé en UTF-8, séparateur point-virgule (;), une ligne par copropriétaire, lots séparés par des virgules, colonnes « Adresse » (lignes séparées par $) puis « Commentaire » facultatives, dans cet ordre, une colonne d'entiers par clé de tantièmes ; la colonne « Tantièmes Généraux » est obligatoire. Avec un registre vide, « Exporter le registre (CSV) » fournit un modèle à remplir (en-têtes seuls, refusé tel quel à l'import : aucun copropriétaire).</p>
+    <details id="register-format" class="register-format"><summary>Format attendu</summary>
+      <p id="register-format-hint" class="register-format-hint">Fichier CSV encodé en UTF-8, séparateur point-virgule (;), une ligne par copropriétaire, lots séparés par des virgules, colonnes « Adresse » (lignes séparées par $) puis « Commentaire » facultatives, dans cet ordre, une colonne d'entiers par clé de tantièmes ; la colonne « Tantièmes Généraux » est obligatoire. Avec un registre vide, « Exporter le registre (CSV) » fournit un modèle à remplir (en-têtes seuls, refusé tel quel à l'import : aucun copropriétaire).</p></details>
     <section id="register-preview" hidden aria-live="polite">
       <h3>Aperçu de l'import</h3>
       <p id="register-summary"></p>
       <div id="register-errors" hidden><strong>Erreurs</strong><ul id="register-error-list"></ul></div>
       <ul id="register-warning-list"></ul>
       <ul id="register-effects"></ul>
-      <button id="register-confirm" type="button">Remplacer le registre</button>
+      <button id="register-confirm" class="btn-danger" type="button">Remplacer le registre</button>
       <button id="register-cancel" type="button">Annuler</button>
     </section>
     <button id="register-export" type="button">Exporter le registre (CSV)</button>
@@ -96,7 +103,7 @@
     <div class="corr-body">
       <p>Les formulaires reçus sont enregistrés tels quels ; leur prise en compte dans un scrutin est décidée séparément.</p>
       <label>Copropriétaire <select class="corr-holder"></select></label>
-      <button class="corr-add" type="button">Saisir le formulaire de vote…</button>
+      <button class="corr-add btn-primary" type="button">Saisir le formulaire de vote…</button>
       <p class="corr-error" role="alert"></p>
       <table><thead><tr><th>Copropriétaire</th><th>Tour</th><th>Reçu le</th><th>Canal</th><th>Réponses</th><th>Délai</th><th></th></tr></thead>
       <tbody class="corr-list"></tbody></table>
@@ -141,7 +148,7 @@
       <ul id="ballot-calc"></ul>
       <p><label>Heure du vote <input id="ballot-time" class="vote-time" type="text" data-fr="time"></label> <span id="ballot-time-nudge" class="time-nudge" hidden></span></p>
       <p id="ballot-error" role="alert"></p>
-      <button id="ballot-record" type="button">Enregistrer le scrutin</button>
+      <button id="ballot-record" class="btn-primary" type="button">Enregistrer le scrutin</button>
       <button id="ballot-cancel" type="button">Annuler</button>
       <p id="ballot-cancel-confirm" hidden>Abandonner le scrutin en cours ? Les choix saisis seront perdus.
         <button id="ballot-cancel-yes" type="button">Oui, abandonner</button>
@@ -232,14 +239,14 @@
 
   <section id="backup-section" data-views="sauvegarde">
     <h2>Sauvegarde</h2>
-    <button id="export-button" type="button">Exporter le dossier (JSON)</button>
+    <button id="export-button" class="btn-primary" type="button">Exporter le dossier (JSON)</button>
     <label>Restaurer un dossier <input id="import-file" type="file" accept=".json,application/json"></label>
   </section>
 
   <section id="reset-section" data-views="sauvegarde">
     <h2>Réinitialisation annuelle</h2>
     <p>Prépare l'assemblée suivante : conserve l'immeuble, le registre (à relire) et les résolutions récurrentes, et efface tout ce qui concerne l'assemblée passée.</p>
-    <button id="reset-open" type="button">Préparer la réinitialisation annuelle</button>
+    <button id="reset-open" class="btn-danger" type="button">Préparer la réinitialisation annuelle</button>
     <section id="reset-preview" hidden aria-live="polite">
       <h3>Aperçu de la réinitialisation</h3>
       <h4>Conservé</h4><ul id="reset-retained"></ul>
@@ -248,7 +255,7 @@
       <div id="reset-preview-flags-box" hidden><h4>Valeurs littérales à vérifier dans les textes conservés</h4><ul id="reset-preview-flags"></ul></div>
       <p>Exportez d'abord le dossier (JSON) : sa restauration ramène tout ce qui est effacé.</p>
       <button id="reset-export" type="button">Exporter d'abord le dossier actuel</button>
-      <button id="reset-confirm" type="button">Confirmer la réinitialisation</button>
+      <button id="reset-confirm" class="btn-danger" type="button">Confirmer la réinitialisation</button>
       <button id="reset-cancel" type="button">Annuler</button>
     </section>
     <section id="reset-instructions" hidden>

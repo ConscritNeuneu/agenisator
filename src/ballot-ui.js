@@ -8,7 +8,8 @@ import { votingArticleOf } from './rules.js';
 import { numberResolutions } from './resolutions.js';
 import { createDialog } from './dialog.js';
 import { summarize } from './pv.js';
-import { cardVoteLines } from './vote-wording.js';
+import { cardVoteLines, nf } from './vote-wording.js';
+import { ballotBadges } from './resolution-status.js';
 import { clock } from './util.js';
 import { passerelleStatus, skipPasserelle, selectForPasserelle, firstRoundOf } from './passerelle.js';
 import {
@@ -29,12 +30,12 @@ const OUTCOME_LABELS = {
 function calcLines(c, draft) {
   if (!c.valid) return [`Calcul impossible : ${c.errors.map((e) => e.code).join(', ')}.`];
   const lines = [
-    `Clé : ${c.key.name} ; collège effectif : ${c.N} copropriétaire(s), T = ${c.T}.`,
-    `Votants : ${c.V} ; pour : ${c.p} copropriétaire(s), P = ${c.P} ; contre : C = ${c.C} ; abstentions : ${c.abstentionWeight}.`,
+    `Clé : ${c.key.name} ; collège effectif : ${nf(c.N)} copropriétaire(s), T = ${nf(c.T)}.`,
+    `Votants : ${nf(c.V)} ; pour : ${nf(c.p)} copropriétaire(s), P = ${nf(c.P)} ; contre : C = ${nf(c.C)} ; abstentions : ${nf(c.abstentionWeight)}.`,
   ];
-  if (c.art22.applied) lines.push(`Article 22 : la voix du copropriétaire ${c.art22.holderId} est réduite à ${c.art22.effectiveWeight}.`);
+  if (c.art22.applied) lines.push(`Article 22 : la voix du copropriétaire ${c.art22.holderId} est réduite à ${nf(c.art22.effectiveWeight)}.`);
   for (const t of Object.values(c.thresholds)) {
-    if (t.lhs !== undefined && t.rhs !== undefined) lines.push(`Seuil ${t.test} : ${t.lhs} ${t.op ?? '='} ${t.rhs} — ${t.met ? 'atteint' : 'non atteint'}.`);
+    if (t.lhs !== undefined && t.rhs !== undefined) lines.push(`Seuil ${t.test} : ${nf(t.lhs)} ${t.op ?? '='} ${nf(t.rhs)} — ${t.met ? 'atteint' : 'non atteint'}.`);
     else lines.push(`Seuil ${t.test} : ${t.met ? 'atteint' : 'non atteint'}.`);
   }
   if (c.status === 'incomplete') lines.push(`${c.unentered.length} choix non saisi(s) (différent d'une abstention).`);
@@ -176,7 +177,7 @@ export function initBallotUi(ctx) {
       sel.value = e.choice ?? '';
       sel.addEventListener('change', () => setDraft(setChoice(draft, e.holderId, sel.value || null)));
       tr.append(
-        el('td', { textContent: e.name }), el('td', { textContent: String(e.weight) }),
+        el('td', { textContent: e.name }), el('td', { textContent: nf(e.weight), className: 'num' }),
         el('td', {}, college), el('td', {}, part),
         el('td', { textContent: e.reason + (e.overridden ? ' (modifié)' : '') }), el('td', {}, sel),
       );
@@ -240,7 +241,7 @@ export function initBallotUi(ctx) {
     if (b.linkedTo) box.append(el('p', { textContent: `Scrutin lié au ${b.linkedTo} : ${b.linkReason}` }));
     if (b.revisions?.length) {
       const hist = el('ol', { className: 'ballot-history' });
-      for (const r of b.revisions) hist.append(el('li', { textContent: `Version précédente (corrigée le ${r.correctedAt.slice(0, 16).replace('T', ' ')}, motif : ${r.reason}) : P = ${r.calculation.P}, C = ${r.calculation.C}, ${r.adopted ? 'adoptée' : 'rejetée'}` }));
+      for (const r of b.revisions) hist.append(el('li', { textContent: `Version précédente (corrigée le ${r.correctedAt.slice(0, 16).replace('T', ' ')}, motif : ${r.reason}) : P = ${nf(r.calculation.P)}, C = ${nf(r.calculation.C)}, ${r.adopted ? 'adoptée' : 'rejetée'}` }));
       box.append(el('p', { textContent: 'Historique des corrections' }), hist);
     }
     return box;
@@ -335,7 +336,7 @@ export function initBallotUi(ctx) {
 
   function ballotText(b) {
     const outcome = b.adopted ? 'Adoptée' : (OUTCOME_LABELS[b.outcome] === 'Adoptée' ? 'Rejetée' : OUTCOME_LABELS[b.outcome] ?? b.outcome);
-    return `${b.time}${b.candidateName ? ` — ${b.candidateName}` : ''}${b.round === 2 ? ' (second vote)' : ''} — ${outcome} (P = ${b.calculation.P}, C = ${b.calculation.C}, T = ${b.calculation.T})`;
+    return `${b.time}${b.candidateName ? ` — ${b.candidateName}` : ''}${b.round === 2 ? ' (second vote)' : ''} — ${outcome} (P = ${nf(b.calculation.P)}, C = ${nf(b.calculation.C)}, T = ${nf(b.calculation.T)})`;
   }
 
   // Fills the vote area of one resolution card: vote button, recorded results, passerelle controls.
@@ -368,7 +369,12 @@ export function initBallotUi(ctx) {
     for (const b of recorded) {
       if (b.kind === 'council-review') row.append(el('span', { className: 'ballot-recorded', textContent: ` ${b.time} — revue des sièges (${b.entries.filter((e) => e.elected).length} élu(s))` }));
       else if (b.kind === 'ballot') {
-        const line = el('span', { className: 'ballot-recorded', textContent: ` ${ballotText(b)}` });
+        const line = el('span', { className: 'ballot-recorded' });
+        // Outcome badges first (operative ballots only), then the recorded line and the figures.
+        if (b.operative !== false) {
+          for (const x of ballotBadges(b)) line.append(el('span', { className: `badge badge-${x.tone} ballot-badge ballot-badge-${x.id}`, textContent: x.label }), ' ');
+        }
+        line.append(` ${ballotText(b)}`);
         if (b.override) line.append(el('span', { className: 'override-flag', textContent: ' [Résultat forcé]' }));
         if (r.completion === 'dismissed') { row.classList.add('ballot-dismissed'); line.append(el('span', { className: 'ballot-dismissed-flag', textContent: ' [scrutin écarté]' })); }
         if (b.operative === false) line.append(el('span', { className: 'not-operative', textContent: ' [non retenu]' }));
@@ -376,7 +382,13 @@ export function initBallotUi(ctx) {
         // Result wording under operative ballots only, from the recorded snapshot.
         if (b.operative !== false) {
           const box = el('span', { className: 'ballot-result' });
-          for (const l of cardVoteLines(summarize(b))) box.append(el('span', { className: `ballot-result-line ballot-result-${l.key}`, textContent: l.text }));
+          // Same wording as before; the label before the colon is a separate cell so the figures align.
+          for (const l of cardVoteLines(summarize(b))) {
+            const at = l.text.indexOf(' : ');
+            box.append(el('span', { className: `ballot-result-line ballot-result-${l.key}` },
+              el('span', { className: 'ballot-result-label', textContent: l.text.slice(0, at + 2) }), ' ',
+              el('span', { className: 'ballot-result-figures', textContent: l.text.slice(at + 3) })));
+          }
           row.append(box);
         }
       } else if (b.kind === 'no-decision') {
@@ -439,7 +451,7 @@ export function initBallotUi(ctx) {
     if (entry.state === 'needs-selection') {
       box.append(act('passerelle-select', 'Sélectionner ce candidat', () => selectForPasserelle(ctx.getDossier(), r.id, reason.value)));
     }
-    box.append(reason, act('passerelle-skip', 'Écarter le second vote', () => skipPasserelle(ctx.getDossier(), r.id, reason.value, { candidateId })));
+    box.append(reason, act('passerelle-skip btn-danger', 'Écarter le second vote', () => skipPasserelle(ctx.getDossier(), r.id, reason.value, { candidateId })));
     return box;
   }
 

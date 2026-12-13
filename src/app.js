@@ -283,8 +283,8 @@ function init() {
   installPrintUrl();
   nav = mountNav({
     onChange: (view) => {
-      // In the AG view the agreed date, place and convened time are shown read-only (ticket 73).
-      for (const id of ['meeting-date', 'meeting-place', 'meeting-opening', 'meeting-annexes', 'meeting-consultation']) $(id).readOnly = view === 'assemblee';
+      // In the AG view the agreed date, place and convened time are shown read-only (ticket 73); the annexes are hidden (ticket 98).
+      for (const id of ['meeting-date', 'meeting-place', 'meeting-opening']) $(id).readOnly = view === 'assemblee';
       $('meeting-type').disabled = view === 'assemblee';
       resolutionsView?.render();
       refreshPhase();
@@ -315,6 +315,7 @@ function init() {
     commit: (list) => persist({ ...dossier, resolutions: list }),
     getKeys: () => (dossier.register?.keys ?? []).map((k) => ({ id: k, label: k })),
     hasBallots: (id) => hasRecordedBallots(dossier, id),
+    getBallots: () => dossier.ballots.items,
     renderVote: (r, slot) => { ballotUi?.renderSlot(r, slot); if (r.kind === 'council' && r.rule !== 'information') councilUi?.renderSlot(r, slot); },
     eventRows: (id) => eventUi.rowsBefore(id),
     openEvent: (id) => eventUi.open(id),

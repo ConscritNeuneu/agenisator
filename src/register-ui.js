@@ -4,6 +4,7 @@ import { draftRows, emptyRow, editTotals, validateRegisterEdit, deletionEffects,
 import { restrictedDraft, applyRestrictedEdit, splitPreview } from './register-restricted.js';
 import { createDialog } from './dialog.js';
 import { meetingPhase } from './phase.js';
+import { nf } from './vote-wording.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -25,14 +26,19 @@ export function initRegisterUi(ctx) {
     if (!reg.holders.length) return;
     const head = table.createTHead().insertRow();
     for (const h of ['Nom du copropriétaire', 'Numéro des lots', 'Adresse', 'Commentaire', ...reg.keys]) {
-      const th = document.createElement('th'); th.textContent = h; head.appendChild(th);
+      const th = document.createElement('th'); th.textContent = h; if (reg.keys.includes(h)) th.className = 'num'; head.appendChild(th);
     }
     const body = table.createTBody();
     for (const h of reg.holders) {
       const tr = body.insertRow();
       tr.dataset.holderId = h.id;
-      for (const v of [h.name, h.lots.join(','), h.address ?? '', h.comment ?? '', ...reg.keys.map((k) => String(h.weights[k]))]) {
+      for (const v of [h.name, h.lots.join(','), h.address ?? '', h.comment ?? '']) {
         tr.insertCell().textContent = v; // textContent: formula-like text stays literal
+      }
+      for (const k of reg.keys) {
+        const cell = tr.insertCell();
+        cell.className = 'num';
+        cell.textContent = nf(h.weights[k]);
       }
     }
   }
@@ -69,11 +75,11 @@ export function initRegisterUi(ctx) {
     const errors = make('div', { className: 're-errors tool-error', role: 'alert' });
     const splitBox = make('div', { className: 're-split', hidden: true });
     const tbody = make('tbody');
-    const save = make('button', { type: 'button', className: 're-save', textContent: 'Enregistrer' });
+    const save = make('button', { type: 'button', className: 're-save btn-primary', textContent: 'Enregistrer' });
     const cancel = make('button', { type: 'button', className: 're-cancel', textContent: editable ? 'Annuler' : 'Fermer' });
 
     const sum = (k) => reg.holders.reduce((s, h) => s + h.weights[k], 0);
-    totals.textContent = `${reg.holders.length} copropriétaire(s). Totaux : ${keys.map((k) => `${k} = ${sum(k)}`).join(' ; ')}.`;
+    totals.textContent = `${nf(reg.holders.length)} copropriétaire(s). Totaux : ${keys.map((k) => `${k} = ${nf(sum(k))}`).join(' ; ')}.`;
 
     function renderSplit() {
       splitBox.replaceChildren();
@@ -83,7 +89,7 @@ export function initRegisterUi(ctx) {
       const preview = make('p', { className: 're-split-check' });
       const updatePreview = () => {
         const left = splitPreview(reg, holder.id, split.weights);
-        preview.textContent = `Après scission, ${holder.name} garde : ` + keys.map((k) => `${k} = ${left[k] ?? '?'}`).join(' ; ') +
+        preview.textContent = `Après scission, ${holder.name} garde : ` + keys.map((k) => `${k} = ${left[k] == null ? '?' : nf(left[k])}`).join(' ; ') +
           '. Les totaux du registre restent inchangés.';
       };
       const field = (label, control) => make('label', { className: 're-split-field' }, label + ' ', control);
@@ -99,7 +105,7 @@ export function initRegisterUi(ctx) {
       const weightFields = keys.map((k) => {
         const w = make('input', { type: 'text', inputMode: 'numeric', className: 're-split-weight', value: split.weights[k] });
         w.addEventListener('input', () => { split.weights[k] = w.value; updatePreview(); });
-        return field(`${k} cédés (0 à ${holder.weights[k]})`, w);
+        return field(`${k} cédés (0 à ${nf(holder.weights[k])})`, w);
       });
       const drop = make('button', { type: 'button', className: 're-split-cancel', textContent: 'Annuler la scission' });
       drop.addEventListener('click', () => { split = null; renderSplit(); });
@@ -129,7 +135,7 @@ export function initRegisterUi(ctx) {
       } else {
         tr.append(text(h.name), text(h.lots.join(',')), text(h.address ?? ''));
       }
-      tr.append(text(h.comment ?? ''), ...keys.map((k) => text(String(h.weights[k]))));
+      tr.append(text(h.comment ?? ''), ...keys.map((k) => { const td = text(nf(h.weights[k])); td.className = 'num'; return td; }));
       if (editable) {
         const b = make('button', { type: 'button', className: 're-split-open', textContent: 'Scinder…' });
         b.setAttribute('aria-label', `Scinder la ligne ${i + 1}`);
@@ -158,7 +164,7 @@ export function initRegisterUi(ctx) {
     cancel.addEventListener('click', () => dialog.close());
 
     const head = make('thead');
-    head.append(make('tr', {}, ...['Nom du copropriétaire', 'Numéro des lots', 'Adresse', 'Commentaire', ...keys, ...(editable ? [''] : [])].map((t) => make('th', { textContent: t }))));
+    head.append(make('tr', {}, ...['Nom du copropriétaire', 'Numéro des lots', 'Adresse', 'Commentaire', ...keys, ...(editable ? [''] : [])].map((t) => make('th', { textContent: t, className: keys.includes(t) ? 'num' : '' }))));
     dialog.body.replaceChildren(
       make('p', { className: 're-restricted-note', textContent: EDIT_NOTES[phase] }),
       make('div', { className: 're-scroll' }, make('table', { className: 're-table' }, head, tbody)),
@@ -179,13 +185,13 @@ export function initRegisterUi(ctx) {
     const totals = make('p', { className: 're-totals' });
     const errors = make('div', { className: 're-errors tool-error', role: 'alert' });
     const confirmBox = make('div', { className: 're-confirm', hidden: true });
-    const save = make('button', { type: 'button', className: 're-save', textContent: 'Enregistrer' });
+    const save = make('button', { type: 'button', className: 're-save btn-primary', textContent: 'Enregistrer' });
     const cancel = make('button', { type: 'button', className: 're-cancel', textContent: 'Annuler' });
     const add = make('button', { type: 'button', className: 're-add', textContent: 'Ajouter un copropriétaire' });
 
     const updateTotals = () => {
       const t = editTotals(keys, rows);
-      totals.textContent = `${rows.length} copropriétaire(s). Totaux : ${keys.map((k) => `${k} = ${t[k]}`).join(' ; ')}.`;
+      totals.textContent = `${nf(rows.length)} copropriétaire(s). Totaux : ${keys.map((k) => `${k} = ${nf(t[k])}`).join(' ; ')}.`;
     };
     const cell = (control) => make('td', {}, control);
     function renderRows(focusLast = false) {
@@ -204,7 +210,7 @@ export function initRegisterUi(ctx) {
           cell(bind(make('input', { type: 'text', className: 're-comment', value: row.comment }), (v) => { row.comment = v; }, 'Commentaire')),
           ...keys.map((k, j) => cell(bind(make('input', { type: 'text', inputMode: 'numeric', className: 're-weight', value: row.weights[k] }), (v) => { row.weights[k] = v; }, k))),
         );
-        const del = make('button', { type: 'button', className: 're-delete', textContent: 'Supprimer' });
+        const del = make('button', { type: 'button', className: 're-delete btn-danger', textContent: 'Supprimer' });
         del.setAttribute('aria-label', `Supprimer la ligne ${i + 1}`);
         del.addEventListener('click', () => { rows.splice(i, 1); confirmBox.hidden = true; renderRows(); updateTotals(); });
         tr.append(cell(del));
@@ -232,7 +238,7 @@ export function initRegisterUi(ctx) {
       if (!result.ok) { errors.replaceChildren(...result.errors.map((m) => make('p', { textContent: m }))); return; }
       const effects = deletionEffects(cur, result.removedIds);
       if (!result.removedIds.length) { commitEdit(result); return; }
-      const ok = make('button', { type: 'button', className: 're-confirm-ok', textContent: 'Confirmer la suppression' });
+      const ok = make('button', { type: 'button', className: 're-confirm-ok btn-danger', textContent: 'Confirmer la suppression' });
       const back = make('button', { type: 'button', className: 're-confirm-back', textContent: 'Revenir à la saisie' });
       ok.addEventListener('click', () => commitEdit(result));
       back.addEventListener('click', () => { confirmBox.hidden = true; save.focus(); });
@@ -288,8 +294,8 @@ export function initRegisterUi(ctx) {
     addItems($('register-warning-list'), result.warnings.map((w) => `Ligne ${w.row} : ${w.message}`));
     if (result.ok) {
       pending = result.register;
-      $('register-summary').textContent = `${result.summary.ownerCount} copropriétaire(s). Totaux : ` +
-        result.register.keys.map((k) => `${k} = ${result.summary.totals[k]}`).join(' ; ') + '.';
+      $('register-summary').textContent = `${nf(result.summary.ownerCount)} copropriétaire(s). Totaux : ` +
+        result.register.keys.map((k) => `${k} = ${nf(result.summary.totals[k])}`).join(' ; ') + '.';
       addItems($('register-effects'), replacementEffects(ctx.getDossier()));
       ctx.notify([]);
     } else {

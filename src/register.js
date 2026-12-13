@@ -7,6 +7,7 @@ import { meetingPhase } from './phase.js';
 // Voting register: CSV import/export and validation. Pure, no DOM.
 import { parseCsv, formatCsv } from './csv.js';
 import { isObj } from './util.js';
+import { nf } from './vote-wording.js';
 
 export const NAME_HEADER = 'Nom du copropriétaire';
 export const LOTS_HEADER = 'Numéro des lots';
@@ -203,15 +204,15 @@ export function applyRegister(dossier, register) {
 export function replacementEffects(dossier) {
   const n = dossier.register ? dossier.register.holders.length : 0;
   const lines = [];
-  if (n > 0) lines.push(`Le registre actuel (${n} copropriétaire(s)) sera remplacé.`);
+  if (n > 0) lines.push(`Le registre actuel (${nf(n)} copropriétaire(s)) sera remplacé.`);
   const ballots = dossier.ballots ? dossier.ballots.items.filter((b) => b.kind === 'ballot').length : 0;
-  if (ballots > 0) lines.push(`${ballots} scrutin(s) enregistré(s) et leurs résultats seront effacés.`);
+  if (ballots > 0) lines.push(`${nf(ballots)} scrutin(s) enregistré(s) et leurs résultats seront effacés.`);
   const forms = dossier.correspondence ? dossier.correspondence.forms.length : 0;
-  if (forms > 0) lines.push(`${forms} formulaire(s) de correspondance enregistré(s) seront effacés.`);
+  if (forms > 0) lines.push(`${nf(forms)} formulaire(s) de correspondance enregistré(s) seront effacés.`);
   const links = dossier.council ? dossier.council.candidates.filter((c) => c.holderId !== null).length : 0;
-  if (links > 0) lines.push(`${links} lien(s) entre candidats au conseil syndical et copropriétaires seront effacés (les noms des candidats sont conservés).`);
+  if (links > 0) lines.push(`${nf(links)} lien(s) entre candidats au conseil syndical et copropriétaires seront effacés (les noms des candidats sont conservés).`);
   const events = dossier.attendance ? dossier.attendance.events.length : 0;
-  if (events > 0) lines.push(`${events} événement(s) de présence (arrivées, départs, changements de mandataire) seront effacés.`);
+  if (events > 0) lines.push(`${nf(events)} événement(s) de présence (arrivées, départs, changements de mandataire) seront effacés.`);
   if (meetingPhase(dossier) !== 'preparation') lines.push("L'ordre du jour notifié sera effacé et toutes les résolutions repassent en projet.");
   lines.push('Seront effacés : scrutins et résultats, présences, mandats, correspondance, rôles attribués à des copropriétaires et événements associés.');
   lines.push('Seront conservés : textes et ordre des résolutions, immeuble, détails de la réunion, notes et modèles de candidats.');

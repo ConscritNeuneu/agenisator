@@ -192,7 +192,8 @@ export function initEventUi(ctx) {
       const first = d.attendance.events[0]?.id === e.id && anchor === 0;
       const last = d.attendance.events.at(-1)?.id === e.id && anchor === items.length;
       for (const [cls, label, dir, disabled] of [['ev-up', 'Monter', -1, first], ['ev-down', 'Descendre', 1, last]]) {
-        const b = el('button', { type: 'button', className: cls, textContent: label, disabled });
+        const b = el('button', { type: 'button', className: `${cls} btn-arrow`, textContent: dir < 0 ? '↑' : '↓', disabled, title: label });
+        b.setAttribute('aria-label', label);
         b.addEventListener('click', () => {
           const cur = ctx.getDossier();
           const r = moveEvent(cur.attendance, e.id, dir, cur.resolutions.items, cur.register);
@@ -219,7 +220,7 @@ export function initEventUi(ctx) {
         no.addEventListener('click', () => { pendingDelete = null; ctx.refresh(); });
         li.append(el('span', { className: 'ev-delete-prompt', textContent: 'Supprimer cet événement ? Les présences reviennent à leur état précédent. ' }), yes, no);
       } else {
-        const del = el('button', { type: 'button', className: 'ev-delete', textContent: 'Supprimer', disabled: !canDeleteEvent(d.attendance, e.id) });
+        const del = el('button', { type: 'button', className: 'ev-delete btn-danger', textContent: 'Supprimer', disabled: !canDeleteEvent(d.attendance, e.id) });
         if (del.disabled) del.title = 'Un événement plus récent concerne les mêmes copropriétaires.';
         del.addEventListener('click', () => { pendingDelete = e.id; ctx.refresh(); });
         li.append(del);

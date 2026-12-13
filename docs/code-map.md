@@ -103,6 +103,7 @@ file or in print code.
 
 - `src/resolutions.js`: the working resolution list (stable `r<n>` ids, groups, sections, completion).
 - `src/resolutions-ui.js`: resolution cards, differs by view.
+- `src/resolution-status.js`: status and outcome badges of a card (pure, display only).
 - `src/resolution-models.js`: standard resolution models and their generation.
 - `src/resolution-models-ui.js`: the generation panel.
 - `src/richtext.js`: parser for plain text, line breaks and pipe tables (data only).
@@ -143,7 +144,7 @@ file or in print code.
 - `src/print-preview.js`: only one preview (agenda or PV) is open at a time.
 - `src/print-url.js`: shortens the address Firefox prints in the page header.
 - `src/print.css`: print styles.
-- `src/style.css`: screen styles.
+- `src/style.css`: screen styles (colour tokens, then an `@media screen` block; see "Screen styling" in the implementation notes).
 - `src/fonts/`: EB Garamond woff2 files and their licence (`OFL.txt`), used by the printouts.
 
 ### PV (minutes)
