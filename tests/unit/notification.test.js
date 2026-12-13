@@ -186,3 +186,65 @@ test('every opposant and défaillant matches the names of the PV', () => {
     assert.deepEqual(names('defaillant').sort(), [...absent, ...item.ballot.defaillants.map((h) => h.name)].sort(), `défaillants ${label}`);
   }
 });
+
+// ---- Council candidates and no-decision points (ticket 115) ----
+import { addCandidate, recordCouncilReview } from '../../src/council.js';
+import { recordNoDecision } from '../../src/corrections.js';
+import { notificationContent } from '../../src/notification-wording.js';
+
+function councilDossier() {
+  let d = setup();
+  d.resolutions = { nextId: 3, items: [res('r1', 'Désignation du conseil', { rule: 'art25', completion: 'done' }), res('r2', 'Point sans décision')] };
+  const ids = [];
+  for (const n of ['Alice', 'Bob']) { const r = addCandidate(d.council, d.register, { name: n }); d = { ...d, council: r.council }; ids.push(r.candidate.id); }
+  // Alice: pour h1,h2 (200) h4,h5 (200) = 400 > 250 adopted; h3 absent. Bob: h1,h2 pour, h4,h5 contre = 200: rejected.
+  const cand = (dos, id, choices) => {
+    let draft = startDraft(dos, 'r1', { candidateId: id }).draft;
+    for (const [h, c] of Object.entries(choices)) draft = setChoice(draft, h, c);
+    const r = recordBallot(dos, confirmCollege(draft), { now: NOW });
+    assert.equal(r.ok, true, r.error);
+    return r.dossier;
+  };
+  d = cand(d, ids[0], { h1: 'pour', h2: 'pour', h4: 'pour', h5: 'contre' });
+  d = cand(d, ids[1], { h1: 'pour', h2: 'pour', h4: 'contre', h5: 'contre' });
+  const rev = recordCouncilReview(d, 'r1', { seats: 1, electedIds: [ids[0]], ineligibleIds: [], confirmed: true });
+  assert.equal(rev.ok, true, rev.error);
+  return rev.dossier;
+}
+
+test('council point lists each candidate with its result, the holder\'s vote and status', () => {
+  const d = councilDossier();
+  const p = (id) => point(notificationDocuments(d, id, OPTS), '01');
+  assert.equal(p('h1').kind, 'council');
+  assert.deepEqual(p('h1').candidates.map((c) => [c.name, c.outcome, c.vote, c.status]), [['Alice', 'elected', 'pour', null], ['Bob', 'not-elected', 'pour', 'opposant']]);
+  assert.deepEqual(p('h4').candidates.map((c) => [c.vote, c.status]), [['pour', null], ['contre', null]]);
+  assert.deepEqual(p('h5').candidates.map((c) => [c.vote, c.status]), [['contre', 'opposant'], ['contre', null]]);
+  assert.deepEqual(p('h3').candidates.map((c) => [c.vote, c.status]), [['absent', 'defaillant'], ['absent', 'defaillant']]);
+  assert.equal(p('h5').status, 'opposant');
+  assert.equal(p('h3').status, 'defaillant');
+  assert.equal(notificationDocuments(d, 'h5', OPTS).formalRequired, true);
+});
+
+test('council rows and the formal list name the candidates concerned', () => {
+  const d = councilDossier();
+  const c = notificationContent(notificationDocuments(d, 'h5', OPTS));
+  const rows = c.rows.filter((r) => r.label === '01');
+  assert.deepEqual(rows.map((r) => [r.title, r.result, r.vote, r.status]), [
+    ['Désignation du conseil – Alice', 'Élu(e)', 'Contre', 'Opposant(e)'],
+    ['Désignation du conseil – Bob', 'Non élu(e)', 'Contre', ''],
+  ]);
+  assert.ok(c.formal.concerned.includes('01 – Désignation du conseil – Alice (Opposant(e))'));
+  assert.equal(c.formal.concerned.some((t) => t.includes('Bob')), false);
+});
+
+test('no-decision point states the absence of decision with its reason, no vote or status', () => {
+  let d = councilDossier();
+  const r = recordNoDecision(d, 'r2', { reason: 'Quorum insuffisant' }, { now: NOW });
+  assert.equal(r.ok, true, r.error);
+  d = r.dossier;
+  const docs = notificationDocuments(d, 'h3', OPTS);
+  const p = point(docs, '02');
+  assert.deepEqual([p.kind, p.vote, p.status, p.reason], ['no-decision', null, null, 'Quorum insuffisant']);
+  const row = notificationContent(docs).rows.find((x) => x.label === '02');
+  assert.equal(row.result, 'Aucune décision (motif : Quorum insuffisant).');
+});
