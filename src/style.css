@@ -102,6 +102,7 @@ label[hidden] { display: none; }
 
 /* Per-view panels (ticket 73): the session times belong to the AG view only. */
 body[data-view="preparation"] .meeting-session-only { display: none; }
+body[data-view="assemblee"] .meeting-preparation-only { display: none; }
 
 #phase-banner { padding: .5rem; margin: .5rem 0; border: 2px solid var(--warning-border); background: var(--warning-bg); }
 #phase-banner p { margin: .2rem 0; }

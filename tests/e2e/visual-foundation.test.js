@@ -52,8 +52,8 @@ test('the three button styles differ, and textareas sit below their label', asyn
   assert.equal(r.sameRow && r.twoCols, true, 'Date and Lieu share a row');
 });
 
-test('the consultation text sits in the two-column grid area of the AG fieldset in the AG view too', async () => {
-  for (const view of ['preparation', 'assemblee']) {
+test('the consultation text sits in the two-column grid area of the AG fieldset (Préparation only)', async () => {
+  for (const view of ['preparation']) {
     await ff.view(view);
     const r = await ff.run(`const c = document.getElementById('meeting-consultation'); const f = c.closest('fieldset');
       return { inAg: f.querySelector('legend').textContent, wide: c.closest('label').classList.contains('field-wide'), grid: !!c.closest('.field-grid'), width: c.getBoundingClientRect().width, field: f.getBoundingClientRect().width };`);
