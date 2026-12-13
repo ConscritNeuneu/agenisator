@@ -37,16 +37,22 @@ numbers.
 ## Running the tests
 
 Plain static files and ES modules: no build step and no dependencies to
-install. Requirements: Node 20, and Firefox (`/usr/bin/firefox`, or set
-`FIREFOX_BIN`). Tests use Node's built-in runner; workflow tests drive a real
+install. Requirements: Node 20 or newer (checked on Node 20 and 22), and
+Firefox (`firefox` on the `PATH`, or set `FIREFOX_BIN`). Tests use Node's built-in runner; workflow tests drive a real
 headless Firefox through a small Marionette client in `tests/e2e/firefox.js`
 (no geckodriver or Selenium). Some print tests need poppler-utils
 (`pdftotext`, `pdfinfo`, `pdffonts`, `pdftoppm`).
 
-- Unit tests: `npm test` (runs `node --test tests/unit/`).
+- Unit tests: `npm test` (runs `node --test tests/unit/*.test.js`).
 - Firefox workflow tests: `npm run test:e2e` (headless, throwaway profile,
-  six files at a time; fewer: `node --test --test-concurrency=2 tests/e2e/`).
+  six files at a time; fewer:
+  `node --test --test-concurrency=2 tests/e2e/*.test.js`).
 - Everything: `npm run test:all`.
+- One file: `node --test tests/e2e/ballots.test.js`.
+
+Pass test files, not a folder: since Node 21, `node --test tests/unit/`
+fails with « Cannot find module ». Leave the `*.test.js` pattern unquoted
+so the shell expands it the same way on every Node version.
 
 ## Project documents
 

@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/unit/",
-    "test:e2e": "node --test --test-concurrency=6 tests/e2e/",
+    "test": "node --test tests/unit/*.test.js",
+    "test:e2e": "node --test --test-concurrency=6 tests/e2e/*.test.js",
     "test:all": "npm test && npm run test:e2e",
     "serve": "python3 -m http.server 8000 --bind 127.0.0.1"
   }
