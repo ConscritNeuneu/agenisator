@@ -221,6 +221,15 @@ never rewritten; dossiers that already store the old default opening text
 `src/attendance-ui.js`; tests in `tests/unit/attendance.test.js` and
 `tests/e2e/attendance.test.js`.
 
+**Table layout (ticket 101).** `#attendance-table` and `#register-table` sit in a
+`.table-scroll` wrapper (`overflow-x: auto`) in `index.html`, a safety net so a
+wide register scrolls inside its card instead of spilling out; `render()` only
+replaces the table's children, so the wrapper is untouched. Header cells wrap
+(`.num` headers have a min-width) and figures stay right-aligned. The mandataire
+cell has class `att-proxy-cell`: select, external-name input and the three flag
+labels are stacked (`display: block`). Screen CSS only; `print.css` unchanged.
+Test: the 4-key, 1280 px case in `tests/e2e/attendance.test.js`.
+
 **Attendance events (arrivals, departures, proxy changes).** `src/attendance.js`
 (`proposeEventChanges`, `recordAttendanceEvent`, `openingEntries`,
 `describeEvent`) and `src/attendance-events-ui.js`; tests in

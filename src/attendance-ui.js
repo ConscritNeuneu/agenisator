@@ -23,7 +23,7 @@ export function initAttendanceUi(ctx) {
   const fresh = (id) => ctx.getDossier().attendance.entries[id];
 
   function proxyCell(h, entry, dossier) {
-    const cell = el('td');
+    const cell = el('td', { className: 'att-proxy-cell' });
     if (!entry || entry.status !== 'represented') return cell;
     const p = entry.proxy;
     const sel = el('select', { className: 'att-proxy' });

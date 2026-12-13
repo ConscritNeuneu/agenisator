@@ -94,7 +94,7 @@
     <button id="register-edit" type="button">Modifier le registre…</button>
     <p id="register-edit-note" hidden></p>
     <p id="register-empty">Aucun registre importé.</p>
-    <table id="register-table" hidden></table>
+    <div class="table-scroll"><table id="register-table" hidden></table></div>
   </section>
 
   <section id="correspondence-section" data-views="avant-ag assemblee">
@@ -120,7 +120,7 @@
     <h2>Présences à l'ouverture</h2>
     <p id="attendance-empty">Importez d'abord le registre de vote.</p>
     <div id="attendance-body">
-      <table id="attendance-table"></table>
+      <div class="table-scroll"><table id="attendance-table"></table></div>
       <label>Pouvoirs en blanc attribués par <input id="attendance-allocator" type="text"></label>
       <p id="attendance-flags-note">Les trois cases du mandataire (inéligible, substitution, mandat inhabituel) ne modifient aucun décompte, vote ni le procès-verbal : elles ne produisent que des rappels « à vérifier ».</p>
       <details id="attendance-flags-help">
