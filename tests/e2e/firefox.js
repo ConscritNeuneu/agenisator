@@ -173,8 +173,12 @@ export class Firefox {
     return r.value[ELEMENT_KEY];
   }
 
+  // The sticky top menu (ticket 93) can sit over an element Marionette considers in view, so the element
+  // is centred first.
   async click(selector) {
-    await this.send('WebDriver:ElementClick', { id: await this.find(selector) });
+    const id = await this.find(selector);
+    await this.run('document.querySelector(arguments[0])?.scrollIntoView({ block: "center" })', [selector]);
+    await this.send('WebDriver:ElementClick', { id });
   }
 
   // Replace an input's value by typing; fires real input events.

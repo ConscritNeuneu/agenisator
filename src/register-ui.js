@@ -75,7 +75,7 @@ export function initRegisterUi(ctx) {
     const errors = make('div', { className: 're-errors tool-error', role: 'alert' });
     const splitBox = make('div', { className: 're-split', hidden: true });
     const tbody = make('tbody');
-    const save = make('button', { type: 'button', className: 're-save', textContent: 'Enregistrer' });
+    const save = make('button', { type: 'button', className: 're-save btn-primary', textContent: 'Enregistrer' });
     const cancel = make('button', { type: 'button', className: 're-cancel', textContent: editable ? 'Annuler' : 'Fermer' });
 
     const sum = (k) => reg.holders.reduce((s, h) => s + h.weights[k], 0);
@@ -185,7 +185,7 @@ export function initRegisterUi(ctx) {
     const totals = make('p', { className: 're-totals' });
     const errors = make('div', { className: 're-errors tool-error', role: 'alert' });
     const confirmBox = make('div', { className: 're-confirm', hidden: true });
-    const save = make('button', { type: 'button', className: 're-save', textContent: 'Enregistrer' });
+    const save = make('button', { type: 'button', className: 're-save btn-primary', textContent: 'Enregistrer' });
     const cancel = make('button', { type: 'button', className: 're-cancel', textContent: 'Annuler' });
     const add = make('button', { type: 'button', className: 're-add', textContent: 'Ajouter un copropriétaire' });
 
@@ -210,7 +210,7 @@ export function initRegisterUi(ctx) {
           cell(bind(make('input', { type: 'text', className: 're-comment', value: row.comment }), (v) => { row.comment = v; }, 'Commentaire')),
           ...keys.map((k, j) => cell(bind(make('input', { type: 'text', inputMode: 'numeric', className: 're-weight', value: row.weights[k] }), (v) => { row.weights[k] = v; }, k))),
         );
-        const del = make('button', { type: 'button', className: 're-delete', textContent: 'Supprimer' });
+        const del = make('button', { type: 'button', className: 're-delete btn-danger', textContent: 'Supprimer' });
         del.setAttribute('aria-label', `Supprimer la ligne ${i + 1}`);
         del.addEventListener('click', () => { rows.splice(i, 1); confirmBox.hidden = true; renderRows(); updateTotals(); });
         tr.append(cell(del));
@@ -238,7 +238,7 @@ export function initRegisterUi(ctx) {
       if (!result.ok) { errors.replaceChildren(...result.errors.map((m) => make('p', { textContent: m }))); return; }
       const effects = deletionEffects(cur, result.removedIds);
       if (!result.removedIds.length) { commitEdit(result); return; }
-      const ok = make('button', { type: 'button', className: 're-confirm-ok', textContent: 'Confirmer la suppression' });
+      const ok = make('button', { type: 'button', className: 're-confirm-ok btn-danger', textContent: 'Confirmer la suppression' });
       const back = make('button', { type: 'button', className: 're-confirm-back', textContent: 'Revenir à la saisie' });
       ok.addEventListener('click', () => commitEdit(result));
       back.addEventListener('click', () => { confirmBox.hidden = true; save.focus(); });

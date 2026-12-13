@@ -137,9 +137,16 @@ export function mountResolutions({ container, getList, commit, getKeys = () => [
       b.addEventListener('click', fn);
       return b;
     };
+    // Compact arrow buttons that keep their French accessible name (ticket 93).
+    const arrow = (cls, label, glyph, fn, disabled) => {
+      const b = button(`${cls} btn-arrow`, glyph, fn, disabled);
+      b.setAttribute('aria-label', label);
+      b.title = label;
+      return b;
+    };
     const controls = el('div', { class: 'res-controls' },
-      button('res-up', 'Monter', () => attempt(tryMoveResolution(getList(), r.id, index - 1)), index === 0),
-      button('res-down', 'Descendre', () => attempt(tryMoveResolution(getList(), r.id, index + 1)), index === list.items.length - 1),
+      arrow('res-up', 'Monter', '↑', () => attempt(tryMoveResolution(getList(), r.id, index - 1)), index === 0),
+      arrow('res-down', 'Descendre', '↓', () => attempt(tryMoveResolution(getList(), r.id, index + 1)), index === list.items.length - 1),
     );
     if (r.groupId) controls.append(button('res-ungroup', 'Dégrouper', () => attempt({ ok: true, list: ungroup(getList(), r.id) })));
     if (index < list.items.length - 1) {
@@ -151,28 +158,28 @@ export function mountResolutions({ container, getList, commit, getKeys = () => [
         const why = el('input', { class: 'res-dismiss-why', type: 'text', size: 30, ariaLabel: 'Motif (facultatif)' });
         controls.append(
           el('span', { class: 'res-dismiss-prompt', textContent: 'Écarter cette résolution ? Les scrutins restent enregistrés mais ne comptent plus. Motif (facultatif) : ' }), why,
-          button('res-dismiss-confirm', 'Confirmer l\'écart', () => {
+          button('res-dismiss-confirm btn-danger', 'Confirmer l\'écart', () => {
             pendingDismiss = null;
             change(updateResolution(getList(), r.id, { completion: 'dismissed', dismissReason: why.value }));
           }),
           button('res-dismiss-cancel', 'Annuler', () => { pendingDismiss = null; render(); }));
-      } else controls.append(button('res-dismiss', 'Écarter…', () => { pendingDismiss = r.id; render(); }));
+      } else controls.append(button('res-dismiss btn-danger', 'Écarter…', () => { pendingDismiss = r.id; render(); }));
     }
     if (voted) {
-      const del = button('res-delete', 'Supprimer', () => {}, true);
+      const del = button('res-delete btn-danger', 'Supprimer', () => {}, true);
       del.title = 'Écartez la résolution ou repassez-la en brouillon.';
-      controls.append(del, el('span', { class: 'res-delete-locked', textContent: 'Écartez la résolution ou repassez-la en brouillon.' }));
+      controls.append(del, el('p', { class: 'res-delete-locked res-hint', textContent: 'Écartez la résolution ou repassez-la en brouillon.' }));
     } else if (pendingDelete === r.id) {
       controls.append(
         el('span', { class: 'res-delete-prompt', textContent: 'Supprimer cette résolution ?' }),
-        button('res-delete-confirm', 'Confirmer la suppression', () => {
+        button('res-delete-confirm btn-danger', 'Confirmer la suppression', () => {
           pendingDelete = null;
           change(deleteResolution(getList(), r.id));
         }),
         button('res-delete-cancel', 'Annuler', () => { pendingDelete = null; render(); }),
       );
     } else {
-      controls.append(button('res-delete', 'Supprimer', () => { pendingDelete = r.id; render(); }));
+      controls.append(button('res-delete btn-danger', 'Supprimer', () => { pendingDelete = r.id; render(); }));
     }
 
     const voteSlot = el('div');
@@ -230,12 +237,19 @@ export function mountResolutions({ container, getList, commit, getKeys = () => [
       b.addEventListener('click', fn);
       return b;
     };
+    // Compact arrow buttons that keep their French accessible name (ticket 93).
+    const arrow = (cls, label, glyph, fn, disabled) => {
+      const b = button(`${cls} btn-arrow`, glyph, fn, disabled);
+      b.setAttribute('aria-label', label);
+      b.title = label;
+      return b;
+    };
     return el('li', { class: 'res-section', 'data-section': section.id },
       el('strong', { class: 'res-section-label', textContent: 'Intertitre' }),
       el('label', {}, 'Titre ', title),
-      button('res-section-up', 'Monter', () => change(moveSection(getList(), section.id, -1)), seqIndex === 0),
-      button('res-section-down', 'Descendre', () => change(moveSection(getList(), section.id, 1)), seqIndex === seqLength - 1),
-      button('res-section-delete', 'Supprimer', () => change(deleteSection(getList(), section.id))));
+      arrow('res-section-up', 'Monter', '↑', () => change(moveSection(getList(), section.id, -1)), seqIndex === 0),
+      arrow('res-section-down', 'Descendre', '↓', () => change(moveSection(getList(), section.id, 1)), seqIndex === seqLength - 1),
+      button('res-section-delete btn-danger', 'Supprimer', () => change(deleteSection(getList(), section.id))));
   }
 
   // Header of a group frame: group number and the editable « Nom du groupe » field.

@@ -154,7 +154,7 @@ export function initCorrespondenceUi({ container, getDossier, commit }) {
       tr.dataset.round = String(r.round);
       const edit = el('button', { type: 'button', className: 'corr-edit', textContent: 'Modifier…' });
       edit.addEventListener('click', () => openEntry(r.holderId, r.round));
-      const del = el('button', { type: 'button', className: 'corr-delete', textContent: 'Supprimer' });
+      const del = el('button', { type: 'button', className: 'corr-delete btn-danger', textContent: 'Supprimer' });
       del.addEventListener('click', () => confirmDelete(r, holderName(r.holderId)));
       const receipt = `${frDate(r.receivedOn)}${r.channel === 'email' && r.sentOn ? ` (envoi ${frDate(r.sentOn)}${r.presumeSendDate ? ', présumé reçu ce jour' : ''})` : ''}`;
       tr.append(
@@ -172,7 +172,7 @@ export function initCorrespondenceUi({ container, getDossier, commit }) {
 
   const deleteDialog = createDialog({ id: 'corr-delete-dialog', className: 'corr-delete-dialog' });
   function confirmDelete(r, name) {
-    const ok = el('button', { type: 'button', className: 'corr-delete-ok', textContent: 'Supprimer' });
+    const ok = el('button', { type: 'button', className: 'corr-delete-ok btn-danger', textContent: 'Supprimer' });
     const back = el('button', { type: 'button', className: 'corr-delete-cancel', textContent: 'Annuler' });
     ok.addEventListener('click', () => {
       const cur = getDossier();
@@ -212,7 +212,7 @@ export function initCorrespondenceUi({ container, getDossier, commit }) {
     const rowsBox = el('div', { className: 'cm-rows' });
     const error = el('p', { className: 'cm-error tool-error', role: 'alert' });
     const confirmBox = el('div', { className: 'cm-confirm', hidden: true });
-    const save = el('button', { type: 'button', className: 'cm-save', textContent: 'Enregistrer' });
+    const save = el('button', { type: 'button', className: 'cm-save btn-primary', textContent: 'Enregistrer' });
     const cancel = el('button', { type: 'button', className: 'cm-cancel', textContent: 'Annuler' });
     const selects = new Map();
 
@@ -267,7 +267,7 @@ export function initCorrespondenceUi({ container, getDossier, commit }) {
       const plan = planBatch(cur.correspondence, cur, input());
       if (plan.error) { error.textContent = plan.error; return; }
       if (!plan.deletes.length) { commitBatch(); return; }
-      const ok = el('button', { type: 'button', className: 'cm-confirm-ok', textContent: 'Confirmer la suppression' });
+      const ok = el('button', { type: 'button', className: 'cm-confirm-ok btn-danger', textContent: 'Confirmer la suppression' });
       const back = el('button', { type: 'button', className: 'cm-confirm-back', textContent: 'Revenir à la saisie' });
       ok.addEventListener('click', commitBatch);
       back.addEventListener('click', () => { confirmBox.hidden = true; save.focus(); });
