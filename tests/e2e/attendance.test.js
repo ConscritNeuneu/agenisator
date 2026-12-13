@@ -171,3 +171,33 @@ test('attendance summary and weights are grouped by thousands and right-aligned 
   assert.match(style[1], /tabular-nums/);
   assert.match(await ff.text('#register-table'), /4 200/);
 });
+
+test('attendance table stays inside its card with 4 tantième keys and a represented external proxy (ticket 101)', async () => {
+  await ff.send('WebDriver:SetWindowRect', { width: 1280, height: 900 });
+  const csv = 'Nom du copropriétaire;Numéro des lots;Tantièmes Généraux;Tantièmes Ascenseur;Tantièmes Boîte aux lettres;Tantièmes Parking\n'
+    + 'Alpha;1;100;50;20;10\nBeta;2;200;60;30;20\nGamma;3;300;70;40;30\n';
+  const p = path.join(tmp, 'r4.csv'); fs.writeFileSync(p, csv);
+  await ff.sendKeys('#register-file', p);
+  await wait();
+  await ff.click('#register-confirm');
+  await choose('tr[data-holder="h2"] .att-status', 'represented');
+  await choose('tr[data-holder="h2"] .att-proxy', 'external');
+  await ff.type('.att-external', 'Tiers');
+  await ff.click('#attendance-allocator');
+  await ff.run('document.querySelector("#attendance-table").scrollIntoView()');
+  const overflow = await ff.run(`
+    const sec = document.getElementById('attendance-section');
+    const right = sec.getBoundingClientRect().right;
+    const wrap = document.querySelector('#attendance-table').parentElement;
+    const scrolls = wrap.classList.contains('table-scroll') && wrap.getBoundingClientRect().right <= right + 0.5;
+    const out = [];
+    for (const e of sec.querySelectorAll('*')) {
+      if (scrolls && wrap.contains(e) && e !== wrap) continue;
+      if (e.getBoundingClientRect().width && e.getBoundingClientRect().right > right + 0.5) out.push(e.tagName + '.' + e.className);
+    }
+    return { out, tableRight: document.querySelector('#attendance-table').getBoundingClientRect().right, right, scrolls };`);
+  assert.deepEqual(overflow.out, [], JSON.stringify(overflow));
+  // At 4 keys the table should fit without relying on the scroll safety net, so Mandataire stays on screen.
+  assert.ok(overflow.tableRight <= overflow.right + 0.5, JSON.stringify(overflow));
+  assert.ok(await ff.isVisible('tr[data-holder="h2"] .att-flag-unusual'));
+});

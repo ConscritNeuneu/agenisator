@@ -226,6 +226,14 @@ th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
   .corr-body th, .corr-body td, #attendance-table th, #attendance-table td { padding: .35rem .5rem; text-align: left; border-bottom: 1px solid var(--border-soft); }
   .corr-body thead th, #attendance-table thead th { background: var(--accent-softer); }
 
+  /* Ticket 101: wide tables scroll inside their card; long headers wrap; the proxy cell stacks its controls. */
+  .table-scroll { overflow-x: auto; max-width: 100%; }
+  #register-table th, #attendance-table th, .corr-body th { white-space: normal; vertical-align: bottom; }
+  #register-table th.num, #attendance-table th.num { min-width: 5.5rem; }
+  .att-proxy-cell { min-width: 12rem; }
+  .att-proxy-cell > select, .att-proxy-cell > input[type="text"], .att-proxy-cell > label { display: block; max-width: 100%; }
+  .att-proxy-cell > * + * { margin-top: .25rem; }
+
   /* Ticket 94 numeric columns win over the left alignment of the table rules above. */
   #register-table .num, #attendance-table .num, .corr-body .num, .re-table .num, #ballot-table .num { text-align: right; }
   /* Resolution cards (ticket 95): header line, status badges, collapsed preview, aligned vote figures */
