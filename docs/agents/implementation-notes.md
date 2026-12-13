@@ -334,6 +334,13 @@ printable model from recorded snapshots, `src/pv-ui.js` renders the preview and
 `tests/e2e/pv.test.js` (needs `pdftotext`/`pdfinfo` from poppler-utils; set
 `PV_SAMPLE_PDF=path` to keep the PDF).
 
+**Deciding ballot.** `src/deciding-ballot.js` (`decidingBallots(dossier)`,
+`operativeSnapshots`) picks, from recorded snapshots only, each agenda point's
+deciding ballot: final round of a passerelle, replaced revotes excluded, council
+candidates on their last round, dismissed as withdrawal, information, or none.
+`buildMinutes` takes its operative snapshots from it so the notification letters
+can share the exact selection. Tests: `tests/unit/deciding-ballot.test.js`. (Ticket 112.)
+
 **PV print structure.** Title block, opening paragraph from the editable
 `minutes.openingText` template with `{date} {heure} {hôte} {lieu} {adresse}`,
 attendance groups including holders who voted by correspondence, events as

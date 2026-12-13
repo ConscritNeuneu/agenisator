@@ -1,6 +1,7 @@
 // Pure model of the printed procès-verbal. No DOM, no storage. Reads recorded snapshots only:
 // edits to the working resolutions or later attendance changes never rewrite a recorded ballot.
 // Deliberately carries no override data: that stays in the interface and the JSON.
+import { decidingBallots } from './deciding-ballot.js';
 import { numberResolutions, RULES, printLabel } from './resolutions.js';
 import { openingTotals, openingEntries, eventAnchorIndex } from './attendance.js';
 import { parseText } from './richtext.js';
@@ -156,13 +157,9 @@ export function buildMinutes(dossier) {
   const generalKey = register.keys[0];
   const resolutions = dossier.resolutions.items;
   const byId = new Map(resolutions.map((r) => [r.id, r]));
-  // Not printed: ballots replaced by a linked new ballot, and first rounds shown inside a no-decision entry.
-  const firstRounds = new Set(dossier.ballots.items.filter((s) => s.kind === 'no-decision' && s.firstRoundId).map((s) => s.firstRoundId));
-  // Agenda order first (a revote is recorded late but stays where its resolution sits), then recorded position.
-  const agendaIndex = new Map(resolutions.map((r, i) => [r.id, i]));
-  const agendaRank = (s) => agendaIndex.get(s.resolutionId) ?? Infinity;
-  const snapshots = [...dossier.ballots.items].filter((s) => s.operative !== false && !firstRounds.has(s.id))
-    .sort((a, b) => (agendaRank(a) === agendaRank(b) ? 0 : agendaRank(a) < agendaRank(b) ? -1 : 1) || a.position - b.position);
+  // Agenda order first, then recorded position; replaced ballots and shown first rounds are left out
+  // (selection shared with the notification letters).
+  const { snapshots } = decidingBallots(dossier);
   const byBallotId = new Map(dossier.ballots.items.map((s) => [s.id, s]));
   const recorded = new Set(snapshots.map((s) => s.resolutionId));
   // A recorded item is printed unless the resolution is back to draft.
