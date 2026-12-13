@@ -6,6 +6,7 @@ import { createEmptyBallots, validateBallots, validateBallotDraft } from './ball
 import { createEmptyMinutes, validateMinutes } from './minutes.js';
 import { createEmptyRegister, validateRegister } from './register.js';
 import { createEmptyCouncil, validateCouncil } from './council.js';
+import { createEmptyNotifications, validateNotifications } from './notification-record.js';
 import { createEmptyCorrespondence, validateCorrespondence } from './correspondence.js';
 
 export const SCHEMA_VERSION = 1;
@@ -66,6 +67,8 @@ export function createEmptyDossier() {
     council: createEmptyCouncil(),
     // Procès-verbal fields typed by the secretary (ticket 13); cleared by the annual reset.
     minutes: createEmptyMinutes(),
+    // Notification table (ticket 116): per holder id, { notifiedOn: ISO date | null, forceFormal }. Cleared by register replacement and annual reset.
+    notifications: createEmptyNotifications(),
   };
 }
 
@@ -257,6 +260,11 @@ export function validateDossier(input) {
     const cv = validateCouncil(input.council, reg.register);
     if (!cv.ok) errors.push(...cv.errors); else council = cv.council;
   }
+  let notifications = createEmptyNotifications();
+  if (reg.ok) {
+    const nv = validateNotifications(input.notifications, reg.register);
+    if (!nv.ok) errors.push(...nv.errors); else notifications = nv.notifications;
+  }
   if (reg.ok) resolutions = markFondsResolutions(markBureauResolutions(markCouncilResolutions(resolutions, ballots, council)));
   let minutes = createEmptyMinutes();
   if (input.minutes !== undefined) {
@@ -308,6 +316,7 @@ export function validateDossier(input) {
       correspondence,
       council,
       minutes,
+      notifications,
     },
   };
 }

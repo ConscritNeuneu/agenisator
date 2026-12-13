@@ -169,6 +169,7 @@ file or in print code.
 
 - `src/notification.js`: pure model, one `notificationDocuments()` letter per co-owner (reads recorded ballots through `deciding-ballot.js`).
 - `src/notification-wording.js`: pure fixed wording, labels and the art. 42 al. 2 constant.
+- `src/notification-record.js`: pure `dossier.notifications` (validation, `setNotifiedOn`, `setForceFormal`, `stampPrintDate`).
 - `src/notification-ui.js`: one letter's layout (convocation letter classes).
 - `src/notification-panel-ui.js`: « Après l'AG » panel and print preview.
 
