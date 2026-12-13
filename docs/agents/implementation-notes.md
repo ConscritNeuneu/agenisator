@@ -562,6 +562,21 @@ checked word for word against `loi_65-557_regime_copropriete.pdf` (see the modul
 the CSS is scoped to `body[data-print-preview="notification"]`, one letter per page. The letter title is
 printed in plain capitals, not small caps, so PDF text extraction (`pdftotext`) stays readable.
 
+**Notification table (ticket 116).** `dossier.notifications` = `{ [holderId]: { notifiedOn: ISO | null, forceFormal } }`,
+pure in `src/notification-record.js` (`validateNotifications`, `setNotifiedOn`, `setForceFormal`,
+`stampPrintDate`). An entry with no date and no override is dropped. Missing in older data means `{}`
+(no schema bump); wrong types and unknown holder ids are rejected in French (as attendance does).
+Meeting data, memento only: no warning, no deadline. Table in `notification-panel-ui.js`
+(`.notification-rows`, rows kept between refreshes so focus survives a save): name, e-mail, `channelDisplay`,
+letter type (`formal` of the letter model), « Notification formelle » checkbox (`forceFormal`; the letter
+type stays formal when the law requires it), French date input, « Aujourd'hui », « Imprimer » (opens that
+holder's preview). `beforeprint` while a preview is open fills the empty `notifiedOn` of the previewed
+holders (`stampPrintDate`), keeps set dates, and does not rebuild the preview mid-print; opening the preview
+alone records nothing. Backup: exported and validated with the dossier. Annual reset and the register
+import that resets the preparation clear `notifications` (both previews list it); deleting a holder drops the
+entry (listed in `deletionEffects`); a split keeps the original's entry and gives the new holder none.
+Tests: `tests/unit/notification-record.test.js`, `tests/e2e/notification.test.js`.
+
 ## Screen styling
 
 **Visual foundation (ticket 93, epic #89).** `src/style.css` starts with a

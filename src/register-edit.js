@@ -116,6 +116,8 @@ export function deletionEffects(dossier, removedIds) {
   if (events) lines.push(`${events} événement(s) de présence (arrivées, départs, changements de mandataire).`);
   const forms = (dossier.correspondence?.forms ?? []).filter((f) => ids.has(f.holderId)).length;
   if (forms) lines.push(`${forms} formulaire(s) de correspondance et leur traitement.`);
+  const notes = Object.keys(dossier.notifications ?? {}).filter((id) => ids.has(id)).length;
+  if (notes) lines.push(`${notes} date(s) de notification ou notification(s) formelle(s) forcée(s).`);
   return lines.length ? [`Suppression de : ${names.join(', ')}. Seront aussi effacés :`, ...lines] : [];
 }
 
@@ -139,6 +141,7 @@ export function applyRegisterEdit(dossier, register, removedIds) {
     att.events = att.events.filter((e) => !refsHolder(e, ids));
     if (touched || att.events.length !== before) att.acknowledgments = {};
   }
+  for (const id of Object.keys(next.notifications ?? {})) if (ids.has(id)) delete next.notifications[id];
   const corr = next.correspondence;
   if (corr) {
     corr.forms = corr.forms.filter((f) => !ids.has(f.holderId));
