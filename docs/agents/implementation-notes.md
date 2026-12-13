@@ -314,9 +314,14 @@ the fallback is used. Tests: `tests/unit/print-fonts.test.js`,
 between lines; used for co-owners without an address and as the syndic's default
 address) and a « Syndic » fieldset (`dossier.syndic`: `name`, `email`, `address`
 (empty means the default address, shown as the placeholder), `volunteer`,
-`sentFrom` (« Fait à »), `consultationText`, prefilled with the sentence on the
-6e jour ouvré; `DEFAULT_CONSULTATION_TEXT` in `src/dossier.js`). The meeting
-details gain `meeting.type` (`'ordinaire'` default or `'extraordinaire'`) and
+`sentFrom` (« Fait à »). The meeting
+details gain `meeting.consultationText` (ticket 91; edited in « Assemblée
+générale » next to the annexes, id `meeting-consultation`, prefilled with the sentence
+on the 6e jour ouvré: `DEFAULT_CONSULTATION_TEXT` in `src/dossier.js`; empty omits
+the liasse section; reset to the default by the annual reset; read-only in the AG
+view). It used to be `syndic.consultationText`: `validateDossier` copies a legacy
+syndic value into the meeting when the meeting has none, and drops the old key (no
+schema bump; a non-string value is an error). The meeting details also gain `meeting.type` (`'ordinaire'` default or `'extraordinaire'`) and
 `meeting.annexes` (multi-line, one document per line, a line starting with `-`
 is a sub-item); both are read-only (the select disabled) in « Assemblée
 générale ». The notified snapshot freezes `header.meetingType` and each item's

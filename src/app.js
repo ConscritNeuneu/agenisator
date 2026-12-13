@@ -58,9 +58,9 @@ const FIELDS = [
   ['syndic-address', 'syndic', 'address', 'text'],
   ['syndic-volunteer', 'syndic', 'volunteer', 'bool'],
   ['syndic-sent-from', 'syndic', 'sentFrom', 'text'],
-  ['syndic-consultation', 'syndic', 'consultationText', 'text'],
   ['meeting-type', 'meeting', 'type', 'text'],
   ['meeting-annexes', 'meeting', 'annexes', 'text'],
+  ['meeting-consultation', 'meeting', 'consultationText', 'text'],
   ['meeting-date', 'meeting', 'date', 'text'],
   ['meeting-place', 'meeting', 'place', 'text'],
   ['meeting-host', 'meeting', 'host', 'text'],
@@ -284,7 +284,7 @@ function init() {
   nav = mountNav({
     onChange: (view) => {
       // In the AG view the agreed date, place and convened time are shown read-only (ticket 73).
-      for (const id of ['meeting-date', 'meeting-place', 'meeting-opening', 'meeting-annexes']) $(id).readOnly = view === 'assemblee';
+      for (const id of ['meeting-date', 'meeting-place', 'meeting-opening', 'meeting-annexes', 'meeting-consultation']) $(id).readOnly = view === 'assemblee';
       $('meeting-type').disabled = view === 'assemblee';
       resolutionsView?.render();
       refreshPhase();

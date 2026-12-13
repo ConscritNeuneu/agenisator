@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createEmptyDossier, validateDossier } from '../../src/dossier.js';
+import { createEmptyDossier, validateDossier, DEFAULT_CONSULTATION_TEXT } from '../../src/dossier.js';
 import { createEmptyAttendance } from '../../src/attendance.js';
 import { createEmptyBallots } from '../../src/ballots.js';
 import { createEmptyCorrespondence } from '../../src/correspondence.js';
@@ -78,6 +78,8 @@ test('preview lists retained and cleared categories with counts', () => {
   assert.match(cleared, /1 scrutin/);
   assert.match(cleared, /1 formulaire/);
   assert.match(cleared, /1 candidat/);
+  assert.match(cleared, /texte de consultation des pièces \(remis au texte par défaut\)/);
+  assert.doesNotMatch(p.retained.join('\n'), /consultation/);
   assert.match(p.retained.join('\n'), /1 copropriétaire/);
   assert.match(p.retained.join('\n'), /3 résolution/);
   assert.deepEqual(p.removedResolutions, ['Travaux ponctuels']);
@@ -108,6 +110,13 @@ test('the building-specific legal remarks and closing wording survive the reset;
   assert.equal(n.minutes.closingRemarks, '');
   assert.equal(n.minutes.feuilleExternal, false);
   assert.ok(previewAnnualReset(busyDossier()).retained.some((l) => /mentions légales|clôture/i.test(l)));
+});
+
+test('the reset puts the consultation text back to the default', () => {
+  const d = busyDossier();
+  d.meeting.consultationText = 'Texte personnalisé.';
+  const n = applyAnnualReset(d);
+  assert.equal(n.meeting.consultationText, DEFAULT_CONSULTATION_TEXT);
 });
 
 test('the preferred venue is kept by the reset and prefilled into the cleared meeting place and host', () => {

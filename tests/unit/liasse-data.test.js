@@ -9,8 +9,8 @@ import { exportDossier, parseBackup } from '../../src/backup.js';
 function filled() {
   const d = createEmptyDossier();
   d.building = { ...d.building, name: 'Résidence Test', address: '1 rue Test', defaultAddress: '1 rue Test\n75000 Ville' };
-  d.syndic = { name: 'Syndic Exemple', email: 'syndic@example.org', address: '2 rue Autre\n75001 Ville', volunteer: true, sentFrom: 'Ville', consultationText: 'Texte local.' };
-  d.meeting = { ...d.meeting, date: '2026-06-10', type: 'extraordinaire', annexes: 'Comptes\n- Bilan\n- Annexes' };
+  d.syndic = { name: 'Syndic Exemple', email: 'syndic@example.org', address: '2 rue Autre\n75001 Ville', volunteer: true, sentFrom: 'Ville' };
+  d.meeting = { ...d.meeting, date: '2026-06-10', type: 'extraordinaire', annexes: 'Comptes\n- Bilan\n- Annexes', consultationText: 'Texte local.' };
   return d;
 }
 
@@ -20,6 +20,7 @@ test('JSON round trip keeps every new field', () => {
   assert.equal(r.ok, true, JSON.stringify(r.errors));
   assert.deepEqual(r.dossier.building, d.building);
   assert.deepEqual(r.dossier.syndic, d.syndic);
+  assert.equal(r.dossier.meeting.consultationText, 'Texte local.');
   assert.equal(r.dossier.meeting.type, 'extraordinaire');
   assert.equal(r.dossier.meeting.annexes, 'Comptes\n- Bilan\n- Annexes');
   const back = parseBackup(exportDossier(d));
@@ -36,7 +37,9 @@ test('a backup without the new fields loads with the defaults', () => {
   const r = validateDossier(old);
   assert.equal(r.ok, true, JSON.stringify(r.errors));
   assert.equal(r.dossier.building.defaultAddress, '');
-  assert.deepEqual(r.dossier.syndic, { name: '', email: '', address: '', volunteer: false, sentFrom: '', consultationText: DEFAULT_CONSULTATION_TEXT });
+  assert.deepEqual(r.dossier.syndic, { name: '', email: '', address: '', volunteer: false, sentFrom: '' });
+  assert.equal(r.dossier.meeting.consultationText, DEFAULT_CONSULTATION_TEXT);
+  assert.equal(createEmptyDossier().meeting.consultationText, DEFAULT_CONSULTATION_TEXT);
   assert.match(DEFAULT_CONSULTATION_TEXT, /6e jour ouvré/);
   assert.equal(r.dossier.meeting.type, 'ordinaire');
   assert.equal(r.dossier.meeting.annexes, '');
@@ -46,7 +49,37 @@ test('a backup without the new fields loads with the defaults', () => {
   const p = validateDossier(partial);
   assert.equal(p.dossier.syndic.name, 'S');
   assert.equal(p.dossier.syndic.volunteer, false);
-  assert.equal(p.dossier.syndic.consultationText, DEFAULT_CONSULTATION_TEXT);
+  assert.equal(p.dossier.meeting.consultationText, DEFAULT_CONSULTATION_TEXT);
+});
+
+test('a legacy syndic.consultationText moves to the meeting and the old key is dropped', () => {
+  const old = JSON.parse(JSON.stringify(createEmptyDossier()));
+  delete old.meeting.consultationText;
+  old.syndic = { name: 'S', consultationText: 'Texte personnalisé.' };
+  const r = validateDossier(old);
+  assert.equal(r.ok, true, JSON.stringify(r.errors));
+  assert.equal(r.dossier.meeting.consultationText, 'Texte personnalisé.');
+  assert.equal('consultationText' in r.dossier.syndic, false);
+  // An empty legacy text is a deliberate choice and is kept.
+  old.syndic.consultationText = '';
+  assert.equal(validateDossier(old).dossier.meeting.consultationText, '');
+  // The meeting text wins when both exist.
+  old.syndic.consultationText = 'Ancien.';
+  old.meeting.consultationText = 'Nouveau.';
+  assert.equal(validateDossier(old).dossier.meeting.consultationText, 'Nouveau.');
+  // A non-string legacy value is still an error.
+  old.syndic.consultationText = 5;
+  assert.equal(validateDossier(old).ok, false);
+  const bad = JSON.parse(JSON.stringify(createEmptyDossier()));
+  bad.meeting.consultationText = 5;
+  assert.equal(validateDossier(bad).ok, false);
+  // Through a JSON backup import.
+  const legacy = JSON.parse(JSON.stringify(createEmptyDossier()));
+  delete legacy.meeting.consultationText;
+  legacy.syndic.consultationText = 'Via sauvegarde.';
+  const back = parseBackup(JSON.stringify(legacy));
+  assert.equal(back.ok, true, JSON.stringify(back.errors));
+  assert.equal(back.dossier.meeting.consultationText, 'Via sauvegarde.');
 });
 
 test('wrong types are rejected with a French message', () => {
