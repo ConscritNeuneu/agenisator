@@ -40,9 +40,9 @@ See [Backup, saving and annual reset](agents/implementation-notes.md#backup-savi
 
 ## Navigation
 
-Five top-level views, chosen by the URL hash: « Immeuble » (`#immeuble`),
+Six top-level views, chosen by the URL hash: « Immeuble » (`#immeuble`),
 « Préparation » (`#preparation`, the default), « Avant l'AG » (`#avant-ag`),
-« Assemblée générale » (`#assemblee`), « Sauvegarde » (`#sauvegarde`).
+« Assemblée générale » (`#assemblee`), « Après l'AG » (`#apres-ag`), « Sauvegarde » (`#sauvegarde`).
 
 Each top-level panel of `index.html` lists the views it appears in with
 `data-views="..."`. A panel without that attribute is shown everywhere. The
@@ -66,7 +66,7 @@ Voting calculations are only in pure modules: `src/voting.js` (majorities,
 integer weights, exact threshold comparisons), `src/rules.js` (the one table of
 rules, with the rule version), `src/ballots.js`, `src/passerelle.js` (second
 ballots), `src/correspondence-treatment.js`, `src/corrections.js` and
-`src/pv.js` (reads recorded ballots only). Never put voting maths in a `-ui`
+`src/pv.js` (reads recorded ballots only), `src/notification.js` (same). Never put voting maths in a `-ui`
 file or in print code.
 
 ## Module map
@@ -141,7 +141,7 @@ file or in print code.
 - `src/publications.js`: the single notified agenda snapshot, and comparison with the working text.
 - `src/publication-ui.js`: publication panel and notified editions.
 - `src/print-frame.js`: shared print layout (running footer, band for initials).
-- `src/print-preview.js`: only one preview (agenda or PV) is open at a time.
+- `src/print-preview.js`: only one preview (agenda, PV, liasse or notification letters) is open at a time.
 - `src/print-url.js`: shortens the address Firefox prints in the page header.
 - `src/print.css`: print styles.
 - `src/style.css`: screen styles (colour tokens, then an `@media screen` block; see "Screen styling" in the implementation notes).
@@ -150,7 +150,7 @@ file or in print code.
 ### PV (minutes)
 
 - `src/pv.js`: pure model of the printed PV; reads recorded snapshots only.
-- `src/deciding-ballot.js`: pure choice of each agenda point's deciding ballot (final round, revotes excluded, council per candidate, withdrawals); used by `pv.js`.
+- `src/deciding-ballot.js`: pure choice of each agenda point's deciding ballot (final round, revotes excluded, council per candidate, withdrawals); used by `pv.js` and `notification.js`.
 - `src/pv-ui.js`: PV edit form and read-only preview.
 
 ### Liasse de convocation
@@ -164,6 +164,13 @@ file or in print code.
 - `src/liasse-intentions-ui.js`: intentions de vote layout.
 - `src/liasse-mailin-legal.js`: legal recap data on the mail-in form, with its verification status.
 - `src/liasse-mailin-ui.js`: mail-in form layout.
+
+### Notification post-AG
+
+- `src/notification.js`: pure model, one `notificationDocuments()` letter per co-owner (reads recorded ballots through `deciding-ballot.js`).
+- `src/notification-wording.js`: pure fixed wording, labels and the art. 42 al. 2 constant.
+- `src/notification-ui.js`: one letter's layout (convocation letter classes).
+- `src/notification-panel-ui.js`: « Après l'AG » panel and print preview.
 
 ### Annual reset
 
@@ -182,7 +189,8 @@ See the matching sections of the implementation notes for each area:
 [attendance](agents/implementation-notes.md#attendance-and-correspondence),
 [ballots](agents/implementation-notes.md#ballots-and-rules),
 [PV and printing](agents/implementation-notes.md#minutes-pv-and-printing),
-[liasse](agents/implementation-notes.md#liasse-de-convocation).
+[liasse](agents/implementation-notes.md#liasse-de-convocation),
+[notification post-AG](agents/implementation-notes.md#notification-post-ag).
 
 ## Data flow
 

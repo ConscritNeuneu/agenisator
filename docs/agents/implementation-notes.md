@@ -15,6 +15,7 @@ Ticket and epic numbers refer to GitHub issues.
 - [Ballots and rules](#ballots-and-rules)
 - [Minutes (PV) and printing](#minutes-pv-and-printing)
 - [Liasse de convocation](#liasse-de-convocation)
+- [Notification post-AG](#notification-post-ag)
 - [Screen styling](#screen-styling)
 - [Backup, saving and annual reset](#backup-saving-and-annual-reset)
 - [Testing](#testing)
@@ -23,7 +24,8 @@ Ticket and epic numbers refer to GitHub issues.
 ## Navigation, views and phases
 
 **Top menu.** « Immeuble », « Préparation » (default), « Avant l'AG »,
-« Assemblée générale », « Sauvegarde ». The current view is the URL hash
+« Assemblée générale », « Après l'AG » (`#apres-ag`, ticket 114: the notification
+letters, never blocked, no phase warning), « Sauvegarde ». The current view is the URL hash
 (`#immeuble`, `#preparation`, `#avant-ag`, `#assemblee`, `#sauvegarde`; an empty
 or unknown hash gives Préparation), so reload and `file://` keep it; the active
 entry carries `aria-current="page"`. Each top-level panel in `index.html` lists
@@ -517,6 +519,43 @@ liasse preview. Tests: `tests/unit/liasse.test.js` (building),
 `tests/e2e/liasse-mailin.test.js` (content, struck rows, 30-row print with
 repeated header and unsplit rows); `tests/e2e/liasse.test.js` now expects three
 printed pages for the mail-in form. (Ticket 81, epic #76.)
+
+## Notification post-AG
+
+Spec: issue #111 (from wayfinder #100). Research: [notification-pv-opposants-defaillants.md](../research/notification-pv-opposants-defaillants.md)
+(who must be notified, art. 42 al. 2, delays) and [notification-courriel-et-frais.md](../research/notification-courriel-et-frais.md)
+(LRE by default, LRAR cost). Ticket 114 is the tracer bullet: ordinary ballots only.
+
+**Modules.** `src/notification.js` (pure model: `notificationDocuments(dossier, holderId, { today })`,
+`allNotificationDocuments()` in register order, `holderPosition(snapshot, holderId)`),
+`src/notification-wording.js` (pure: fixed text, labels, `ART42_AL2`, `notificationContent()`),
+`src/notification-ui.js` (one letter's layout, the convocation letter's classes),
+`src/notification-panel-ui.js` (« Liasse de notification » panel and preview in `#apres-ag`).
+Tests: `tests/unit/notification.test.js`, `tests/unit/notification-wording.test.js`,
+`tests/e2e/notification.test.js`.
+
+**Model.** Reads frozen data only: the notified agenda (`liasseSource()`, working agenda when not
+notified), the recorded ballots through `decidingBallots()` (src/deciding-ballot.js) and
+`summarize()` / `withdrawalLine()` of the PV, so the letter agrees with the PV. Per point:
+`{ id, label, printLabel, title, kind, outcome, vote, status }`. `kind` is `ballot`, `information`,
+`dismissed` (with `withdrawal`), `none`, or the kinds the next ticket details (`council`,
+`no-decision`: shown with a placeholder line). `vote`: `pour`, `contre`, `abstention`, `absent`,
+`not-participating` (participating, no choice), `correspondence-defaillant`, `not-concerned`
+(outside the college) or `not-registered` (holder absent from the frozen entries). `status`:
+`opposant` (contre on adopted, pour on rejected), `defaillant` (absent and not represented, or the
+art. 17-1 A correspondence case) or `null`. Letter-level: `formalRequired` (any status),
+`formalForced` (`dossier.notifications[id].forceFormal`, data added by ticket 116), `formal` (either),
+`concerned` (points with a status). `today` is the letter date; the panel passes the local printing day.
+The register fields `email` / `notificationChannel` are read when present (ticket 113).
+
+**Wording.** Titles « Notification du procès-verbal de l'assemblée générale du … » (formal) and
+« Résultat des votes de l'assemblée générale du … ». Labels follow the holder's grammatical form
+(a small table in the wording module, same principle as `HOLDER_WORDING`). The art. 42 al. 2 text was
+checked word for word against `loi_65-557_regime_copropriete.pdf` (see the module header).
+
+**Print.** `#notification-preview` joins the single-open-preview rule (`setPrintPreview('notification')`);
+the CSS is scoped to `body[data-print-preview="notification"]`, one letter per page. The letter title is
+printed in plain capitals, not small caps, so PDF text extraction (`pdftotext`) stays readable.
 
 ## Screen styling
 

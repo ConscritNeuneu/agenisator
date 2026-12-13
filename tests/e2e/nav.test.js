@@ -27,6 +27,7 @@ const EXPECTED = {
   preparation: ['publication-section', 'meeting-date', 'meeting-place', 'meeting-host', 'meeting-accounting-year', 'meeting-budget-year', 'meeting-running-title', 'resolutions', 'resolution-models', 'agenda-open'],
   'avant-ag': ['correspondence-section', 'attendance-section'],
   assemblee: ['meeting-date', 'meeting-opening', 'attendance-section', 'correspondence-section', 'resolutions', 'pv-open'],
+  'apres-ag': ['notification-section'],
   sauvegarde: ['export-button', 'import-file', 'reset-open'],
 };
 const NOT_EXPECTED = {
@@ -34,6 +35,7 @@ const NOT_EXPECTED = {
   preparation: ['building-name', 'register-file', 'attendance-section', 'correspondence-section', 'pv-open', 'export-button'],
   'avant-ag': ['building-name', 'meeting-date', 'resolutions', 'pv-open', 'publication-section', 'export-button'],
   assemblee: ['building-name', 'register-file', 'publication-section', 'resolution-models', 'agenda-open', 'export-button', 'reset-open'],
+  'apres-ag': ['building-name', 'meeting-date', 'resolutions', 'attendance-section', 'pv-open', 'publication-section', 'export-button'],
   sauvegarde: ['building-name', 'meeting-date', 'resolutions', 'attendance-section', 'pv-open', 'publication-section'],
 };
 
@@ -53,7 +55,7 @@ test('default view is Préparation and the active entry carries aria-current', a
   await ff.click('#main-nav a[href="#avant-ag"]');
   await ff.run('return 1');
   assert.deepEqual(await current(), ["Avant l'AG"]);
-  assert.equal(await ff.run('return document.querySelectorAll("#main-nav a").length'), 5);
+  assert.equal(await ff.run('return document.querySelectorAll("#main-nav a").length'), 6);
 });
 
 test('hash navigation and reload keep the view', async () => {

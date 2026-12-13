@@ -1,6 +1,6 @@
-// Only one print preview (agenda or procès-verbal) is open at a time.
+// Only one print preview (agenda, procès-verbal, liasse or notification letters) is open at a time.
 // The open one is named in body[data-print-preview]; print.css prints only that one.
-const CONTAINERS = { agenda: 'agenda-preview', pv: 'pv-preview', liasse: 'liasse-preview' };
+const CONTAINERS = { agenda: 'agenda-preview', pv: 'pv-preview', liasse: 'liasse-preview', notification: 'notification-preview' };
 
 // document.title is the running title while a preview is open; the original is restored on close.
 let originalTitle = null;

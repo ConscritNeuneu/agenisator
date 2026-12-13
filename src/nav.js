@@ -4,6 +4,7 @@ export const VIEWS = [
   { id: 'preparation', label: 'Préparation' },
   { id: 'avant-ag', label: "Avant l'AG" },
   { id: 'assemblee', label: 'Assemblée générale' },
+  { id: 'apres-ag', label: "Après l'AG" },
   { id: 'sauvegarde', label: 'Sauvegarde' },
 ];
 
