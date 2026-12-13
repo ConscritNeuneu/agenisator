@@ -150,6 +150,7 @@ file or in print code.
 ### PV (minutes)
 
 - `src/pv.js`: pure model of the printed PV; reads recorded snapshots only.
+- `src/deciding-ballot.js`: pure choice of each agenda point's deciding ballot (final round, revotes excluded, council per candidate, withdrawals); used by `pv.js`.
 - `src/pv-ui.js`: PV edit form and read-only preview.
 
 ### Liasse de convocation
