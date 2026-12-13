@@ -325,8 +325,8 @@ address) and a « Syndic » fieldset (`dossier.syndic`: `name`, `email`, `addres
 details gain `meeting.consultationText` (ticket 91; edited in « Assemblée
 générale » next to the annexes, id `meeting-consultation`, prefilled with the sentence
 on the 6e jour ouvré: `DEFAULT_CONSULTATION_TEXT` in `src/dossier.js`; empty omits
-the liasse section; reset to the default by the annual reset; read-only in the AG
-view). It used to be `syndic.consultationText`: `validateDossier` copies a legacy
+the liasse section; reset to the default by the annual reset; hidden in the AG
+view through the `meeting-preparation-only` class, still printed in the liasse). It used to be `syndic.consultationText`: `validateDossier` copies a legacy
 syndic value into the meeting when the meeting has none, and drops the old key (no
 schema bump; a non-string value is an error). The meeting details also gain `meeting.type` (`'ordinaire'` default or `'extraordinaire'`) and
 `meeting.annexes` (multi-line, one document per line, a line starting with `-`

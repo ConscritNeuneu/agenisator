@@ -43,12 +43,14 @@ test('syndic fieldset and default address are saved and survive a reload', async
   assert.equal(await ff.run('return document.getElementById("syndic-address").placeholder'), '1 rue Test\n75000 Ville');
 });
 
-test('meeting type and annexes are saved, survive a reload and are read-only in Assemblée générale', async () => {
+test('meeting type and annexes are saved, survive a reload and are read-only in Assemblée générale and the consultation text is hidden there', async () => {
   await ff.view('preparation');
   assert.equal(await ff.value('#meeting-type'), 'ordinaire');
   await setField('#meeting-type', 'extraordinaire');
   await setField('#meeting-annexes', 'Comptes\n- Bilan');
   assert.equal(await ff.value('#meeting-consultation').then((v) => /6e jour ouvré/.test(v)), true);
+  assert.equal(await ff.run('return getComputedStyle(document.getElementById("meeting-consultation").closest("label")).display !== "none"'), true);
+  assert.equal(await ff.run('return document.getElementById("meeting-consultation").readOnly'), false);
   await setField('#meeting-consultation', 'Sur rendez-vous.');
   const d = await stored();
   assert.equal(d.meeting.type, 'extraordinaire');
@@ -62,7 +64,7 @@ test('meeting type and annexes are saved, survive a reload and are read-only in 
   await ff.view('assemblee');
   assert.equal(await ff.run('return document.getElementById("meeting-type").disabled'), true);
   assert.equal(await ff.run('return document.getElementById("meeting-annexes").readOnly'), true);
-  assert.equal(await ff.run('return document.getElementById("meeting-consultation").readOnly'), true);
+  assert.equal(await ff.run('return getComputedStyle(document.getElementById("meeting-consultation").closest("label")).display === "none"'), true);
   await ff.view('preparation');
   assert.equal(await ff.run('return document.getElementById("meeting-type").disabled'), false);
 });
