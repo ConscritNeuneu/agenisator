@@ -315,6 +315,7 @@ function init() {
     commit: (list) => persist({ ...dossier, resolutions: list }),
     getKeys: () => (dossier.register?.keys ?? []).map((k) => ({ id: k, label: k })),
     hasBallots: (id) => hasRecordedBallots(dossier, id),
+    getBallots: () => dossier.ballots.items,
     renderVote: (r, slot) => { ballotUi?.renderSlot(r, slot); if (r.kind === 'council' && r.rule !== 'information') councilUi?.renderSlot(r, slot); },
     eventRows: (id) => eventUi.rowsBefore(id),
     openEvent: (id) => eventUi.open(id),

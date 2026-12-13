@@ -103,6 +103,7 @@ file or in print code.
 
 - `src/resolutions.js`: the working resolution list (stable `r<n>` ids, groups, sections, completion).
 - `src/resolutions-ui.js`: resolution cards, differs by view.
+- `src/resolution-status.js`: status and outcome badges of a card (pure, display only).
 - `src/resolution-models.js`: standard resolution models and their generation.
 - `src/resolution-models-ui.js`: the generation panel.
 - `src/richtext.js`: parser for plain text, line breaks and pipe tables (data only).

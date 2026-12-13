@@ -228,4 +228,37 @@ th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 
   /* Ticket 94 numeric columns win over the left alignment of the table rules above. */
   #register-table .num, #attendance-table .num, .corr-body .num, .re-table .num, #ballot-table .num { text-align: right; }
+  /* Resolution cards (ticket 95): header line, status badges, collapsed preview, aligned vote figures */
+  .badge {
+    display: inline-block; font-size: .8rem; font-weight: 700; line-height: 1.2; padding: .15rem .55rem;
+    border: 1px solid currentColor; border-radius: 999px; white-space: nowrap; vertical-align: middle;
+  }
+  .badge-neutral { color: var(--muted); background: var(--disabled-bg); }
+  .badge-info { color: var(--accent-dark); background: var(--accent-soft); }
+  .badge-success { color: var(--success); background: var(--success-bg); }
+  .badge-danger { color: var(--danger); background: var(--danger-bg); }
+  .badge-warning { color: var(--warning); background: var(--warning-bg); }
+  .res-header { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); margin: 0 0 var(--space-2); padding-bottom: var(--space-2); border-bottom: 1px solid var(--border-soft); }
+  .res-header .res-number { margin: 0; font-size: 1.1rem; white-space: nowrap; }
+  .res-provisional { font-size: .78rem; font-weight: normal; color: var(--muted); }
+  .res-head-title { flex: 1 1 12rem; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+  .res-head-untitled { font-weight: normal; font-style: italic; color: var(--muted); }
+  .res-badges { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-left: auto; }
+  .res-preview { margin: var(--space-2) 0; }
+  .res-preview > summary { color: var(--accent-dark); font-weight: 600; }
+  .res-preview[open] > summary { margin-bottom: var(--space-2); }
+  .res-preview > .res-display { padding: var(--space-2) var(--space-3); background: var(--accent-softer); border-left: 3px solid var(--border); border-radius: var(--radius-sm); }
+  .ballot-row { border-top: 1px solid var(--border-soft); padding: var(--space-2) 0 0; margin: var(--space-3) 0 0; }
+  .ballot-recorded { margin: var(--space-2) 0 var(--space-1); }
+  .ballot-recorded .badge { margin-right: var(--space-1); }
+  .ballot-result { margin: 0 0 var(--space-2); padding: var(--space-2) var(--space-3); background: var(--accent-softer); border-radius: var(--radius-sm); }
+  .ballot-result-line { display: grid; grid-template-columns: 15.5rem 1fr; gap: 0 var(--space-3); padding: .1rem 0; }
+  .ballot-result-label { font-weight: 600; }
+  .ballot-result-figures { font-variant-numeric: tabular-nums; }
+
+  /* Group frame and section heading follow the card style */
+  .res-group-head { background: var(--accent-soft); border: 2px solid var(--accent); border-bottom: 0; border-radius: var(--radius) var(--radius) 0 0; padding: var(--space-2) var(--space-3); }
+  .res-group-number { color: var(--accent-dark); }
+  .res-section { background: var(--section-bg); border: 1px solid var(--border-soft); border-left: 6px solid var(--section-edge); border-radius: var(--radius-sm); padding: var(--space-2) var(--space-3); }
+  .res-section-label { color: var(--warning); font-weight: 700; }
 }

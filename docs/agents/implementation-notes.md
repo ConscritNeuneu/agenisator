@@ -469,7 +469,21 @@ Printouts are therefore unchanged.
 - **Sticky menu.** `#main-nav` is `position: sticky; top: 0` over the page colour. `html { scroll-padding-top }` keeps hash links and `scrollIntoView` targets below it (test: `tests/e2e/visual-foundation.test.js`).
 - **Layout.** Body is 64 rem wide on a light grey page; top-level sections, form fieldsets and `.resolution` cards are white cards. Dialogs reuse the same button and form rules. Focus: `:focus-visible` outline of 3 px accent on every control. Phase badge: white on `--warning-badge` (7:1), inverted on the active tab.
 - **Tests.** `Firefox.click` (tests/e2e/firefox.js) centres the element before clicking: Marionette treats an element under the sticky menu as in view and the click would be intercepted.
-- Number formatting and numeric column alignment belong to ticket #94, resolution card headers and status badges to #95.
+- Number formatting and numeric column alignment belong to ticket #94.
+
+### Resolution cards (ticket 95)
+
+- **Module.** `src/resolution-status.js` (pure, display only): `resolutionBadges(resolution, ballots, { preparing })` and `ballotBadges(ballot)` return `{ id, label, tone }`. `decidingEntry()` picks the deciding ballot like the minutes do (not replaced by a linked ballot, not a first round shown inside a « sans décision » entry, latest wins, so a second vote overrides the first). `mountResolutions` takes `getBallots()` (wired in `app.js`).
+- **Card header.** `.res-header` holds `h3.res-number` (text unchanged: « Résolution N (numéro provisoire) », the provisional part in `.res-provisional`, small and muted), `.res-head-title` (live copy of the title input) and `.res-badges`. Badges are `span.badge.badge-<tone>.res-badge-<id>` with `data-status`. Tones reuse the palette tokens (soft background + strong text, AA contrast); the word is always present.
+- **Status mapping.**
+  - Préparation: the `completion` label (Brouillon, Prête, Terminée, Écartée), plus « Information (sans vote) » for an information point. No outcome is shown.
+  - Assemblée générale: Écartée if dismissed; « Information (sans vote) » for an information point; the deciding entry otherwise: « Sans décision », « Adoptée » or « Rejetée » (a no-expressed-votes rejection is « Rejetée »), followed by « Forcée » when the ballot carries an override and « Corrigée » when it has `revisions`. No ballot yet: the `completion` label.
+  - Decision taken (conservative): council resolutions (`kind: 'council'`) have one ballot per candidate and a review, so the card keeps its `completion` label instead of an outcome.
+  - The « Forcée » badge is interface-only, like the override flag itself; the minutes are unchanged.
+- **Aperçu.** `details.res-preview`, closed by default; the ids of the opened ones are kept in a `Set` of `mountResolutions`, so the state survives `render()`.
+- **Vote results.** Each operative ballot line (`.ballot-recorded`) starts with `.ballot-badge` outcome badges. The figures keep the `vote-wording.js` text; each `.ballot-result-line` is split into `.ballot-result-label` (up to the colon) and `.ballot-result-figures` for a two-column grid. Its `textContent` is the same string as before.
+- **Frames.** Group head and section heading restyled in the screen block.
+- **Tests.** `tests/e2e/resolution-cards.test.js` (badges in both views, aligned figures, Aperçu across re-renders).
 
 ## Backup, saving and annual reset
 

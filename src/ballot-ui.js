@@ -9,6 +9,7 @@ import { numberResolutions } from './resolutions.js';
 import { createDialog } from './dialog.js';
 import { summarize } from './pv.js';
 import { cardVoteLines, nf } from './vote-wording.js';
+import { ballotBadges } from './resolution-status.js';
 import { clock } from './util.js';
 import { passerelleStatus, skipPasserelle, selectForPasserelle, firstRoundOf } from './passerelle.js';
 import {
@@ -368,7 +369,12 @@ export function initBallotUi(ctx) {
     for (const b of recorded) {
       if (b.kind === 'council-review') row.append(el('span', { className: 'ballot-recorded', textContent: ` ${b.time} — revue des sièges (${b.entries.filter((e) => e.elected).length} élu(s))` }));
       else if (b.kind === 'ballot') {
-        const line = el('span', { className: 'ballot-recorded', textContent: ` ${ballotText(b)}` });
+        const line = el('span', { className: 'ballot-recorded' });
+        // Outcome badges first (operative ballots only), then the recorded line and the figures.
+        if (b.operative !== false) {
+          for (const x of ballotBadges(b)) line.append(el('span', { className: `badge badge-${x.tone} ballot-badge ballot-badge-${x.id}`, textContent: x.label }), ' ');
+        }
+        line.append(` ${ballotText(b)}`);
         if (b.override) line.append(el('span', { className: 'override-flag', textContent: ' [Résultat forcé]' }));
         if (r.completion === 'dismissed') { row.classList.add('ballot-dismissed'); line.append(el('span', { className: 'ballot-dismissed-flag', textContent: ' [scrutin écarté]' })); }
         if (b.operative === false) line.append(el('span', { className: 'not-operative', textContent: ' [non retenu]' }));
@@ -376,7 +382,13 @@ export function initBallotUi(ctx) {
         // Result wording under operative ballots only, from the recorded snapshot.
         if (b.operative !== false) {
           const box = el('span', { className: 'ballot-result' });
-          for (const l of cardVoteLines(summarize(b))) box.append(el('span', { className: `ballot-result-line ballot-result-${l.key}`, textContent: l.text }));
+          // Same wording as before; the label before the colon is a separate cell so the figures align.
+          for (const l of cardVoteLines(summarize(b))) {
+            const at = l.text.indexOf(' : ');
+            box.append(el('span', { className: `ballot-result-line ballot-result-${l.key}` },
+              el('span', { className: 'ballot-result-label', textContent: l.text.slice(0, at + 2) }), ' ',
+              el('span', { className: 'ballot-result-figures', textContent: l.text.slice(at + 3) })));
+          }
           row.append(box);
         }
       } else if (b.kind === 'no-decision') {
