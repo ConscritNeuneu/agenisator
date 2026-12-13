@@ -50,8 +50,8 @@ function withArrival(d) {
 test('title block and opening paragraph substitute the placeholders', () => {
   const m = buildMinutes(setup());
   assert.deepEqual(m.intro.title, [
-    'Procès-verbal de séance de l\'assemblée générale', 'annuelle des copropriétaires', 'du 1 rue Exemple, 75000 Ville', 'au titre de l\'année 2025']);
-  assert.equal(m.intro.paragraph, 'Le 10 mars 2026 à 18 h 30, sur convocation adressée individuellement à chaque copropriétaire, s\'est déroulée, chez Mme Hôte – la salle commune, l\'assemblée générale annuelle des copropriétaires du 1 rue Exemple, 75000 Ville, afin de délibérer sur l\'ordre du jour joint à la convocation.');
+    'Procès-verbal de séance de l\'assemblée générale', 'ordinaire des copropriétaires', 'du 1 rue Exemple, 75000 Ville', 'au titre de l\'année 2025']);
+  assert.equal(m.intro.paragraph, 'Le 10 mars 2026 à 18 h 30, sur convocation adressée individuellement à chaque copropriétaire, s\'est déroulée, chez Mme Hôte – la salle commune, l\'assemblée générale ordinaire des copropriétaires du 1 rue Exemple, 75000 Ville, afin de délibérer sur l\'ordre du jour joint à la convocation.');
 });
 
 test('templates: unknown placeholders stay as typed, custom text is kept', () => {
@@ -148,4 +148,17 @@ test('opening paragraph uses the session opening time, not the convened time; em
   assert.match(buildMinutes(d).intro.paragraph, /à 18 h 30,/);
   d.meeting.sessionOpenedAt = '';
   assert.match(buildMinutes(d).intro.paragraph, /à \(heure non renseignée\),/);
+});
+
+test('PV title and default opening text follow the type of AG; a custom text is not rewritten', () => {
+  const d = setup();
+  d.meeting.type = 'extraordinaire';
+  const m = buildMinutes(d);
+  assert.equal(m.intro.title[1], 'extraordinaire des copropriétaires');
+  assert.match(m.intro.paragraph, /l'assemblée générale extraordinaire des copropriétaires du 1 rue Exemple/);
+  assert.equal(m.header.meetingType, 'extraordinaire');
+  d.minutes.openingText = 'AG annuelle {type}.';
+  assert.equal(buildMinutes(d).intro.paragraph, 'AG annuelle extraordinaire.');
+  d.minutes.openingText = 'Ancien texte : assemblée générale annuelle.';
+  assert.equal(buildMinutes(d).intro.paragraph, 'Ancien texte : assemblée générale annuelle.');
 });

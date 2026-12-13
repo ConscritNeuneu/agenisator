@@ -42,6 +42,7 @@ export function initPublicationUi({ getDossier, commit, showAgenda, container })
     const back = el('button', 'pub-cancel', 'Annuler');
     back.type = 'button';
     const lines = [el('p', '', 'Le contenu a changé depuis la notification. L\'ordre du jour notifié actuel sera remplacé et ne sera pas conservé.')];
+    lines.push(el('p', 'pub-liasse-warning', 'Les liasses déjà imprimées ne correspondront plus.'));
     if (forms || ballots) {
       lines.push(el('p', 'pub-warning', `Attention : ${forms} formulaire(s) par correspondance et ${ballots} scrutin(s) sont déjà enregistrés. Ils sont conservés, mais les formulaires seront lus au regard du nouveau texte.`));
     }

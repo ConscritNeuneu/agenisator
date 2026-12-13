@@ -37,7 +37,7 @@ test('opening the agenda preview omits drafts, shows tables and changes nothing'
   await ff.click('#agenda-open');
   assert.equal(await ff.isVisible('#agenda-preview'), true);
   const text = await ff.run('return document.querySelector("#agenda-preview .agenda-page").textContent');
-  assert.match(text, /ORDRE DU JOUR/);
+  assert.match(text, /ORDRE DU JOUR\s*de l'assemblée générale ordinaire/);
   assert.match(text, /01 –\s+Budget brouillon/);
   assert.equal(await ff.run('return document.querySelector(".agenda-page").textContent.includes("Brouillon caché")'), false);
   assert.equal(await ff.isVisible('.agenda-drafts-note'), true);

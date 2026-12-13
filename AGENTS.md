@@ -9,6 +9,13 @@
   Use its delivery sequence and acceptance criteria for the requested scope.
 - Read `spec-readiness-review.txt` for the handoff review and `technical-review.txt`
   for earlier technical context. Treat both reviews as advisory.
+- Start with [`docs/code-map.md`](docs/code-map.md) to find modules. When you
+  add, rename or remove a module in `src/`, update the map in the same change.
+- Before changing a feature, read the section of
+  [`docs/agents/implementation-notes.md`](docs/agents/implementation-notes.md)
+  for that area (modules, data fields, tests, past decisions); you do not need
+  the whole file. Each ticket adds or updates its implementation notes in the
+  matching section there, not in `README.md`.
 - Before changing vote calculations, correspondence handling, or minutes, read
   `docs/research/voting-rules.md` for the applicable French provisions, worked
   examples, and open policy questions.
@@ -62,6 +69,9 @@
   tables, grouped numbering, information points, omitted drafts and signatures.
 - Once implementation exists, document actual setup and verification commands
   in `README.md`; do not invent commands before choosing the tooling.
+- Run the test suite in the foreground with a long timeout, or wait for a
+  background run's completion notification. Never wait with `sleep` loops or
+  `pgrep -f` (it matches the waiting shell itself, so the loop never ends).
 
 ## Delegation
 

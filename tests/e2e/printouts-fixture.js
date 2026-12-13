@@ -34,7 +34,7 @@ export async function openApp() {
 const G = 'Tantièmes Généraux';
 const L = 'Tantièmes Ascenseur';
 const NOW = new Date(2026, 2, 10, 19, 5);
-export const TITLE = 'Assemblée générale 2025 (10 mars 2026)';
+export const TITLE = 'Assemblée générale ordinaire 2025 (10 mars 2026)';
 export const fillerOf = (n) => 'Un paragraphe de texte synthétique pour allonger le document. '.repeat(n);
 
 // 12 holders with irregular weights (general total 10 024). Present: h1-h5; represented: h6 by h1;

@@ -80,7 +80,7 @@ async function load(d) {
 }
 
 
-const TITLE = 'Assemblée générale 2025 (10 mars 2026)';
+const TITLE = 'Assemblée générale ordinaire 2025 (10 mars 2026)';
 
 // Prints the open preview and returns per-page words (pdftotext -bbox).
 async function printedPages() {

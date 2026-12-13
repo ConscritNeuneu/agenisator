@@ -1,92 +1,83 @@
 # Agenisator
 
 A small browser tool for preparing and recording French copropriété general
-meetings: resolutions, attendance, weighted votes, agendas and printable minutes.
-It is intended for self-managed buildings of roughly 20–40 apartments.
+meetings: resolutions, attendance, weighted votes, agendas, convocation packs
+and printable minutes. It is meant for a single operator in a self-managed
+building of roughly 20–40 apartments.
 
-The application is complete as specified in issue #1 (all feature tickets and the final verification ticket are implemented).
+The app is a set of static files: it runs entirely in Firefox, keeps the
+dossier in the browser (localStorage) and saves or restores it as a JSON
+backup. The interface and reports are in French; the code is in English.
+Agendas and minutes are printed to PDF from the browser, with space for
+handwritten signatures. Working features and freedom to amend resolutions
+come before visual polish.
 
-## Start here
+## Opening the app
 
-- [GitHub issue #1](https://github.com/ConscritNeuneu/agenisator/issues/1) contains
-  the implementation specification, delivery sequence and acceptance criteria.
-- [instructions.md](instructions.md) — the current product brief.
-- [liasse-convocation.md](liasse-convocation.md) — the additional brief for the
-  liasse de convocation.
-- [Voting rules research](docs/research/voting-rules.md) — applicable provisions
-  and worked examples.
-- [spec-readiness-review.txt](spec-readiness-review.txt) — follow-up review and
-  questions to resolve when writing the specification. Some points have since
-  been clarified in the brief.
-- [technical-review.txt](technical-review.txt) — the initial feasibility review,
-  partly superseded by the follow-up and amended brief.
+- Open `index.html` directly in Firefox (`file://`), or run `npm run serve`
+  (needs Python 3) and visit <http://127.0.0.1:8000/>.
+- Opening from `file://` is supported and tested on Firefox 153 ESR: the
+  dossier is saved, restored from JSON and printed as with the served copy.
+- Firefox shares one localStorage between all `file://` pages of a profile,
+  and keeps it apart from the served copy. Private browsing, clearing site
+  data or changing profile loses the dossier: export a JSON backup regularly.
+
+Details: [Direct file opening](docs/agents/implementation-notes.md#direct-file-opening-file).
+
+## Printing
+
+Agendas and minutes print in EB Garamond (bundled, SIL Open Font License).
+The app does not draw page numbers: in Firefox's print dialog, tick
+« Imprimer les en-têtes et pieds de page » (header: title and address;
+footer: page X sur Y and date). To blank the address, set
+`print.print_headerright` to an empty value in `about:config`. For the
+liasse de convocation, untick that option instead: it has no browser page
+numbers.
+
+## Running the tests
+
+Plain static files and ES modules: no build step and no dependencies to
+install. Requirements: Node 20 or newer (checked on Node 20 and 22), and
+Firefox (`firefox` on the `PATH`, or set `FIREFOX_BIN`). Tests use Node's built-in runner; workflow tests drive a real
+headless Firefox through a small Marionette client in `tests/e2e/firefox.js`
+(no geckodriver or Selenium). Some print tests need poppler-utils
+(`pdftotext`, `pdfinfo`, `pdffonts`, `pdftoppm`).
+
+- Unit tests: `npm test` (runs `node --test tests/unit/*.test.js`).
+- Firefox workflow tests: `npm run test:e2e` (headless, throwaway profile,
+  six files at a time; fewer:
+  `node --test --test-concurrency=2 tests/e2e/*.test.js`).
+- Everything: `npm run test:all`.
+- One file: `node --test tests/e2e/ballots.test.js`.
+
+Pass test files, not a folder: since Node 21, `node --test tests/unit/`
+fails with « Cannot find module ». Leave the `*.test.js` pattern unquoted
+so the shell expands it the same way on every Node version.
+
+## Project documents
+
+- [instructions.md](instructions.md) — the product brief.
+- [liasse-convocation.md](liasse-convocation.md) — the brief for the liasse
+  de convocation (the pack sent to each co-owner).
+- [Voting rules research](docs/research/voting-rules.md) — applicable
+  provisions and worked examples.
+- [Loi n° 65-557](loi_65-557_regime_copropriete.pdf) and
+  [décret n° 67-223](decret_67-223_application_loi_65-557.pdf) — the supplied
+  law and its application decree.
 - `samples/` — example agendas and minutes, kept locally and deliberately
   excluded from Git because they contain personal information, addresses and
-  signatures. They are not included in a fresh checkout. Their paths are listed
-  in the brief.
-- [Legal reference](loi_65-557_regime_copropriete.pdf) — the supplied law PDF.
+  signatures. They are not in a fresh checkout; their paths are listed in the
+  brief.
 
-The app must be static, keep state in the browser, support JSON backup/restore,
-and target Firefox. The interface and reports are in French; code uses English.
-Minutes are exported through browser printing to PDF for handwritten signatures.
-Functionality and freedom to amend resolutions take priority over visual polish.
+## Contributing
 
-## Running and testing
+Contributors and agents: start with [AGENTS.md](AGENTS.md), then find the
+right module in the [code map](docs/code-map.md) and read
+[docs/agents/implementation-notes.md](docs/agents/implementation-notes.md)
+for where each feature lives, its data fields and its tests.
 
-Tooling: plain static files and ES modules (no build step, no runtime or dev
-dependencies). Tests use Node 20's built-in runner. Workflow tests drive a real
-headless Firefox through a small Marionette client in `tests/e2e/firefox.js`
-(no geckodriver or Selenium needed). Requirements: Node 20, Firefox
-(`/usr/bin/firefox`, or set `FIREFOX_BIN`).
-
-- Open the app: open `index.html` in Firefox directly (`file://`), or run
-  `npm run serve` and visit <http://127.0.0.1:8000/>.
-- Unit tests: `npm test` (runs `node --test tests/unit/`).
-- Firefox workflow tests: `npm run test:e2e` (headless, throwaway profile). Test files run in parallel, six at a time, each with its own Firefox (Marionette picks a free port and writes it to `MarionetteActivePort` in the profile). Fewer at once: `node --test --test-concurrency=2 tests/e2e/`. Keep long-running checks in separate files so they can run side by side.
-- Everything: `npm run test:all`.
-
-Top menu (ticket 72, epic #66): « Immeuble », « Préparation » (default), « Avant l'AG », « Assemblée générale », « Sauvegarde ». The current view is the URL hash (`#immeuble`, `#preparation`, `#avant-ag`, `#assemblee`, `#sauvegarde`; an empty or unknown hash gives Préparation), so reload and `file://` keep it; the active entry carries `aria-current="page"`. Each top-level panel in `index.html` lists its views in `data-views="..."` (no attribute: shown everywhere, as the notice and the save-problem banner); panels are hidden with the `view-off` class, never rebuilt, so the same panel can appear in several views and keeps its state. Placement: Immeuble = building fieldset and voting register; Préparation = publication panel (top), meeting fieldset, resolution models, resolutions, agenda preview; Avant l'AG = mail-in forms and attendance; Assemblée générale = meeting fieldset, attendance, mail-in forms, resolutions (council candidates live in their card), PV and PV print; Sauvegarde = JSON export/restore (and its preview) and annual reset. Panels are shown whole in every view they appear in, except the trimming of ticket 73 below; phase warnings are ticket 74. An open agenda or PV preview stays open when its view is left and still prints from any view (`src/print.css`). Pure logic in `src/nav.js`, DOM in `src/nav-ui.js`; tests in `tests/unit/nav.test.js` and `tests/e2e/nav.test.js`. In e2e tests, `ff.view('assemblee')` switches view, and `ff.find` (hence `click`, `type`) opens the first view that shows an element when the current one does not; code using `ff.run` on a hidden panel (for example `.pub-print`) must call `ff.view` first.
-Top menu (ticket 72, epic #66): « Immeuble », « Préparation » (default), « Avant l'AG », « Assemblée générale », « Sauvegarde ». The current view is the URL hash (`#immeuble`, `#preparation`, `#avant-ag`, `#assemblee`, `#sauvegarde`; an empty or unknown hash gives Préparation), so reload and `file://` keep it; the active entry carries `aria-current="page"`. Each top-level panel in `index.html` lists its views in `data-views="..."` (no attribute: shown everywhere, as the notice and the save-problem banner); panels are hidden with the `view-off` class, never rebuilt, so the same panel can appear in several views and keeps its state. Placement: Immeuble = building fieldset and voting register; Préparation = publication panel (top), meeting fieldset, resolution models, resolutions, agenda preview; Avant l'AG = mail-in forms and attendance; Assemblée générale = meeting fieldset, attendance, mail-in forms, resolutions (council candidates live in their card), PV and PV print; Sauvegarde = JSON export/restore (and its preview) and annual reset. Panels are shown whole in every view they appear in: per-view trimming is ticket 73, phase warnings ticket 74. An open agenda or PV preview stays open when its view is left and still prints from any view (`src/print.css`). Pure logic in `src/nav.js`, DOM in `src/nav-ui.js`; tests in `tests/unit/nav.test.js` and `tests/e2e/nav.test.js`. In e2e tests, `ff.view('assemblee')` switches view, and `ff.find` (hence `click`, `type`) opens the first view that shows an element when the current one does not; code using `ff.run` on a hidden panel (for example `.pub-print`) must call `ff.view` first.
-Phase warnings (ticket 74): warnings only, nothing is disabled. `phaseWarnings(dossier, view, formatDate)` in `src/phase.js` gives the banner lines (« Assemblée générale » before notification: « L'ordre du jour n'a pas encore été notifié. »; « Préparation » after notification: the notified date and the replacement warning, plus the session-open note once `sessionOpenedAt` is filled). `refreshPhase()` in `src/app.js` fills `#phase-banner` on every view change and dossier change, and puts the current phase as a badge (`data-phase`, drawn by CSS, so the link text is unchanged) on « Préparation » / « Avant l'AG » / « Assemblée générale » for preparation / notified / started. Tests: `tests/unit/phase.test.js`, `tests/e2e/phase-warnings.test.js`.
-Standard resolution models: the "Générer les résolutions types manquantes" button (no fonds choice needed; the « Cotisation au fonds de travaux » card has its own selector `.res-fonds-choice`, stored as `fondsChoice`) (`src/resolution-models.js`, tested in `tests/unit/resolution-models.test.js` and `tests/e2e/resolution-models.test.js`).
-
-Section headings (intertitres): stored as `resolutions.sections` (`[{ id, title, beforeId }]`, `items` untouched), cards in the working list, printed in the agenda only. Pure logic in `src/resolutions.js` (`displaySequence`, `insertSection`, `moveSection`...) and `src/agenda.js` (`printedHeadings`); tests in `tests/unit/sections.test.js` and `tests/e2e/sections.test.js`.
-
-Voting register: import a semicolon CSV from the "Registre de vote" section (preview, then confirm). Columns: « Nom du copropriétaire », « Numéro des lots », optional « Adresse » (`$` separates address lines; stored as `holder.address` with newlines, exported back with `$`), optional « Commentaire » (in that order), then the tantièmes keys; `src/csv.js` and `src/register.js` hold the pure logic, `src/register-ui.js` the UI.
-CSV import after notification (ticket 71, epic #65): when `meetingPhase` (`src/phase.js`) is `notified` or `started`, confirming an import resets the dossier to preparation (`resetToPreparation` in `src/register.js`, called by `applyRegister`): besides the holder-linked data (attendance, proxies, events, ballots, ballot draft, correspondence, council holder links) it clears `publications.notified` and `meeting.sessionOpenedAt`, and every resolution goes back to `draft` (dismiss reason removed). Texts, order, groups, sections, building, other meeting fields, minutes fields and candidate names are kept. The preview (« Remplacer le registre » / « Annuler ») adds a line about the notified agenda; cancel changes nothing. Tests: `tests/unit/register.test.js`, `tests/e2e/register.test.js`.
-Register edit modal (ticket 69, epic #65): in the preparation phase (`meetingPhase(dossier) === 'preparation'`, `src/phase.js`) « Modifier le registre… » opens a modal (`src/dialog.js`) to add, edit and delete holders (name, lots, address, comment, one weight per key) with live totals per key. Tantièmes keys stay CSV-only, so the button is disabled until a CSV has been imported; after notification it opens the restricted modal below. Pure logic in `src/register-edit.js` (`validateRegisterEdit` applies the CSV import rules and keeps existing ids; new holders get an id above every `h<n>` found anywhere in the dossier, so a deleted id is never reused; `deletionEffects`, `applyRegisterEdit`), modal in `src/register-ui.js`. Saving with deleted holders asks a confirmation that lists what is cleared (council candidate links, attendance, mandates given to them, attendance events, correspondence forms and their treatment). A holder who appears in a recorded ballot cannot be deleted (the ballot would lose its holder); delete the ballot first or edit instead. A pending ballot-dialog draft is dropped when the set of holders changes. Tests: `tests/unit/register-edit.test.js`, `tests/e2e/register-edit.test.js`.
-Register after notification (ticket 70, epic #65): `meetingPhase === 'notified'` opens the same modal restricted to the holder's name, address and a split (« Scinder… », only for holders with at least two lots). A split picks the lots to transfer (at least one, not all), the new co-owner's name and optional address, and the weight transferred per tantièmes key (integer from 0 to the holder's weight; the secretary decides how rights are spread); the original keeps the rest, so totals per key never change (a live line shows what the original keeps). The new holder gets a fresh id (above every `h<n>` in the dossier), no comment, and is listed right after the original; attendance, mandates, correspondence forms and the council link stay with the original; the ballot-dialog draft is dropped. Lots, weights, comments, additions and deletions are not editable here. When `sessionOpenedAt` is set (`started`) the button reads « Consulter le registre… » and the modal is read-only with a note that only a CSV import (which resets the preparation) can change the register. Pure logic in `src/register-restricted.js` (`restrictedDraft`, `applyRestrictedEdit`, `splitPreview`), DOM in `src/register-ui.js`. Tests: `tests/unit/register-restricted.test.js`, `tests/e2e/register-edit.test.js`.
-Agenda publication (a single frozen notified snapshot, `dossier.publications.notified`; publishing again replaces it after a confirmation modal that warns with the number of recorded forms and ballots, which are kept; comparison with the working text; an older backup with several editions is rejected with a French message, no migration): `src/publications.js`, `src/publication-ui.js`; tests in `tests/unit/publications.test.js` and `tests/e2e/publication.test.js`.
-Ballot recording: `src/ballots.js` (logic, participation provider seam) and `src/ballot-ui.js` (vote summary in each resolution card; the vote, corrections and "marquer comme traité" open in the modal dialog built with the reusable `src/dialog.js`); tests in `tests/unit/ballots.test.js` and `tests/e2e/ballots.test.js`.
-Council candidates: `src/council.js` (roster, seat/eligibility review snapshot) and `src/council-ui.js`; tests in `tests/unit/council.test.js` and `tests/e2e/council.test.js`.
-Print frame (running title, footer, paraphe band): `src/running-title.js` (default `Assemblée générale {exercice} ({date en toutes lettres})`, overridden by `meeting.runningTitle`), `src/print-frame.js` (table with a repeating `tfoot` spacer plus a fixed footer, and the help text), `src/print-url.js` (address shortened to `/` between `beforeprint` and `afterprint`, restored afterwards) and the `document.title` handling in `src/print-preview.js`; tests in `tests/unit/running-title.test.js` and `tests/e2e/print-frame.test.js`. Page numbers are not drawn by the application: in Firefox's print dialog, tick « Imprimer les en-têtes et pieds de page » (header: title left, address right; footer: page X sur Y, date). To blank the address entirely, set `print.print_headerright` to an empty value in `about:config`. Headless printing does not render these browser headers, so the header and footer check in the real print dialog is manual.
-Agenda preview/print: "Aperçu de l'ordre du jour" opens a read-only A4 print view (`src/agenda.js` model, `src/agenda-ui.js` DOM, `src/print.css`); tests in `tests/unit/agenda.test.js` and `tests/e2e/agenda.test.js`.
-Procès-verbal: roles, reservations, incidents, legal/closing text are edited in the "Procès-verbal" section (`src/minutes.js`); `src/pv.js` builds the printable model from recorded snapshots, `src/pv-ui.js` renders the preview and `src/print.css` prints it. Print structure (title block, opening paragraph from the editable `minutes.openingText` template with `{date} {heure} {hôte} {lieu} {adresse}`, attendance groups including holders who voted by correspondence, events as prose, closing sentence with `{heure}`, three-column signatures, `Important :` with article 42 al. 2): `tests/unit/pv-structure.test.js`, `tests/e2e/pv-structure.test.js`. Resolution blocks (grey band `RÉSOLUTION N°06` once per agenda number, `06-A – TITRE` sub-headings for group members, vote lines as label column plus value, bordered requirement/outcome box with thousands separators and the key named when it is not the general key, information boxes, council `Sont élus :` / `Ne sont pas élus :`, `Second vote (article 25-1)`; no vote time in print; small caps are emulated with uppercase because the font's real small-cap glyphs are not extractable from the PDF): layout data in `src/pv.js`, DOM in `src/pv-ui.js`, tests in `tests/unit/pv-blocks.test.js` and `tests/e2e/pv-blocks.test.js` (`PV_BLOCKS_DUMP=path` keeps the extracted text). Tests: `tests/unit/pv.test.js`, `tests/e2e/pv.test.js` (needs `pdftotext`/`pdfinfo` from poppler-utils; set `PV_SAMPLE_PDF=path` to keep the PDF).
-Annual reset: `src/annual-reset.js` (pure preview/apply, literal-value flags) and `src/annual-reset-ui.js` ("Réinitialisation annuelle" section, register review banner via `dossier.registerReviewPending`); tests in `tests/unit/annual-reset.test.js` and `tests/e2e/annual-reset.test.js`.
-Opening attendance and mandates: `src/attendance.js` (logic) and `src/attendance-ui.js`; tests in `tests/unit/attendance.test.js` and `tests/e2e/attendance.test.js`.
-Correspondence forms (recording, lateness in jours francs): `src/correspondence.js` and `src/correspondence-ui.js`; tests in `tests/unit/correspondence.test.js` and `tests/e2e/correspondence.test.js`. Entry (ticket 60): the button « Saisir le formulaire de vote… » opens a modal for the selected holder with the shared header (tour, canal, dates, note) and one row per item of the notified agenda except information points; forms carry no edition id and answer the notified snapshot, and amendment decisions are keyed by resolution id; the forms list shows one row per holder and round, with « Modifier… » (reopens the modal prefilled) and « Supprimer » (confirmation naming the number of forms); saving creates, updates or deletes (after confirmation) one stored form per row in a single commit, and re-opening prefills existing choices (rows with duplicate forms are read-only). The stored model is unchanged; the pure batch logic is in `src/correspondence-batch.js`, tested in `tests/unit/correspondence-batch.test.js`; the modal flow, including the Cancel, Escape and deletion-confirmation paths, in `tests/e2e/correspondence.test.js`.
-Rules and shared helpers: `src/rules.js` is the single table of majority rules (resolution rule ids, voting rule ids, article numbers, passerelle articles, labels); `src/util.js` holds `isObj`, `clock` and `CHOICES`. Tests: `tests/unit/rules.test.js`.
-Vote result wording (lines under each operative ballot on the card; reusable by the PV): `src/vote-wording.js`, tested in `tests/unit/vote-wording.test.js` and `tests/e2e/ballots.test.js`.
-Passerelle competition: grouping (N-A, N-B) is formatting only; only resolutions sharing the same "Mise en concurrence" marker (resolution settings, field `competitionId`) compete for the second ballot, and council candidates have independent passerelles (`tests/unit/passerelle.test.js`). Revotes: opening the vote on a round that already has an operative ballot opens the picker prefilled and records a linked ballot (`tests/unit/revote.test.js`). The vote dialog in progress is stored in `dossier.ballotDraft` (`tests/unit/ballot-draft.test.js`); snapshots keep the amendment context (`tests/unit/edition-context.test.js`). The building keeps a usual place and host (`building.preferredPlace`, `building.preferredHost`) prefilled into an empty meeting place and host, also after the annual reset.
-Save failures and stale-tab conflicts are covered by `tests/unit/save.test.js` and `tests/e2e/save-failures.test.js`.
-
-Final verification (ticket 21): `tests/e2e/dossier.test.js` runs one complete synthetic dossier through the Firefox UI (meeting details, CSV register preview and confirmation, resolution models, drafts and a grouped item, publication of the notified agenda, a correspondence form, a text amended afterwards and the amendment qualification, attendance, an arrival event, ballots including a correction, a manual override, an information point, a second ballot (passerelle), a council election, a no-decision entry and the minutes roles), then exports the JSON, clears the browser and restores it (the dossier and the minutes preview must be identical), then prints the frozen notified agenda and the minutes to A4 PDF and checks them with poppler (`pdftotext`, `pdfinfo`): page size, totals, tables spanning pages, numbering after omitting drafts, no vote in the agenda, no override flag in the minutes, nothing outside the printable area, signature space. Set `FINAL_PDF_DIR=some/dir` to keep `final-agenda.pdf` and `final-pv.pdf` for visual review. `tests/e2e/restart.test.js` checks that a dossier opened from `file://` survives a full Firefox restart with the same profile.
-
-Printouts verification (ticket 55, epic #42): `tests/e2e/printouts.test.js` loads one long synthetic dossier (20 numbered resolutions, a named group of three, sections, preambles, information points, a council election with four candidates, a second ballot, an arrival event, correspondence voters, a lift-key resolution, a draft, ballots recorded out of agenda order and a later-edited text after the notified agenda) over `file://`, prints the agenda, the frozen notified agenda and the minutes to A4 PDF and checks them with poppler: structure (`pdftotext -layout`), footer and free paraphe band on every page (`-bbox`), the grey band printed without backgrounds (`pdftoppm`), embedded font (`pdffonts`), number formatting, agenda order, drafts omitted, no override flag, and JSON round trip including an old backup. The dossier and the PDF helpers are in `tests/e2e/printouts-fixture.js`; the slow « pagination varied » checks (about 20 prints each, with the filler length shifting every page boundary) are in `tests/e2e/printouts-pagination-pv.test.js`, `printouts-pagination-pv-notes.test.js`, `printouts-pagination-agenda.test.js` and `printouts-pagination-agenda-tables.test.js` so that they run in parallel. Set `PRINTOUTS_DIR=some/dir` to keep the PDFs and text for visual review. In the agenda, a heading, its procedure line and the following paragraph are kept together with `break-inside: avoid` because Firefox ignores `break-after: avoid`.
-
-Direct file opening (`file://`), tested on Firefox 153 ESR (headless, Linux):
-- Supported. Opening `index.html` directly loads the ES modules, saves to localStorage, imports JSON backups through the file input, prints to PDF, and the dossier is still there after quitting and restarting Firefox with the same profile.
-- Firefox shares one localStorage between all `file://` pages of the profile: a copy of the application in another folder shows the same dossier, and any other local HTML file opened in that profile could read it. It is separate from the dossier of the served copy (`http://127.0.0.1:8000/`), so use JSON export/import to move a dossier between the two. Private browsing, clearing site data or using another Firefox profile loses the dossier: export a JSON backup regularly.
-- Not tested: other browsers, and desktop (non-headless) Firefox sessions; the tests run headless with a throwaway profile.
-- Alternative: `npm run serve` serves the folder at <http://127.0.0.1:8000/> (needs Python 3); same code, origin `http://127.0.0.1:8000`.
-Attendance events (arrivals, departures, proxy changes): `src/attendance.js` (`proposeEventChanges`, `recordAttendanceEvent`, `openingEntries`, `describeEvent`) and `src/attendance-events-ui.js`; tests in `tests/unit/attendance-events.test.js` and `tests/e2e/attendance.test.js`.
-
-Dismissed resolutions (completion `dismissed`, « Écartée », optional `dismissReason`): ballots stay recorded but are ignored by passerelle/competition and printed in the PV as a withdrawal line; deleting a resolution with ballots is blocked. Tests: `tests/unit/dismissed.test.js`, `tests/e2e/dismissed.test.js`.
-
-Dates and times: native date/time inputs are not used (they follow the browser locale). `src/datetime-input.js` makes text inputs accept `JJ/MM/AAAA` and 24 h times (`19:42`, `19h42`, `19h`, `1942`); storage stays ISO. Parsers are in `src/util.js` (`tests/unit/fr-date-time.test.js`). `tests/e2e/fr-date-time.test.js` runs in an en-US profile (`Firefox.launch({ locale: 'en-US' })`).
-
-Printed font: agendas and minutes use **EB Garamond** (SIL Open Font License 1.1, licence in `src/fonts/OFL.txt`), version 1.003 (Georg Duffner, Octavio Pardo; upstream https://github.com/octaviopardo/EBGaramond12), taken from the Google Fonts release (`ofl/ebgaramond` in https://github.com/google/fonts) and instanced to static regular (400) and bold (700), roman and italic, and converted to `woff2` (`src/fonts/EBGaramond-Regular|Bold|Italic|BoldItalic.woff2`; the variable files made Firefox print bold text as outlines, not searchable text). Declared in `src/print.css` with relative URLs (works over `file://`) and the fallback stack `"EB Garamond", Garamond, "Linux Libertine O", serif`; if the files are missing the fallback is used. Tests: `tests/unit/print-fonts.test.js`, `tests/e2e/fonts.test.js` (needs `pdffonts`).
-
-Meeting phase and session opening time (ticket 68): `meeting.openingTime` is the convened time (« Heure de convocation », printed on the agenda and frozen in the notified snapshot); `meeting.sessionOpenedAt` (« Heure d'ouverture de la séance », `HH:MM` or empty, required in JSON, cleared by the annual reset, « Maintenant » button) is the actual opening time printed in the PV opening sentence and used by the ballot time check. `src/phase.js` `meetingPhase(dossier)` returns `'preparation'` (nothing notified), `'notified'` (snapshot exists) or `'started'` (`sessionOpenedAt` filled; clearing it goes back to `'notified'` or `'preparation'`). Tests: `tests/unit/phase.test.js`, `tests/e2e/fr-date-time.test.js`.
-
-Per-view panels (ticket 73, epic #66): in Préparation the resolution cards (`src/resolutions-ui.js`, view read through `getView`, default `document.body.dataset.view`, re-rendered by `src/app.js` on every view change) keep title, preamble, text, type, fonds choice, rule, key, passerelle, competition, group/section tools and an « Avancement » limited to Brouillon/Prête (a recorded outcome stays shown); the vote summary and voting tools, council candidates, session events (rows and « + Événement de séance ») and « Écarter… » are not rendered there. Assemblée générale shows the full card. In Assemblée générale the meeting date, place and convened time (`#meeting-date`, `#meeting-place`, `#meeting-opening`) are read-only; the session opening time (with « Maintenant ») and the closing time are shown only there (CSS class `meeting-session-only`). Avant l'AG has no resolution cards. Tests: `tests/e2e/view-panels.test.js`. E2E helper `ff.find` now opens the view where the element is actually displayed (several views if a panel is listed in more than one).
+Background: the original
+[specification (issue #1)](https://github.com/ConscritNeuneu/agenisator/issues/1),
+[spec-readiness-review.txt](spec-readiness-review.txt) and
+[technical-review.txt](technical-review.txt) (early reviews, partly
+superseded by the brief).

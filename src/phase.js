@@ -16,7 +16,7 @@ export function phaseWarnings(dossier, view, formatDate = (d) => d) {
     const out = [];
     // The session may have been opened without any notification (nudges only): then no notified-agenda line.
     const notified = dossier.publications?.notified;
-    if (notified) out.push(`L'ordre du jour a été notifié le ${formatDate(notified.notifiedAt)} : une nouvelle publication remplacera l'ordre du jour notifié.`);
+    if (notified) out.push(`L'ordre du jour a été notifié le ${formatDate(notified.notifiedAt)} : une nouvelle publication remplacera l'ordre du jour notifié. Les liasses déjà imprimées ne correspondront plus.`);
     if (phase === 'started') out.push('La séance est ouverte : ne modifiez la préparation que pour corriger une erreur.');
     return out;
   }

@@ -103,3 +103,31 @@ test('Avant l\'AG shows no resolution cards', async () => {
   assert.equal(await visible('#resolutions'), false);
   assert.equal(await visible('#resolutions li.resolution'), false);
 });
+
+test('« Marquer prête » moves a draft onto the agenda; the select moves it back (ticket 84)', async () => {
+  await prepare();
+  await ff.view('preparation');
+  const cards = `#resolutions li.resolution`;
+  // Only the draft card (r2) has the button.
+  assert.equal(await count('#resolutions .res-mark-ready'), 1);
+  const completions = async () => (await stored()).resolutions.items.map((r) => r.completion);
+  assert.deepEqual(await completions(), ['ready', 'draft']);
+  await ff.click('#resolutions .res-mark-ready');
+  await wait();
+  assert.deepEqual(await completions(), ['ready', 'ready']);
+  assert.equal(await count('#resolutions .res-mark-ready'), 0);
+  await ff.click('#agenda-open');
+  assert.ok((await ff.run('return document.querySelector("#agenda-preview .agenda-page").textContent')).includes('Travaux'));
+  await ff.click('#agenda-close');
+  // The select still moves it back to draft; the button reappears.
+  await ff.run(`const c = document.querySelectorAll('#resolutions .res-completion')[1]; c.value = 'draft'; c.dispatchEvent(new Event('change', {bubbles: true}));`);
+  await wait();
+  assert.deepEqual(await completions(), ['ready', 'draft']);
+  assert.equal(await count('#resolutions .res-mark-ready'), 1);
+  await ff.click('#agenda-open');
+  assert.equal((await ff.run('return document.querySelector("#agenda-preview .agenda-page").textContent')).includes('Travaux'), false);
+  await ff.click('#agenda-close');
+  // Also in the AG view.
+  await ff.view('assemblee');
+  assert.equal(await count('#resolutions .res-mark-ready'), 1);
+});

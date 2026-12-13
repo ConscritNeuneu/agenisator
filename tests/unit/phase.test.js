@@ -61,7 +61,7 @@ test('phaseWarnings: each banner only in its phase and view', () => {
   for (const v of ['preparation', 'avant-ag', 'immeuble', 'sauvegarde']) assert.deepEqual(phaseWarnings(d, v, fr), []);
   notified(d);
   assert.deepEqual(phaseWarnings(d, 'assemblee', fr), []);
-  assert.deepEqual(phaseWarnings(d, 'preparation', fr), ["L'ordre du jour a été notifié le 01/01/2026 : une nouvelle publication remplacera l'ordre du jour notifié."]);
+  assert.deepEqual(phaseWarnings(d, 'preparation', fr), ["L'ordre du jour a été notifié le 01/01/2026 : une nouvelle publication remplacera l'ordre du jour notifié. Les liasses déjà imprimées ne correspondront plus."]);
   assert.deepEqual(phaseWarnings(d, 'avant-ag', fr), []);
   d.meeting.sessionOpenedAt = '18:35';
   assert.equal(phaseWarnings(d, 'preparation', fr).length, 2);

@@ -278,7 +278,7 @@ export function initMinutesUi({ getDossier, commit, afterFix = () => {} }) {
       if (commit(completeVotedDrafts(getDossier()))) afterFix();
     });
     renderMinutes(page, pv);
-    const title = runningTitle({ runningTitle: getDossier().meeting.runningTitle, date: pv.header.date, accountingYear: pv.header.accountingYear });
+    const title = runningTitle({ runningTitle: getDossier().meeting.runningTitle, date: pv.header.date, accountingYear: pv.header.accountingYear, type: pv.header.meetingType });
     wrapInFrame(page, title);
     return title;
   }

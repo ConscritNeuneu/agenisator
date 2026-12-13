@@ -22,7 +22,7 @@ const banner = async () => ff.run(`const b = document.getElementById('phase-bann
 const badge = () => ff.run(`return [...document.querySelectorAll('#main-nav a[data-phase]')].map((a) => a.dataset.view + ':' + a.dataset.phase)`);
 
 const NOT_NOTIFIED = ["L'ordre du jour n'a pas encore été notifié."];
-const NOTIFIED = ["L'ordre du jour a été notifié le 01/02/2026 : une nouvelle publication remplacera l'ordre du jour notifié."];
+const NOTIFIED = ["L'ordre du jour a été notifié le 01/02/2026 : une nouvelle publication remplacera l'ordre du jour notifié. Les liasses déjà imprimées ne correspondront plus."];
 const STARTED = [...NOTIFIED, 'La séance est ouverte : ne modifiez la préparation que pour corriger une erreur.'];
 
 async function publish() {
@@ -42,7 +42,8 @@ test('AG view warns before notification, only there, and nothing is disabled', a
     assert.equal(await banner(), null, v);
   }
   await ff.view('assemblee');
-  assert.equal(await ff.run(`return document.querySelectorAll('#dossier-form :disabled, #resolutions-section :disabled').length`), 0);
+  // The meeting type select is disabled in this view like the other read-only meeting details (ticket 77).
+  assert.equal(await ff.run(`return document.querySelectorAll('#dossier-form :disabled:not(#meeting-type), #resolutions-section :disabled').length`), 0);
   await setInput('#meeting-place', 'Hall');
   assert.equal((await ff.run('return JSON.parse(localStorage.getItem("agenisator.dossier"))')).meeting.place, 'Hall');
 });
