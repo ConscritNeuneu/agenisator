@@ -1,11 +1,13 @@
 // Register edits allowed after notification: rename, address, and split of a holder (sale of lots).
 // Pure, no DOM, no storage. Totals per key never change; linked data stays with the original holder.
-import { MAX_WEIGHT, validateRegister } from './register.js';
+import { DEFAULT_GRAMMATICAL_FORM, GRAMMATICAL_FORMS, MAX_WEIGHT, validateRegister } from './register.js';
 import { usedHolderNumbers } from './register-edit.js';
 import { nf } from './vote-wording.js';
 
 export function restrictedDraft(register) {
-  return register.holders.map((h) => ({ id: h.id, name: h.name, address: h.address ?? '' }));
+  return register.holders.map((h) => ({
+    id: h.id, name: h.name, grammaticalForm: h.grammaticalForm ?? DEFAULT_GRAMMATICAL_FORM, mailName: h.mailName ?? '', address: h.address ?? '',
+  }));
 }
 
 const cleanAddress = (a) => String(a ?? '').split('\n').map((l) => l.trim()).filter((l) => l !== '').join('\n');
@@ -35,7 +37,13 @@ export function applyRestrictedEdit(dossier, rows, split) {
     const row = byId.get(h.id);
     const name = String(row?.name ?? h.name).trim();
     if (name === '') errors.push(`${h.name} : nom du copropriétaire manquant.`);
-    return { ...h, lots: h.lots.slice(), weights: { ...h.weights }, name, address: row ? cleanAddress(row.address) : (h.address ?? '') };
+    const grammaticalForm = row?.grammaticalForm ?? h.grammaticalForm ?? DEFAULT_GRAMMATICAL_FORM;
+    if (!GRAMMATICAL_FORMS.includes(grammaticalForm)) errors.push(`${h.name} : forme grammaticale invalide (valeurs permises : ${GRAMMATICAL_FORMS.join(', ')}).`);
+    return {
+      ...h, lots: h.lots.slice(), weights: { ...h.weights }, name, grammaticalForm,
+      mailName: row ? String(row.mailName ?? '').trim() : (h.mailName ?? ''),
+      address: row ? cleanAddress(row.address) : (h.address ?? ''),
+    };
   });
   let newId = null;
   if (split) {
@@ -64,6 +72,7 @@ export function applyRestrictedEdit(dossier, rows, split) {
         newId = `h${usedHolderNumbers(dossier, rows) + 1}`;
         const added = {
           id: newId, name: newName, address: cleanAddress(split.address), comment: '',
+          grammaticalForm: split.grammaticalForm ?? DEFAULT_GRAMMATICAL_FORM, mailName: String(split.mailName ?? '').trim(),
           lots: orig.lots.filter((l) => lots.includes(l)), weights: moved,
         };
         orig.lots = orig.lots.filter((l) => !lots.includes(l));

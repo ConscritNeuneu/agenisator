@@ -34,8 +34,8 @@ export function renderPouvoir(target, docs) {
 
   const who = el('div', 'liasse-pouvoir-who');
   const p1 = el('p', 'liasse-pouvoir-line');
-  p1.append('Je soussigné(e) ', el('strong', '', id.name));
-  who.append(p1, field('Demeurant à :', id.address), field('Copropriétaire des lots :', id.lots));
+  p1.append(`${id.wording.soussigne} `, el('strong', '', id.name));
+  who.append(p1, field('Demeurant à :', id.address), field(`${id.wording.lotsLabel} :`, id.lots));
   const rep = el('div', 'liasse-pouvoir-line');
   rep.append('Représentant :');
   const shares = el('ul', 'liasse-pouvoir-shares');
@@ -45,11 +45,11 @@ export function renderPouvoir(target, docs) {
   root.append(who);
 
   const mandataire = el('div', 'liasse-pouvoir-mandataire');
-  mandataire.append(blank('Constitue pour mandataire :'), blank('Demeurant à :'), blank(''), blank('Ou à son défaut :'), blank('Demeurant à :'), blank(''));
+  mandataire.append(blank(id.wording.mandataire), blank('Demeurant à :'), blank(''), blank('Ou à son défaut :'), blank('Demeurant à :'), blank(''));
   root.append(mandataire);
 
   const give = el('p', 'liasse-pouvoir-give');
-  give.append(`À qui je donne tous pouvoirs pour me représenter à l’assemblée générale ${meetingKind(docs)} convoquée pour le `);
+  give.append(`${id.wording.giveIntro} à l’assemblée générale ${meetingKind(docs)} convoquée pour le `);
   const when = whenText(docs);
   give.append(when ? el('strong', '', when) : el('span', 'liasse-pouvoir-dots'));
   const host = hostText(docs);

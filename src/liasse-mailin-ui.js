@@ -4,6 +4,7 @@
 // on every page, rows never split); a final page with the legal recap (src/liasse-mailin-legal.js).
 import { printLabel } from './resolutions.js';
 import { longDate } from './running-title.js';
+import { holderWording } from './liasse-proxy-text.js';
 import { LEGAL_INTRO, LEGAL_TEXTS } from './liasse-mailin-legal.js';
 
 export const TITLE = 'FORMULAIRE DE VOTE PAR CORRESPONDANCE';
@@ -44,8 +45,9 @@ function frontPage(target, docs) {
   target.append(to);
 
   const who = el('div', 'liasse-mailin-who');
-  field(who, 'Je soussigné(e) :', docs.holder.name);
-  who.append(el('p', '', `Copropriétaire des lots : ${docs.lots.join(', ')}`));
+  const w = holderWording(docs.holder.grammaticalForm);
+  field(who, w.soussigneColon, docs.holder.formalName ?? docs.holder.name);
+  who.append(el('p', '', `${w.lotsLabel} : ${docs.lots.join(', ')}`));
   if (docs.shares.length) {
     who.append(el('p', '', 'Représentant :'));
     const ul = el('ul', 'liasse-mailin-shares');
@@ -54,7 +56,7 @@ function frontPage(target, docs) {
   }
   who.append(el('p', '', `dans l'immeuble sis : ${[docs.building.name, ...docs.building.address].filter(Boolean).join(', ')}`));
   who.append(el('p', '', 'après avoir pris connaissance de l\'ordre du jour et des documents annexés à la convocation'));
-  who.append(el('p', '', `souhaite émettre sur chacune des questions soumises à la délibération de l'assemblée générale ${kind} des copropriétaires${longDate(m.date) ? ` convoquée le ${longDate(m.date)}` : ''}, le vote exprimé dans le tableau ci-joint.`));
+  who.append(el('p', '', `${w.wishes} sur chacune des questions soumises à la délibération de l'assemblée générale ${kind} des copropriétaires${longDate(m.date) ? ` convoquée le ${longDate(m.date)}` : ''}, le vote exprimé dans le tableau ci-joint.`));
   target.append(who);
   target.append(signature());
 }
@@ -76,7 +78,7 @@ function voteTable(target, docs) {
   cell.colSpan = 5;
   cell.append(
     el('div', '', `Adresse de l'immeuble : ${[docs.building.name, ...docs.building.address].filter(Boolean).join(', ')}`),
-    el('div', 'liasse-mailin-ident-holder', `Nom du copropriétaire : ${docs.holder.name}`),
+    el('div', 'liasse-mailin-ident-holder', `${holderWording(docs.holder.grammaticalForm).nameLabel} : ${docs.holder.formalName ?? docs.holder.name}`),
     el('div', '', `Date de l'assemblée : ${longDate(docs.meeting.date) || '(non renseignée)'}`),
   );
   ident.append(cell);

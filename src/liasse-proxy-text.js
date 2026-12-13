@@ -32,10 +32,39 @@ export function meetingKind(docs) {
   return docs.meeting.type === 'extraordinaire' ? 'extraordinaire' : 'ordinaire';
 }
 
+// Holder-specific wording of the liasse forms, keyed by grammatical form (GRAMMATICAL_FORMS in src/register.js).
+// A new form (legal entity) is one more entry here; the layouts never branch on the form.
+export const HOLDER_WORDING = {
+  singular: {
+    soussigne: 'Je soussigné(e)',
+    soussigneColon: 'Je soussigné(e) :',
+    lotsLabel: 'Copropriétaire des lots',
+    mandataire: 'Constitue pour mandataire :',
+    giveIntro: 'À qui je donne tous pouvoirs pour me représenter',
+    wishes: 'souhaite émettre',
+    nameLabel: 'Nom du copropriétaire',
+  },
+  plural: {
+    soussigne: 'Nous soussignés',
+    soussigneColon: 'Nous soussignés :',
+    lotsLabel: 'Copropriétaires des lots',
+    mandataire: 'Constituons pour mandataire :',
+    giveIntro: 'À qui nous donnons tous pouvoirs pour nous représenter',
+    wishes: 'souhaitent émettre',
+    nameLabel: 'Nom des copropriétaires',
+  },
+};
+
+// Wording for a holder's grammatical form; an unknown form reads as singular.
+export function holderWording(form) {
+  return HOLDER_WORDING[form] ?? HOLDER_WORDING.singular;
+}
+
 // Identity block shared by both documents.
 export function identity(docs) {
   return {
-    name: docs.holder.name,
+    name: docs.holder.formalName ?? docs.holder.name,
+    wording: holderWording(docs.holder.grammaticalForm),
     address: oneLine(docs.recipient.slice(1)),
     lots: docs.lots.join(', '),
     shares: shareLines(docs.shares),

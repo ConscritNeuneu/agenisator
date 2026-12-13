@@ -25,14 +25,14 @@ export function initRegisterUi(ctx) {
     table.hidden = reg.holders.length === 0;
     if (!reg.holders.length) return;
     const head = table.createTHead().insertRow();
-    for (const h of ['Nom du copropriétaire', 'Numéro des lots', 'Adresse', 'Commentaire', ...reg.keys]) {
+    for (const h of ['Nom du copropriétaire', 'Pluriel', 'Numéro des lots', 'Nom pour courrier', 'Adresse', 'Commentaire', ...reg.keys]) {
       const th = document.createElement('th'); th.textContent = h; if (reg.keys.includes(h)) th.className = 'num'; head.appendChild(th);
     }
     const body = table.createTBody();
     for (const h of reg.holders) {
       const tr = body.insertRow();
       tr.dataset.holderId = h.id;
-      for (const v of [h.name, h.lots.join(','), h.address ?? '', h.comment ?? '']) {
+      for (const v of [h.name, h.grammaticalForm === 'plural' ? 'oui' : '', h.lots.join(','), h.mailName ?? '', h.address ?? '', h.comment ?? '']) {
         tr.insertCell().textContent = v; // textContent: formula-like text stays literal
       }
       for (const k of reg.keys) {
@@ -100,6 +100,10 @@ export function initRegisterUi(ctx) {
       });
       const name = make('input', { type: 'text', className: 're-split-name', value: split.name });
       name.addEventListener('input', () => { split.name = name.value; });
+      const plural = make('input', { type: 'checkbox', className: 're-split-plural', checked: split.grammaticalForm === 'plural' });
+      plural.addEventListener('change', () => { split.grammaticalForm = plural.checked ? 'plural' : 'singular'; });
+      const mailName = make('input', { type: 'text', className: 're-split-mailname', value: split.mailName });
+      mailName.addEventListener('input', () => { split.mailName = mailName.value; });
       const address = make('textarea', { className: 're-split-address', rows: 2, value: split.address });
       address.addEventListener('input', () => { split.address = address.value; });
       const weightFields = keys.map((k) => {
@@ -113,7 +117,7 @@ export function initRegisterUi(ctx) {
         make('h3', { textContent: `Scinder ${holder.name} (vente de lots)` }),
         make('p', { textContent: 'Lots cédés au nouveau copropriétaire (pas tous) :' }),
         make('div', {}, ...lotBoxes),
-        field('Nom du nouveau copropriétaire', name), field('Adresse', address),
+        field('Nom du nouveau copropriétaire', name), field('Pluriel', plural), field('Nom pour courrier', mailName), field('Adresse', address),
         make('p', { textContent: 'Tantièmes cédés par clé : le copropriétaire d\'origine garde le reste. Les formulaires, présences, mandats et le lien conseil syndical restent au copropriétaire d\'origine.' }),
         ...weightFields, preview, drop,
       );
@@ -131,9 +135,15 @@ export function initRegisterUi(ctx) {
         const addr = make('textarea', { className: 're-address', rows: 2, value: rows[i].address });
         addr.setAttribute('aria-label', `Adresse (ligne ${i + 1})`);
         addr.addEventListener('input', () => { rows[i].address = addr.value; });
-        tr.append(make('td', {}, name), text(h.lots.join(',')), make('td', {}, addr));
+        const plural = make('input', { type: 'checkbox', className: 're-plural', checked: rows[i].grammaticalForm === 'plural' });
+        plural.setAttribute('aria-label', `Pluriel (ligne ${i + 1})`);
+        plural.addEventListener('change', () => { rows[i].grammaticalForm = plural.checked ? 'plural' : 'singular'; });
+        const mail = make('input', { type: 'text', className: 're-mailname', value: rows[i].mailName });
+        mail.setAttribute('aria-label', `Nom pour courrier (ligne ${i + 1})`);
+        mail.addEventListener('input', () => { rows[i].mailName = mail.value; });
+        tr.append(make('td', {}, name), make('td', {}, plural), text(h.lots.join(',')), make('td', {}, mail), make('td', {}, addr));
       } else {
-        tr.append(text(h.name), text(h.lots.join(',')), text(h.address ?? ''));
+        tr.append(text(h.name), text(h.grammaticalForm === 'plural' ? 'oui' : ''), text(h.lots.join(',')), text(h.mailName ?? ''), text(h.address ?? ''));
       }
       tr.append(text(h.comment ?? ''), ...keys.map((k) => { const td = text(nf(h.weights[k])); td.className = 'num'; return td; }));
       if (editable) {
@@ -142,7 +152,7 @@ export function initRegisterUi(ctx) {
         b.disabled = h.lots.length < 2;
         b.title = b.disabled ? 'Un seul lot : rien à scinder.' : '';
         b.addEventListener('click', () => {
-          split = { holderId: h.id, lots: new Set(), name: '', address: '', weights: Object.fromEntries(keys.map((k) => [k, '0'])) };
+          split = { holderId: h.id, lots: new Set(), name: '', grammaticalForm: 'singular', mailName: '', address: '', weights: Object.fromEntries(keys.map((k) => [k, '0'])) };
           renderSplit();
           splitBox.querySelector('.re-split-name')?.focus();
         });
@@ -153,7 +163,7 @@ export function initRegisterUi(ctx) {
 
     save.addEventListener('click', () => {
       errors.replaceChildren();
-      const payload = split ? { holderId: split.holderId, lots: [...split.lots], name: split.name, address: split.address, weights: split.weights } : null;
+      const payload = split ? { holderId: split.holderId, lots: [...split.lots], name: split.name, grammaticalForm: split.grammaticalForm, mailName: split.mailName, address: split.address, weights: split.weights } : null;
       const result = applyRestrictedEdit(ctx.getDossier(), rows, payload);
       if (!result.ok) { errors.replaceChildren(...result.errors.map((m) => make('p', { textContent: m }))); return; }
       if (!ctx.commit(result.dossier)) { errors.textContent = 'L\'enregistrement a échoué : le registre n\'a pas été modifié.'; return; }
@@ -164,7 +174,7 @@ export function initRegisterUi(ctx) {
     cancel.addEventListener('click', () => dialog.close());
 
     const head = make('thead');
-    head.append(make('tr', {}, ...['Nom du copropriétaire', 'Numéro des lots', 'Adresse', 'Commentaire', ...keys, ...(editable ? [''] : [])].map((t) => make('th', { textContent: t, className: keys.includes(t) ? 'num' : '' }))));
+    head.append(make('tr', {}, ...['Nom du copropriétaire', 'Pluriel', 'Numéro des lots', 'Nom pour courrier', 'Adresse', 'Commentaire', ...keys, ...(editable ? [''] : [])].map((t) => make('th', { textContent: t, className: keys.includes(t) ? 'num' : '' }))));
     dialog.body.replaceChildren(
       make('p', { className: 're-restricted-note', textContent: EDIT_NOTES[phase] }),
       make('div', { className: 're-scroll' }, make('table', { className: 're-table' }, head, tbody)),
@@ -205,7 +215,14 @@ export function initRegisterUi(ctx) {
         const tr = make('tr', { className: 're-row' });
         tr.append(
           cell(bind(make('input', { type: 'text', className: 're-name', value: row.name }), (v) => { row.name = v; }, 'Nom du copropriétaire')),
+          cell((() => {
+            const cb = make('input', { type: 'checkbox', className: 're-plural', checked: row.grammaticalForm === 'plural' });
+            cb.setAttribute('aria-label', `Pluriel (ligne ${i + 1})`);
+            cb.addEventListener('change', () => { row.grammaticalForm = cb.checked ? 'plural' : 'singular'; confirmBox.hidden = true; });
+            return cb;
+          })()),
           cell(bind(make('input', { type: 'text', className: 're-lots', value: row.lots }), (v) => { row.lots = v; }, 'Numéro des lots')),
+          cell(bind(make('input', { type: 'text', className: 're-mailname', value: row.mailName }), (v) => { row.mailName = v; }, 'Nom pour courrier')),
           cell(bind(make('textarea', { className: 're-address', rows: 2, value: row.address }), (v) => { row.address = v; }, 'Adresse')),
           cell(bind(make('input', { type: 'text', className: 're-comment', value: row.comment }), (v) => { row.comment = v; }, 'Commentaire')),
           ...keys.map((k, j) => cell(bind(make('input', { type: 'text', inputMode: 'numeric', className: 're-weight', value: row.weights[k] }), (v) => { row.weights[k] = v; }, k))),
@@ -255,7 +272,7 @@ export function initRegisterUi(ctx) {
     add.addEventListener('click', () => { rows.push(emptyRow(keys)); confirmBox.hidden = true; renderRows(true); });
 
     const head = make('thead');
-    head.append(make('tr', {}, ...['Nom du copropriétaire', 'Numéro des lots', 'Adresse', 'Commentaire', ...keys, ''].map((t) => make('th', { textContent: t }))));
+    head.append(make('tr', {}, ...['Nom du copropriétaire', 'Pluriel', 'Numéro des lots', 'Nom pour courrier', 'Adresse', 'Commentaire', ...keys, ''].map((t) => make('th', { textContent: t }))));
     dialog.body.replaceChildren(
       make('p', { textContent: 'Lots séparés par des virgules. Les clés de tantièmes ne se modifient que par l\'import CSV.' }),
       make('div', { className: 're-scroll' }, make('table', { className: 're-table' }, head, tbody)),

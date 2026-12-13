@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createEmptyDossier } from '../../src/dossier.js';
 import { holderDocuments } from '../../src/liasse.js';
-import { longDateWithDay, frTime, shareLines, identity, whenText, hostText, intentionRows, POUVOIR_LAW } from '../../src/liasse-proxy-text.js';
+import { holderWording, HOLDER_WORDING, longDateWithDay, frTime, shareLines, identity, whenText, hostText, intentionRows, POUVOIR_LAW } from '../../src/liasse-proxy-text.js';
 
 const res = (id, title, extra = {}) => ({ id, title, text: 'T', rule: 'art24', keyId: null, recurrent: false, completion: 'ready', groupId: null, templateId: null, ...extra });
 
@@ -32,7 +32,7 @@ test('date and time wording', () => {
 test('identity: one-line address, lots, shares, building address', () => {
   const d = dossier();
   const a = identity(holderDocuments(d, 'h1'));
-  assert.deepEqual(a, { name: 'Alpha', address: '5 rue A, 75001 Ville', lots: '1, 2', shares: ['1 tantième sur 2 001 (Généraux)', '30 tantièmes sur 30 (Garages)'], building: '9 rue Test, 75000 Ville' });
+  assert.deepEqual(a, { name: 'Alpha', wording: holderWording('singular'), address: '5 rue A, 75001 Ville', lots: '1, 2', shares: ['1 tantième sur 2 001 (Généraux)', '30 tantièmes sur 30 (Garages)'], building: '9 rue Test, 75000 Ville' });
   // No own address: the default address; no building address: the default address as well.
   assert.equal(identity(holderDocuments(d, 'h2')).address, '1 rue Défaut');
   d.building.address = '';
@@ -68,4 +68,30 @@ test('legal note quotes the persons barred from holding a proxy', () => {
   assert.equal(POUVOIR_LAW.syndicList.length, 4);
   assert.match(POUVOIR_LAW.syndicList[1], /ascendants et descendants du syndic/);
   assert.match(POUVOIR_LAW.paragraphs[0], /ne soit pas interdit par le mandat\. \[\.\.\.\] Lorsque le syndic/);
+});
+
+// Ticket 99: formal name and grammatical form.
+test('99: formal name falls back to the short name and feeds the recipient', () => {
+  const d = dossier();
+  assert.equal(holderDocuments(d, 'h1').holder.formalName, 'Alpha');
+  d.register.holders[0].mailName = 'M. et Mme Alpha';
+  const docs = holderDocuments(d, 'h1');
+  assert.equal(docs.recipient[0], 'M. et Mme Alpha');
+  assert.equal(docs.holder.name, 'Alpha');
+  assert.equal(identity(docs).name, 'M. et Mme Alpha');
+});
+
+test('99: holder wording is one lookup keyed by grammatical form', () => {
+  assert.deepEqual(Object.keys(HOLDER_WORDING).sort(), ['plural', 'singular']);
+  const keys = Object.keys(HOLDER_WORDING.singular).sort();
+  assert.deepEqual(Object.keys(HOLDER_WORDING.plural).sort(), keys);
+  assert.equal(holderWording('plural').soussigne, 'Nous soussignés');
+  assert.equal(holderWording('plural').lotsLabel, 'Copropriétaires des lots');
+  assert.equal(holderWording('plural').wishes, 'souhaitent émettre');
+  assert.equal(holderWording('singular').soussigne, 'Je soussigné(e)');
+  assert.equal(holderWording('unknown'), HOLDER_WORDING.singular);
+  const d = dossier();
+  d.register.holders[1].grammaticalForm = 'plural';
+  assert.equal(identity(holderDocuments(d, 'h2')).wording.mandataire, 'Constituons pour mandataire :');
+  assert.equal(identity(holderDocuments(d, 'h1')).wording.mandataire, 'Constitue pour mandataire :');
 });

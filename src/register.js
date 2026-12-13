@@ -11,10 +11,26 @@ import { nf } from './vote-wording.js';
 
 export const NAME_HEADER = 'Nom du copropriétaire';
 export const LOTS_HEADER = 'Numéro des lots';
+export const PLURAL_HEADER = 'Pluriel';
+export const MAIL_NAME_HEADER = 'Nom pour courrier';
 export const ADDRESS_HEADER = 'Adresse';
 export const COMMENT_HEADER = 'Commentaire';
 export const GENERAL_KEY = 'Tantièmes Généraux';
 export const MAX_WEIGHT = 10_000_000;
+
+// Grammatical form of a holder in the liasse wording (singular « Je soussigné(e) », plural « Nous soussignés »).
+// A third form (legal entity) is added here and in HOLDER_WORDING (src/liasse-proxy-text.js).
+export const GRAMMATICAL_FORMS = ['singular', 'plural'];
+export const DEFAULT_GRAMMATICAL_FORM = 'singular';
+
+// The only place that maps the CSV « Pluriel » cell to a form, and back. null = invalid cell.
+export function formFromCsv(cell) {
+  const v = String(cell ?? '').trim().toLowerCase();
+  if (v === '' || v === 'f') return 'singular';
+  if (v === 't') return 'plural';
+  return null;
+}
+export const formToCsv = (form) => (form === 'plural' ? 't' : '');
 
 export function createEmptyRegister() {
   return { keys: [], holders: [] };
@@ -49,6 +65,10 @@ export function validateRegister(input) {
     if (h.comment !== undefined && typeof h.comment !== 'string') return bad(`Copropriétaire ${h.id} : commentaire invalide.`);
     // The address is optional in older data; lines are separated by \n.
     if (h.address !== undefined && typeof h.address !== 'string') return bad(`Copropriétaire ${h.id} : adresse invalide.`);
+    if (h.mailName !== undefined && typeof h.mailName !== 'string') return bad(`Copropriétaire ${h.id} : nom pour courrier invalide.`);
+    if (h.grammaticalForm !== undefined && !GRAMMATICAL_FORMS.includes(h.grammaticalForm)) {
+      return bad(`Copropriétaire ${h.id} : forme grammaticale invalide (valeurs permises : ${GRAMMATICAL_FORMS.join(', ')}).`);
+    }
     if (!isObj(h.weights)) return bad(`Copropriétaire ${h.id} : tantièmes invalides.`);
     const weights = {};
     for (const k of keys) {
@@ -56,7 +76,7 @@ export function validateRegister(input) {
       if (!Number.isInteger(w) || w < 0 || w > MAX_WEIGHT) return bad(`Copropriétaire ${h.id} : tantièmes « ${k} » invalides.`);
       weights[k] = w;
     }
-    out.push({ id: h.id, name: h.name, lots: [...h.lots], address: h.address ?? '', comment: h.comment ?? '', weights });
+    out.push({ id: h.id, name: h.name, grammaticalForm: h.grammaticalForm ?? DEFAULT_GRAMMATICAL_FORM, lots: [...h.lots], mailName: h.mailName ?? '', address: h.address ?? '', comment: h.comment ?? '', weights });
   }
   return { ok: true, errors: [], register: { keys: [...keys], holders: out } };
 }
@@ -77,20 +97,33 @@ export function parseRegisterCsv(text) {
 
   const header = records[0].cells.map((c) => c.trim());
   const headerRow = records[0].row;
+  const ORDINALS = ['première', 'deuxième', 'troisième', 'quatrième', 'cinquième', 'sixième', 'septième', 'huitième'];
+  const letter = (i) => (i < 26 ? String.fromCharCode(65 + i) : String(i + 1));
   if (header[0] !== NAME_HEADER) err(headerRow, 'A', 'bad-header', `La première colonne doit s'intituler « ${NAME_HEADER} ».`);
-  if (header[1] !== LOTS_HEADER) err(headerRow, 'B', 'bad-header', `La deuxième colonne doit s'intituler « ${LOTS_HEADER} ».`);
-  // Optional « Adresse » then optional « Commentaire », in that order, between the lots and the keys.
-  let keyStart = 2;
-  const hasAddress = header[keyStart] === ADDRESS_HEADER;
-  if (hasAddress) keyStart++;
-  const hasComment = header[keyStart] === COMMENT_HEADER;
-  if (hasComment) keyStart++;
-  if (!hasAddress && header.indexOf(ADDRESS_HEADER) >= keyStart) {
-    err(headerRow, header.indexOf(ADDRESS_HEADER) < 26 ? String.fromCharCode(65 + header.indexOf(ADDRESS_HEADER)) : ADDRESS_HEADER, 'bad-header',
-      `La colonne « ${ADDRESS_HEADER} » doit précéder la colonne « ${COMMENT_HEADER} » et suivre « ${LOTS_HEADER} ».`);
-  } else if (header[keyStart] !== GENERAL_KEY) {
-    const ordinals = ['', '', 'troisième', 'quatrième', 'cinquième'];
-    err(headerRow, String.fromCharCode(65 + keyStart), 'bad-header', `La ${ordinals[keyStart]} colonne doit s'intituler « ${GENERAL_KEY} ».`);
+  // Order: name, optional « Pluriel », lots, optional « Nom pour courrier », optional « Adresse »,
+  // optional « Commentaire », then the keys.
+  let at = 1;
+  const col = {};
+  if (header[at] === PLURAL_HEADER) col.plural = at++;
+  col.lots = at;
+  if (header[at] !== LOTS_HEADER) {
+    err(headerRow, letter(at), 'bad-header', `La ${ORDINALS[at]} colonne doit s'intituler « ${LOTS_HEADER} ».`);
+  }
+  at++;
+  for (const [id, title] of [['mailName', MAIL_NAME_HEADER], ['address', ADDRESS_HEADER], ['comment', COMMENT_HEADER]]) {
+    if (header[at] === title) col[id] = at++;
+  }
+  const keyStart = at;
+  const misplaced = [[PLURAL_HEADER, `La colonne « ${PLURAL_HEADER} » doit suivre « ${NAME_HEADER} » et précéder « ${LOTS_HEADER} ».`],
+    [MAIL_NAME_HEADER, `La colonne « ${MAIL_NAME_HEADER} » doit suivre « ${LOTS_HEADER} » et précéder « ${ADDRESS_HEADER} ».`],
+    [ADDRESS_HEADER, `La colonne « ${ADDRESS_HEADER} » doit précéder la colonne « ${COMMENT_HEADER} » et suivre « ${LOTS_HEADER} ».`]];
+  let misplacedFound = false;
+  for (const [title, message] of misplaced) {
+    const i = header.indexOf(title);
+    if (i >= 0 && !Object.values(col).includes(i)) { err(headerRow, letter(i), 'bad-header', message); misplacedFound = true; }
+  }
+  if (!misplacedFound && header[keyStart] !== GENERAL_KEY) {
+    err(headerRow, letter(keyStart), 'bad-header', `La ${ORDINALS[keyStart] ?? `${keyStart + 1}e`} colonne doit s'intituler « ${GENERAL_KEY} ».`);
   }
   const seen = new Set();
   header.forEach((h, i) => {
@@ -112,12 +145,20 @@ export function parseRegisterCsv(text) {
     }
     const before = errors.length;
     const name = cells[0].trim();
-    const lots = cells[1].split(',').map((l) => l.trim());
+    const lotsCell = cells[col.lots];
+    const lots = lotsCell.split(',').map((l) => l.trim());
     if (name === '') err(row, NAME_HEADER, 'missing-name', 'Nom du copropriétaire manquant.');
-    if (cells[1].trim() === '' || lots.some((l) => l === '')) err(row, LOTS_HEADER, 'missing-lots', 'Numéro de lot manquant.');
-    const address = hasAddress
-      ? cells[2].split('$').map((l) => l.trim()).filter((l) => l !== '').join('\n') : '';
-    const comment = hasComment ? cells[hasAddress ? 3 : 2].trim() : '';
+    if (lotsCell.trim() === '' || lots.some((l) => l === '')) err(row, LOTS_HEADER, 'missing-lots', 'Numéro de lot manquant.');
+    let grammaticalForm = DEFAULT_GRAMMATICAL_FORM;
+    if (col.plural !== undefined) {
+      const form = formFromCsv(cells[col.plural]);
+      if (form === null) err(row, PLURAL_HEADER, 'invalid-plural', `Valeur invalide pour « ${PLURAL_HEADER} » : « ${cells[col.plural].trim()} » (t, f ou vide attendu).`);
+      else grammaticalForm = form;
+    }
+    const mailName = col.mailName !== undefined ? cells[col.mailName].trim() : '';
+    const address = col.address !== undefined
+      ? cells[col.address].split('$').map((l) => l.trim()).filter((l) => l !== '').join('\n') : '';
+    const comment = col.comment !== undefined ? cells[col.comment].trim() : '';
     const weights = {};
     keys.forEach((k, i) => {
       const raw = cells[keyStart + i].trim();
@@ -138,7 +179,7 @@ export function parseRegisterCsv(text) {
       continue;
     }
     // Lot conflicts are checked even when weights are wrong, so all problems show at once.
-    let lotsOk = cells[1].trim() !== '' && !lots.some((l) => l === '');
+    let lotsOk = lotsCell.trim() !== '' && !lots.some((l) => l === '');
     if (lotsOk) {
       const own = new Set();
       for (const lot of lots) {
@@ -151,7 +192,7 @@ export function parseRegisterCsv(text) {
     if (errors.length > before) continue;
 
     rowSignatures.set(signature, row);
-    holders.push({ id: `h${holders.length + 1}`, name, lots, address, comment, weights });
+    holders.push({ id: `h${holders.length + 1}`, name, grammaticalForm, lots, mailName, address, comment, weights });
     if (weights[GENERAL_KEY] === 0) {
       warnings.push({ row, column: GENERAL_KEY, code: 'general-zero', message: `${name} : tantièmes généraux à 0, à vérifier avant tout scrutin.` });
     }
@@ -167,8 +208,8 @@ export function parseRegisterCsv(text) {
 export function exportRegisterCsv(register) {
   // An empty register exports the header row only (a template); Tantièmes Généraux is always present.
   const keys = register.keys.length ? register.keys : [GENERAL_KEY];
-  const rows = [[NAME_HEADER, LOTS_HEADER, ADDRESS_HEADER, COMMENT_HEADER, ...keys]];
-  for (const h of register.holders) rows.push([h.name, h.lots.join(','), (h.address ?? '').split('\n').join('$'), h.comment ?? '', ...keys.map((k) => String(h.weights[k]))]);
+  const rows = [[NAME_HEADER, PLURAL_HEADER, LOTS_HEADER, MAIL_NAME_HEADER, ADDRESS_HEADER, COMMENT_HEADER, ...keys]];
+  for (const h of register.holders) rows.push([h.name, formToCsv(h.grammaticalForm), h.lots.join(','), h.mailName ?? '', (h.address ?? '').split('\n').join('$'), h.comment ?? '', ...keys.map((k) => String(h.weights[k]))]);
   return formatCsv(rows);
 }
 
