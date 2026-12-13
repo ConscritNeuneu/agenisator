@@ -1,5 +1,5 @@
 // Register import preview, view and CSV export. Logic lives in register.js.
-import { parseRegisterCsv, exportRegisterCsv, applyRegister, replacementEffects, channelDisplay } from './register.js';
+import { parseRegisterCsv, exportRegisterCsv, applyRegister, replacementEffects, channelDisplay, notificationFields, NOTIFICATION_CHANNELS, channelLabel } from './register.js';
 import { bindFrDateTime } from './datetime-input.js';
 import { formatFrDate } from './util.js';
 import { draftRows, emptyRow, editTotals, validateRegisterEdit, deletionEffects, applyRegisterEdit } from './register-edit.js';
@@ -51,7 +51,7 @@ export function initRegisterUi(ctx) {
 
   // Notification controls shared by the three editors (ticket 113).
   const channelSelect = (value, onChange) => {
-    const sel = make('select', { className: 're-channel' }, make('option', { value: 'lre', textContent: 'LRE' }), make('option', { value: 'lrar', textContent: 'LRAR' }));
+    const sel = make('select', { className: 're-channel' }, ...NOTIFICATION_CHANNELS.map((c) => make('option', { value: c, textContent: channelLabel(c) })));
     sel.value = value;
     sel.addEventListener('change', () => onChange(sel.value));
     return sel;
@@ -184,7 +184,7 @@ export function initRegisterUi(ctx) {
         b.disabled = h.lots.length < 2;
         b.title = b.disabled ? 'Un seul lot : rien à scinder.' : '';
         b.addEventListener('click', () => {
-          split = { holderId: h.id, lots: new Set(), name: '', grammaticalForm: 'singular', mailName: '', address: '', email: '', notificationChannel: 'lre', choiceDate: '', weights: Object.fromEntries(keys.map((k) => [k, '0'])) };
+          split = { holderId: h.id, lots: new Set(), name: '', grammaticalForm: 'singular', mailName: '', address: '', ...notificationFields({}), weights: Object.fromEntries(keys.map((k) => [k, '0'])) };
           renderSplit();
           splitBox.querySelector('.re-split-name')?.focus();
         });

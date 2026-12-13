@@ -1,14 +1,6 @@
 // Notification table data (ticket 116, spec 111): per-holder notification date and formal override.
 // A memento for the syndic: no deadline check, no warning. Pure: no DOM, no storage.
-import { isObj } from './util.js';
-
-function isRealDate(s) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
-  if (!m) return false;
-  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  const dt = new Date(Date.UTC(y, mo - 1, d));
-  return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d;
-}
+import { isObj, isRealDate } from './util.js';
 
 export const createEmptyNotifications = () => ({});
 

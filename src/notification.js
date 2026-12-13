@@ -20,7 +20,12 @@ export function holderPosition(snapshot, holderId) {
   const counted = snapshot.calculation.holders.find((h) => h.holderId === holderId)?.counted;
   if (!e.inCollege || !counted) return { vote: 'not-concerned', status: null };
   if (!e.participating) {
-    if (e.correspondence?.treatment === 'defaillant') return { vote: 'correspondence-defaillant', status: 'defaillant' };
+    const c = e.correspondence;
+    if (c?.treatment === 'defaillant') {
+      // Amendment case: neither a manual decision nor a candidate ballot the form does not name (both frozen on the treatment).
+      const amended = !c.overridden && !c.candidateConfirmation;
+      return { vote: amended ? 'correspondence-defaillant' : 'correspondence-assimilated', status: 'defaillant' };
+    }
     return { vote: 'absent', status: 'defaillant' };
   }
   if (e.choice === 'pour' || e.choice === 'contre' || e.choice === 'abstention') {

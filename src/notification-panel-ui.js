@@ -7,7 +7,7 @@ import { LIASSE_HELP } from './liasse-ui.js';
 import { liasseSource } from './liasse.js';
 import { allNotificationDocuments } from './notification.js';
 import { renderNotification } from './notification-ui.js';
-import { pad } from './util.js';
+import { todayIso } from './util.js';
 import { bindFrDateTime } from './datetime-input.js';
 import { channelDisplay } from './register.js';
 import { setNotifiedOn, setForceFormal, stampPrintDate } from './notification-record.js';
@@ -20,7 +20,6 @@ function el(tag, cls, text) {
 }
 
 // Local calendar day, ISO.
-export const todayIso = (now = new Date()) => `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 
 export function renderNotifications(target, dossier, holderIds, today = todayIso()) {
   const source = liasseSource(dossier);

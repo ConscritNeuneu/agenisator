@@ -83,6 +83,20 @@ test('present non-voter and correspondence défaillant are told apart', () => {
   assert.deepEqual([doc('h3').vote, doc('h3').status], ['correspondence-defaillant', 'defaillant']);
 });
 
+test('correspondence défaillant: amendment keeps its own vote, other causes are neutral', () => {
+  const d = scenario();
+  const snap = d.ballots.items.find((s) => s.resolutionId === 'r1');
+  snap.entries.find((e) => e.holderId === 'h5').choice = null;
+  const h3 = snap.entries.find((e) => e.holderId === 'h3');
+  const doc = () => point(notificationDocuments(d, 'h3', OPTS), '01');
+  h3.correspondence = { treatment: 'defaillant', choice: null, overridden: true };
+  assert.deepEqual([doc().vote, doc().status], ['correspondence-assimilated', 'defaillant']);
+  h3.correspondence = { treatment: 'defaillant', choice: null, candidateConfirmation: true };
+  assert.deepEqual([doc().vote, doc().status], ['correspondence-assimilated', 'defaillant']);
+  h3.correspondence = { treatment: 'defaillant', choice: null, overridden: false };
+  assert.deepEqual([doc().vote, doc().status], ['correspondence-defaillant', 'defaillant']);
+});
+
 test('a holder outside the college is not concerned, with no status', () => {
   const d = scenario();
   for (const e of d.ballots.items.find((s) => s.resolutionId === 'r1').entries) if (e.holderId === 'h3') e.inCollege = false;

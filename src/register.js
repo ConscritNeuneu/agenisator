@@ -7,9 +7,8 @@ import { createEmptyPublications } from './publications.js';
 import { meetingPhase } from './phase.js';
 // Voting register: CSV import/export and validation. Pure, no DOM.
 import { parseCsv, formatCsv } from './csv.js';
-import { isObj } from './util.js';
 import { nf } from './vote-wording.js';
-import { parseFrDate, formatFrDate } from './util.js';
+import { isObj, isRealDate, parseFrDate, formatFrDate } from './util.js';
 
 export const NAME_HEADER = 'Nom du copropriétaire';
 export const LOTS_HEADER = 'Numéro des lots';
@@ -23,6 +22,8 @@ export const COMMENT_HEADER = 'Commentaire';
 // Informational notification fields (ticket 113): they drive no behaviour. Empty choice date = regulatory default (LRE).
 export const NOTIFICATION_CHANNELS = ['lre', 'lrar'];
 export const DEFAULT_CHANNEL = 'lre';
+// The holder's notification fields (email, channel, choice date) with their defaults.
+export const notificationFields = (src) => ({ email: src.email ?? '', notificationChannel: src.notificationChannel ?? DEFAULT_CHANNEL, choiceDate: src.choiceDate ?? '' });
 export const channelLabel = (c) => (c === 'lrar' ? 'LRAR' : 'LRE');
 // Channel shown in tables: « LRE (par défaut) » while no choice date is recorded and the channel is LRE.
 export const channelDisplay = (h) => (h.choiceDate ? channelLabel(h.notificationChannel) : `${channelLabel(h.notificationChannel ?? DEFAULT_CHANNEL)} (par défaut)`);
@@ -85,7 +86,7 @@ export function validateRegister(input) {
     if (h.notificationChannel !== undefined && !NOTIFICATION_CHANNELS.includes(h.notificationChannel)) {
       return bad(`Copropriétaire ${h.id} : mode de notification invalide (valeurs permises : LRE, LRAR).`);
     }
-    if (h.choiceDate !== undefined && (typeof h.choiceDate !== 'string' || (h.choiceDate !== '' && formatFrDate(h.choiceDate) === ''))) {
+    if (h.choiceDate !== undefined && (typeof h.choiceDate !== 'string' || (h.choiceDate !== '' && !isRealDate(h.choiceDate)))) {
       return bad(`Copropriétaire ${h.id} : date du choix invalide.`);
     }
     if (h.grammaticalForm !== undefined && !GRAMMATICAL_FORMS.includes(h.grammaticalForm)) {
@@ -99,7 +100,7 @@ export function validateRegister(input) {
       weights[k] = w;
     }
     out.push({ id: h.id, name: h.name, grammaticalForm: h.grammaticalForm ?? DEFAULT_GRAMMATICAL_FORM, lots: [...h.lots], mailName: h.mailName ?? '', address: h.address ?? '',
-      email: h.email ?? '', notificationChannel: h.notificationChannel ?? DEFAULT_CHANNEL, choiceDate: h.choiceDate ?? '', comment: h.comment ?? '', weights });
+      ...notificationFields(h), comment: h.comment ?? '', weights });
   }
   return { ok: true, errors: [], register: { keys: [...keys], holders: out } };
 }

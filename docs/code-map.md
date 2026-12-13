@@ -180,7 +180,7 @@ file or in print code.
 
 ### Shared helpers
 
-- `src/util.js`: clock and date formatting, the three vote choices.
+- `src/util.js`: clock and date formatting, `isRealDate`, `todayIso`, the three vote choices.
 - `src/datetime-input.js`: French date (`JJ/MM/AAAA`) and 24 h time inputs.
 - `src/dialog.js`: reusable modal dialog.
 
