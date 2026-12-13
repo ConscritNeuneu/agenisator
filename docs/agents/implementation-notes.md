@@ -330,8 +330,9 @@ view through the `meeting-preparation-only` class, still printed in the liasse).
 syndic value into the meeting when the meeting has none, and drops the old key (no
 schema bump; a non-string value is an error). The meeting details also gain `meeting.type` (`'ordinaire'` default or `'extraordinaire'`) and
 `meeting.annexes` (multi-line, one document per line, a line starting with `-`
-is a sub-item); both are read-only (the select disabled) in « Assemblée
-générale ». The notified snapshot freezes `header.meetingType` and each item's
+is a sub-item); the type select is disabled in « Assemblée générale », and
+the annexes label (`#meeting-annexes`) is hidden there through the
+`meeting-preparation-only` class (ticket 98; still printed in the liasse). The notified snapshot freezes `header.meetingType` and each item's
 `kind` (`null` when ordinary); `validatePublications` defaults a missing
 `meetingType` to `'ordinaire'` and a missing `kind` to `null` (stored snapshots
 keep loading) and rejects wrong types; the syndic and the annexes are live data
