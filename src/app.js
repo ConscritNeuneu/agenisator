@@ -283,8 +283,8 @@ function init() {
   installPrintUrl();
   nav = mountNav({
     onChange: (view) => {
-      // In the AG view the agreed date, place and convened time are shown read-only (ticket 73).
-      for (const id of ['meeting-date', 'meeting-place', 'meeting-opening', 'meeting-annexes']) $(id).readOnly = view === 'assemblee';
+      // In the AG view the agreed date, place and convened time are shown read-only (ticket 73); the annexes are hidden (ticket 98).
+      for (const id of ['meeting-date', 'meeting-place', 'meeting-opening']) $(id).readOnly = view === 'assemblee';
       $('meeting-type').disabled = view === 'assemblee';
       resolutionsView?.render();
       refreshPhase();
