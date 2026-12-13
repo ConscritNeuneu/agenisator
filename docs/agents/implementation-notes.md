@@ -538,8 +538,13 @@ Tests: `tests/unit/notification.test.js`, `tests/unit/notification-wording.test.
 notified), the recorded ballots through `decidingBallots()` (src/deciding-ballot.js) and
 `summarize()` / `withdrawalLine()` of the PV, so the letter agrees with the PV. Per point:
 `{ id, label, printLabel, title, kind, outcome, vote, status }`. `kind` is `ballot`, `information`,
-`dismissed` (with `withdrawal`), `none`, or the kinds the next ticket details (`council`,
-`no-decision`: shown with a placeholder line). `vote`: `pour`, `contre`, `abstention`, `absent`,
+`dismissed` (with `withdrawal`), `none`, `no-decision` (with `reason`; no vote, no status; the PV's
+« sans décision » entry) or `council` (ticket 115: `candidates: [{ candidateId, name, outcome, vote,
+status }]`, one per candidate on the last round; `outcome` is `elected` / `not-elected` from the confirmed
+review, else `adopted` / `rejected` from the ballot; each holder position follows the candidate's ballot,
+not the review; the point `status` is `opposant` if any candidate has it, else `defaillant`, else null).
+The letter prints one row per candidate (title « Point – Nom ») and the formal list names only the
+candidates concerned. `vote`: `pour`, `contre`, `abstention`, `absent`,
 `not-participating` (participating, no choice), `correspondence-defaillant`, `not-concerned`
 (outside the college) or `not-registered` (holder absent from the frozen entries). `status`:
 `opposant` (contre on adopted, pour on rejected), `defaillant` (absent and not represented, or the

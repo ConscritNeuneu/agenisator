@@ -30,6 +30,20 @@ export function holderPosition(snapshot, holderId) {
   return { vote: 'not-participating', status: null };
 }
 
+// A council point is one result per candidate (last round decides; the confirmed review says elected or not).
+// The holder's position on each candidate follows the candidate's ballot; the point status sums them up
+// (opposant wins over defaillant).
+function councilPoint(base, deciding, holderId) {
+  const entries = new Map((deciding.review?.entries ?? []).map((e) => [e.candidateId, e]));
+  const candidates = deciding.candidates.map((c) => {
+    const review = entries.get(c.candidateId);
+    const outcome = review ? (review.elected ? 'elected' : 'not-elected') : (c.snapshot.adopted ? 'adopted' : 'rejected');
+    return { candidateId: c.candidateId, name: c.name, outcome, ...holderPosition(c.snapshot, holderId) };
+  });
+  const status = candidates.some((c) => c.status === 'opposant') ? 'opposant' : candidates.some((c) => c.status === 'defaillant') ? 'defaillant' : null;
+  return { ...base, kind: 'council', candidates, status };
+}
+
 function pointOf(item, deciding, holderId) {
   const base = { id: item.id, label: item.label, printLabel: printLabel(item.label), title: item.title, kind: 'none', outcome: null, vote: null, status: null };
   if (deciding?.kind === 'dismissed') return { ...base, kind: 'dismissed', withdrawal: withdrawalLine(deciding.dismissReason) };
@@ -37,8 +51,8 @@ function pointOf(item, deciding, holderId) {
   if (deciding?.kind === 'ballot') {
     return { ...base, kind: 'ballot', outcome: summarize(deciding.snapshot).outcomeLabel, ...holderPosition(deciding.snapshot, holderId) };
   }
-  // Council and no-decision points are not detailed yet (next ticket); they keep their kind.
-  if (deciding && deciding.kind !== 'none') return { ...base, kind: deciding.kind };
+  if (deciding?.kind === 'no-decision') return { ...base, kind: 'no-decision', reason: String(deciding.snapshot.reason ?? '').trim() };
+  if (deciding?.kind === 'council') return councilPoint(base, deciding, holderId);
   return base;
 }
 

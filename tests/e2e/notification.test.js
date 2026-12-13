@@ -10,6 +10,8 @@ import { Firefox } from './firefox.js';
 import { createEmptyDossier } from '../../src/dossier.js';
 import { setEntry, createEmptyAttendance } from '../../src/attendance.js';
 import { startDraft, setChoice, recordBallot, confirmCollege, toutPour } from '../../src/ballots.js';
+import { addCandidate, recordCouncilReview } from '../../src/council.js';
+import { recordNoDecision } from '../../src/corrections.js';
 import { ART42_AL2 } from '../../src/notification-wording.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -114,6 +116,44 @@ test('the notification preview is the only open preview', async () => {
   await ff.click('.liasse-print-one');
   assert.equal(await ff.run('return document.body.dataset.printPreview'), 'liasse');
   assert.equal(await ff.run('return document.getElementById("notification-preview").hidden'), true);
+});
+
+// Mixed dossier: ballot, council election (two candidates), no-decision, withdrawn, information, nothing recorded.
+function mixedSeed() {
+  let d = seed();
+  d.resolutions = { nextId: 8, items: [
+    res('r1', 'Budget'), res('r2', 'Conseil syndical', { rule: 'art25', completion: 'done' }), res('r3', 'Ravalement'),
+    res('r4', 'Retirée', { completion: 'dismissed', dismissReason: 'Devis manquant' }), res('r5', 'Questions diverses', { rule: 'information' }), res('r6', 'Pas voté'),
+  ] };
+  d = { ...d, ballots: { ...d.ballots, items: [] }, attendance: d.attendance };
+  d = vote(d, 'r1', { h1: 'pour', h2: 'pour', h4: 'contre', h5: 'abstention' });
+  const ids = [];
+  for (const n of ['Alice', 'Bob']) { const r = addCandidate(d.council, d.register, { name: n }); d = { ...d, council: r.council }; ids.push(r.candidate.id); }
+  const cand = (dos, id, choices) => {
+    let draft = startDraft(dos, 'r2', { candidateId: id }).draft;
+    for (const [h, c] of Object.entries(choices)) draft = setChoice(draft, h, c);
+    return recordBallot(dos, confirmCollege(draft), { now: NOW }).dossier;
+  };
+  d = cand(d, ids[0], { h1: 'pour', h2: 'pour', h4: 'pour', h5: 'contre' });
+  d = cand(d, ids[1], { h1: 'pour', h2: 'pour', h4: 'contre', h5: 'contre' });
+  d = recordCouncilReview(d, 'r2', { seats: 1, electedIds: [ids[0]], ineligibleIds: [], confirmed: true }).dossier;
+  d = recordNoDecision(d, 'r3', { reason: 'Quorum insuffisant' }, { now: NOW }).dossier;
+  return d;
+}
+
+test('mixed dossier: council candidates, no-decision, withdrawn, information and unrecorded points print correctly', async () => {
+  await load(mixedSeed());
+  await ff.run('document.querySelector(".notification-holder-select").value = "h5"');
+  await ff.click('.notification-print-one');
+  const t = flat((await pdfPages())[0]);
+  assert.match(t, /02 Conseil syndical – Alice Élu\(e\) Contre Opposant\(e\)/);
+  assert.match(t, /02 Conseil syndical – Bob Non élu\(e\) Contre/);
+  assert.match(t, /03 Ravalement Aucune décision \(motif : Quorum insuffisant\)\./);
+  assert.match(t, /04 Retirée Ce point a été retiré de l'ordre du jour \(motif : Devis manquant\)/);
+  assert.match(t, /05 Questions diverses Point d'information, sans vote/);
+  assert.match(t, /06 Pas voté Aucun vote enregistré/);
+  assert.match(t, /02 – Conseil syndical – Alice \(Opposant\(e\)\)/);
+  assert.doesNotMatch(t, /non repris dans cette lettre/);
 });
 
 // Notification table (ticket 116).

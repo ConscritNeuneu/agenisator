@@ -19,7 +19,11 @@ export const CLOSING = CONVOCATION_CLOSING;
 
 export const NOT_RECORDED = 'Aucun vote enregistré';
 export const INFORMATION_ONLY = 'Point d\'information, sans vote';
-export const DETAIL_NOT_LISTED = 'Résultat détaillé non repris dans cette lettre.';
+export const CANDIDATE_OUTCOMES = {
+  elected: 'Élu(e)', 'not-elected': 'Non élu(e)',
+  adopted: 'Majorité requise atteinte', rejected: 'Majorité requise non atteinte',
+};
+export const noDecisionLine = (reason) => (reason ? `Aucune décision (motif : ${reason}).` : 'Aucune décision.');
 
 const FORMS = {
   singular: {
@@ -80,14 +84,21 @@ export function notificationContent(docs) {
   const date = longDate(docs.meeting.date) || '………';
   const letter = docs.letterDate ? longDate(docs.letterDate) : '';
   const kind = docs.meeting.type === 'extraordinaire' ? 'extraordinaire' : 'ordinaire';
-  const rows = docs.points.map((p) => {
+  const rows = docs.points.flatMap((p) => {
+    if (p.kind === 'council' && p.candidates.length > 0) {
+      return p.candidates.map((c) => ({
+        label: p.printLabel, title: `${p.title} – ${c.name}`, result: CANDIDATE_OUTCOMES[c.outcome] ?? '',
+        vote: voteLabel(c.vote, form), status: statusLabel(c.status, form), concerned: c.status !== null,
+      }));
+    }
     let result = '';
     if (p.kind === 'ballot') result = p.outcome;
     else if (p.kind === 'information') result = INFORMATION_ONLY;
     else if (p.kind === 'dismissed') result = p.withdrawal;
-    else if (p.kind === 'none') result = NOT_RECORDED;
-    else result = DETAIL_NOT_LISTED;
-    return { label: p.printLabel, title: p.title, result, vote: p.vote ? voteLabel(p.vote, form) : '', status: statusLabel(p.status, form) };
+    else if (p.kind === 'no-decision') result = noDecisionLine(p.reason);
+    else if (p.kind === 'none' || p.kind === 'council') result = NOT_RECORDED;
+    else result = '';
+    return [{ label: p.printLabel, title: p.title, result, vote: p.vote ? voteLabel(p.vote, form) : '', status: statusLabel(p.status, form), concerned: p.status !== null }];
   });
   const block = docs.formal ? formalBlock(form) : null;
   return {
@@ -98,7 +109,7 @@ export function notificationContent(docs) {
     intro: introParagraph({ kind, buildingName: docs.building.name, address: docs.building.address.join(' - '), date }),
     columns: ['Point', 'Décision', 'Votre vote', 'Qualité'],
     rows,
-    formal: block ? { ...block, concerned: docs.concerned.map((p) => `${p.printLabel} – ${p.title} (${statusLabel(p.status, form)})`) } : null,
+    formal: block ? { ...block, concerned: rows.filter((r) => r.concerned).map((r) => `${r.label} – ${r.title} (${r.status})`) } : null,
     closing: CLOSING,
     signature: docs.signature,
   };
