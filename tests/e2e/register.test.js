@@ -116,7 +116,7 @@ test('address column is imported with $ as line break and shown on several lines
   await ff.click('#register-confirm');
   assert.equal(JSON.parse(await stored()).register.holders[0].address, '12 rue X\nBât. B\n75001 Paris');
   assert.match(await ff.text('#register-table'), /Adresse/);
-  assert.equal(await ff.run(`const td = document.querySelectorAll("#register-table tbody td")[2]; return td.textContent.split("\\n").length === 3 && td.offsetHeight > 3 * parseFloat(getComputedStyle(td).fontSize)`), true);
+  assert.equal(await ff.run(`const td = document.querySelectorAll("#register-table tbody td")[4]; return td.textContent.split("\\n").length === 3 && td.offsetHeight > 3 * parseFloat(getComputedStyle(td).fontSize)`), true);
 });
 
 async function seedNotifiedDossier() {
