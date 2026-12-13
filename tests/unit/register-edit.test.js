@@ -15,7 +15,7 @@ function dossierWith(csv = `${HEAD}\nDupont;1,2;100;10\nMartin;3;200;0\nDurand;4
 test('draftRows gives editable text rows keeping ids; emptyRow has zero weights', () => {
   const d = dossierWith();
   const rows = draftRows(d.register);
-  assert.deepEqual(rows[0], { id: 'h1', name: 'Dupont', grammaticalForm: 'singular', lots: '1,2', mailName: '', address: '', comment: '', weights: { 'Tantièmes Généraux': '100', 'Tantièmes Ascenseur': '10' } });
+  assert.deepEqual(rows[0], { id: 'h1', name: 'Dupont', grammaticalForm: 'singular', lots: '1,2', mailName: '', address: '', email: '', notificationChannel: 'lre', choiceDate: '', comment: '', weights: { 'Tantièmes Généraux': '100', 'Tantièmes Ascenseur': '10' } });
   assert.deepEqual(emptyRow(d.register.keys).weights, { 'Tantièmes Généraux': '0', 'Tantièmes Ascenseur': '0' });
   assert.equal(emptyRow(d.register.keys).id, null);
 });
@@ -182,5 +182,21 @@ test('99: free edit carries grammaticalForm and mailName, rejects unknown forms'
   assert.equal(r.register.holders[0].mailName, 'M. et Mme Dupont');
   assert.equal(emptyRow(d.register.keys).grammaticalForm, 'singular');
   rows[0].grammaticalForm = 'other';
+  assert.equal(validateRegisterEdit(d, rows).ok, false);
+});
+
+test('113: free edit carries e-mail, channel and choice date', () => {
+  const d = dossierWith();
+  const rows = draftRows(d.register);
+  assert.deepEqual([rows[0].email, rows[0].notificationChannel, rows[0].choiceDate], ['', 'lre', '']);
+  assert.deepEqual([emptyRow(d.register.keys).notificationChannel, emptyRow(d.register.keys).email], ['lre', '']);
+  rows[0].email = ' a@example.org ';
+  rows[0].notificationChannel = 'lrar';
+  rows[0].choiceDate = '2026-03-05';
+  const r = validateRegisterEdit(d, rows);
+  assert.equal(r.ok, true, JSON.stringify(r.errors));
+  const h = r.register.holders[0];
+  assert.deepEqual([h.email, h.notificationChannel, h.choiceDate], ['a@example.org', 'lrar', '2026-03-05']);
+  rows[0].notificationChannel = 'fax';
   assert.equal(validateRegisterEdit(d, rows).ok, false);
 });

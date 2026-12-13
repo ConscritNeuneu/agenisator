@@ -102,7 +102,7 @@ test('empty register: export gives the header-only template, hint is visible, re
     URL.createObjectURL = (b) => { window.__blob = b; return o.call(URL, b); };`);
   await ff.click('#register-export');
   const text = (await ff.run('return window.__blob.text()')).replace(/^﻿/, '');
-  assert.equal(text.trim().replaceAll('"', ''), 'Nom du copropriétaire;Pluriel;Numéro des lots;Nom pour courrier;Adresse;Commentaire;Tantièmes Généraux');
+  assert.equal(text.trim().replaceAll('"', ''), 'Nom du copropriétaire;Pluriel;Numéro des lots;Nom pour courrier;Adresse;Courriel;Mode de notification;Date du choix;Commentaire;Tantièmes Généraux');
   await ff.sendKeys('#register-file', csvFile('tpl.csv', text));
   await wait();
   assert.match(await ff.text('#register-error-list'), /Aucun copropriétaire/);

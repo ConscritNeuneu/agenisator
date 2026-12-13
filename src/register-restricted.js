@@ -1,12 +1,13 @@
 // Register edits allowed after notification: rename, address, and split of a holder (sale of lots).
 // Pure, no DOM, no storage. Totals per key never change; linked data stays with the original holder.
-import { DEFAULT_GRAMMATICAL_FORM, GRAMMATICAL_FORMS, MAX_WEIGHT, validateRegister } from './register.js';
+import { DEFAULT_CHANNEL, DEFAULT_GRAMMATICAL_FORM, GRAMMATICAL_FORMS, MAX_WEIGHT, validateRegister } from './register.js';
 import { usedHolderNumbers } from './register-edit.js';
 import { nf } from './vote-wording.js';
 
 export function restrictedDraft(register) {
   return register.holders.map((h) => ({
     id: h.id, name: h.name, grammaticalForm: h.grammaticalForm ?? DEFAULT_GRAMMATICAL_FORM, mailName: h.mailName ?? '', address: h.address ?? '',
+    email: h.email ?? '', notificationChannel: h.notificationChannel ?? DEFAULT_CHANNEL, choiceDate: h.choiceDate ?? '',
   }));
 }
 
@@ -43,6 +44,9 @@ export function applyRestrictedEdit(dossier, rows, split) {
       ...h, lots: h.lots.slice(), weights: { ...h.weights }, name, grammaticalForm,
       mailName: row ? String(row.mailName ?? '').trim() : (h.mailName ?? ''),
       address: row ? cleanAddress(row.address) : (h.address ?? ''),
+      email: row ? String(row.email ?? '').trim() : (h.email ?? ''),
+      notificationChannel: row ? (row.notificationChannel ?? DEFAULT_CHANNEL) : (h.notificationChannel ?? DEFAULT_CHANNEL),
+      choiceDate: row ? (row.choiceDate ?? '') : (h.choiceDate ?? ''),
     };
   });
   let newId = null;
@@ -73,6 +77,7 @@ export function applyRestrictedEdit(dossier, rows, split) {
         const added = {
           id: newId, name: newName, address: cleanAddress(split.address), comment: '',
           grammaticalForm: split.grammaticalForm ?? DEFAULT_GRAMMATICAL_FORM, mailName: String(split.mailName ?? '').trim(),
+          email: String(split.email ?? '').trim(), notificationChannel: split.notificationChannel ?? DEFAULT_CHANNEL, choiceDate: split.choiceDate ?? '',
           lots: orig.lots.filter((l) => lots.includes(l)), weights: moved,
         };
         orig.lots = orig.lots.filter((l) => !lots.includes(l));

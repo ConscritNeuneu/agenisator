@@ -235,3 +235,37 @@ test('empty register: the button is disabled until a CSV is imported', async () 
   await importRegister();
   assert.equal(await ff.run('return document.getElementById("register-edit").disabled'), false);
 });
+
+// Ticket 113: notification fields in the register.
+test('113: free edit, restricted edit, split and read-only view show the notification fields', async () => {
+  await importRegister();
+  assert.match(await ff.text('#register-table'), /LRE \(par défaut\)/);
+  await ff.click('#register-edit');
+  await setVal('#register-edit-dialog .re-email', 'dupont@example.org', 0);
+  await ff.run(`const s = document.querySelector('#register-edit-dialog .re-channel'); s.value = 'lrar'; s.dispatchEvent(new Event('change', {bubbles: true}));`);
+  await setVal('#register-edit-dialog .re-choicedate', '2026-03-05', 0);
+  await ff.click('#register-edit-dialog .re-save');
+  let h = (await stored()).register.holders[0];
+  assert.deepEqual([h.email, h.notificationChannel, h.choiceDate], ['dupont@example.org', 'lrar', '2026-03-05']);
+  assert.match(await ff.text('#register-table'), /dupont@example\.org.*LRAR.*05\/03\/2026/s);
+  await notify();
+  await ff.click('#register-edit');
+  assert.equal(await ff.value('#register-edit-dialog .re-email'), 'dupont@example.org');
+  await setVal('#register-edit-dialog .re-email', 'nouveau@example.org', 0);
+  await clickNth('#register-edit-dialog .re-split-open', 0);
+  await ff.run('document.querySelectorAll("#register-edit-dialog .re-split-lot")[1].click()');
+  await setVal('#register-edit-dialog .re-split-name', 'Acheteur');
+  await setVal('#register-edit-dialog .re-split-email', 'acheteur@example.org');
+  await ff.run(`const s = document.querySelector('#register-edit-dialog .re-split-channel'); s.value = 'lrar'; s.dispatchEvent(new Event('change', {bubbles: true}));`);
+  await setVal('#register-edit-dialog .re-split-choicedate', '2026-04-01');
+  await setVal('#register-edit-dialog .re-split-weight', '30', 0);
+  await ff.click('#register-edit-dialog .re-save');
+  const d = await stored();
+  h = d.register.holders[0];
+  assert.deepEqual([h.email, h.notificationChannel, h.choiceDate], ['nouveau@example.org', 'lrar', '2026-03-05']);
+  const a = d.register.holders[1];
+  assert.deepEqual([a.name, a.email, a.notificationChannel, a.choiceDate], ['Acheteur', 'acheteur@example.org', 'lrar', '2026-04-01']);
+  await setStored((x) => { x.meeting.sessionOpenedAt = '19:30'; });
+  await ff.click('#register-edit');
+  assert.match(await dialogText('.re-table'), /nouveau@example\.org.*LRAR.*05\/03\/2026/s);
+});

@@ -19,9 +19,9 @@ const split = (over = {}) => ({ holderId: 'h1', lots: ['2'], name: 'Acheteur', a
 test('draft holds names and addresses only', () => {
   const d = dossierWith();
   assert.deepEqual(restrictedDraft(d.register), [
-    { id: 'h1', name: 'Dupont', grammaticalForm: 'singular', mailName: '', address: '' },
-    { id: 'h2', name: 'Martin', grammaticalForm: 'singular', mailName: '', address: '' },
-    { id: 'h3', name: 'Durand', grammaticalForm: 'singular', mailName: '', address: '' },
+    { id: 'h1', name: 'Dupont', grammaticalForm: 'singular', mailName: '', address: '', email: '', notificationChannel: 'lre', choiceDate: '' },
+    { id: 'h2', name: 'Martin', grammaticalForm: 'singular', mailName: '', address: '', email: '', notificationChannel: 'lre', choiceDate: '' },
+    { id: 'h3', name: 'Durand', grammaticalForm: 'singular', mailName: '', address: '', email: '', notificationChannel: 'lre', choiceDate: '' },
   ]);
 });
 
@@ -136,4 +136,24 @@ test('99: restricted edit keeps and edits grammaticalForm and mailName; a split 
   assert.equal(plain.dossier.register.holders[1].mailName, '');
   rows[1].grammaticalForm = 'legal';
   assert.equal(applyRestrictedEdit(d, rows, null).ok, false);
+});
+
+test('113: restricted edit and split carry e-mail, channel and choice date', () => {
+  const d = dossierWith();
+  const rows = restrictedDraft(d.register);
+  assert.deepEqual([rows[0].email, rows[0].notificationChannel, rows[0].choiceDate], ['', 'lre', '']);
+  rows[0].email = 'a@example.org';
+  rows[0].notificationChannel = 'lrar';
+  rows[0].choiceDate = '2026-03-05';
+  const r = applyRestrictedEdit(d, rows, split({ email: ' n@example.org ', notificationChannel: 'lrar', choiceDate: '2026-04-01' }));
+  assert.equal(r.ok, true, JSON.stringify(r.errors));
+  const [h1, added] = r.dossier.register.holders;
+  assert.deepEqual([h1.email, h1.notificationChannel, h1.choiceDate], ['a@example.org', 'lrar', '2026-03-05']);
+  assert.deepEqual([added.email, added.notificationChannel, added.choiceDate], ['n@example.org', 'lrar', '2026-04-01']);
+  const plain = applyRestrictedEdit(d, restrictedDraft(d.register), split());
+  const h = plain.dossier.register.holders[1];
+  assert.deepEqual([h.email, h.notificationChannel, h.choiceDate], ['', 'lre', '']);
+  const bad = restrictedDraft(d.register);
+  bad[0].notificationChannel = 'fax';
+  assert.equal(applyRestrictedEdit(d, bad, null).ok, false);
 });

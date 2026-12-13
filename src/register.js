@@ -8,13 +8,27 @@ import { meetingPhase } from './phase.js';
 import { parseCsv, formatCsv } from './csv.js';
 import { isObj } from './util.js';
 import { nf } from './vote-wording.js';
+import { parseFrDate, formatFrDate } from './util.js';
 
 export const NAME_HEADER = 'Nom du copropriétaire';
 export const LOTS_HEADER = 'Numéro des lots';
 export const PLURAL_HEADER = 'Pluriel';
 export const MAIL_NAME_HEADER = 'Nom pour courrier';
 export const ADDRESS_HEADER = 'Adresse';
+export const EMAIL_HEADER = 'Courriel';
+export const CHANNEL_HEADER = 'Mode de notification';
+export const CHOICE_DATE_HEADER = 'Date du choix';
 export const COMMENT_HEADER = 'Commentaire';
+// Informational notification fields (ticket 113): they drive no behaviour. Empty choice date = regulatory default (LRE).
+export const NOTIFICATION_CHANNELS = ['lre', 'lrar'];
+export const DEFAULT_CHANNEL = 'lre';
+export const channelLabel = (c) => (c === 'lrar' ? 'LRAR' : 'LRE');
+// Channel shown in tables: « LRE (par défaut) » while no choice date is recorded and the channel is LRE.
+export const channelDisplay = (h) => (h.choiceDate ? channelLabel(h.notificationChannel) : `${channelLabel(h.notificationChannel ?? DEFAULT_CHANNEL)} (par défaut)`);
+const channelFromCsv = (cell) => {
+  const v = String(cell ?? '').trim().toLowerCase();
+  return v === '' ? DEFAULT_CHANNEL : NOTIFICATION_CHANNELS.includes(v) ? v : null;
+};
 export const GENERAL_KEY = 'Tantièmes Généraux';
 export const MAX_WEIGHT = 10_000_000;
 
@@ -66,6 +80,13 @@ export function validateRegister(input) {
     // The address is optional in older data; lines are separated by \n.
     if (h.address !== undefined && typeof h.address !== 'string') return bad(`Copropriétaire ${h.id} : adresse invalide.`);
     if (h.mailName !== undefined && typeof h.mailName !== 'string') return bad(`Copropriétaire ${h.id} : nom pour courrier invalide.`);
+    if (h.email !== undefined && typeof h.email !== 'string') return bad(`Copropriétaire ${h.id} : courriel invalide.`);
+    if (h.notificationChannel !== undefined && !NOTIFICATION_CHANNELS.includes(h.notificationChannel)) {
+      return bad(`Copropriétaire ${h.id} : mode de notification invalide (valeurs permises : LRE, LRAR).`);
+    }
+    if (h.choiceDate !== undefined && (typeof h.choiceDate !== 'string' || (h.choiceDate !== '' && formatFrDate(h.choiceDate) === ''))) {
+      return bad(`Copropriétaire ${h.id} : date du choix invalide.`);
+    }
     if (h.grammaticalForm !== undefined && !GRAMMATICAL_FORMS.includes(h.grammaticalForm)) {
       return bad(`Copropriétaire ${h.id} : forme grammaticale invalide (valeurs permises : ${GRAMMATICAL_FORMS.join(', ')}).`);
     }
@@ -76,7 +97,8 @@ export function validateRegister(input) {
       if (!Number.isInteger(w) || w < 0 || w > MAX_WEIGHT) return bad(`Copropriétaire ${h.id} : tantièmes « ${k} » invalides.`);
       weights[k] = w;
     }
-    out.push({ id: h.id, name: h.name, grammaticalForm: h.grammaticalForm ?? DEFAULT_GRAMMATICAL_FORM, lots: [...h.lots], mailName: h.mailName ?? '', address: h.address ?? '', comment: h.comment ?? '', weights });
+    out.push({ id: h.id, name: h.name, grammaticalForm: h.grammaticalForm ?? DEFAULT_GRAMMATICAL_FORM, lots: [...h.lots], mailName: h.mailName ?? '', address: h.address ?? '',
+      email: h.email ?? '', notificationChannel: h.notificationChannel ?? DEFAULT_CHANNEL, choiceDate: h.choiceDate ?? '', comment: h.comment ?? '', weights });
   }
   return { ok: true, errors: [], register: { keys: [...keys], holders: out } };
 }
@@ -110,13 +132,16 @@ export function parseRegisterCsv(text) {
     err(headerRow, letter(at), 'bad-header', `La ${ORDINALS[at]} colonne doit s'intituler « ${LOTS_HEADER} ».`);
   }
   at++;
-  for (const [id, title] of [['mailName', MAIL_NAME_HEADER], ['address', ADDRESS_HEADER], ['comment', COMMENT_HEADER]]) {
+  for (const [id, title] of [['mailName', MAIL_NAME_HEADER], ['address', ADDRESS_HEADER], ['email', EMAIL_HEADER], ['channel', CHANNEL_HEADER], ['choiceDate', CHOICE_DATE_HEADER], ['comment', COMMENT_HEADER]]) {
     if (header[at] === title) col[id] = at++;
   }
   const keyStart = at;
   const misplaced = [[PLURAL_HEADER, `La colonne « ${PLURAL_HEADER} » doit suivre « ${NAME_HEADER} » et précéder « ${LOTS_HEADER} ».`],
     [MAIL_NAME_HEADER, `La colonne « ${MAIL_NAME_HEADER} » doit suivre « ${LOTS_HEADER} » et précéder « ${ADDRESS_HEADER} ».`],
-    [ADDRESS_HEADER, `La colonne « ${ADDRESS_HEADER} » doit précéder la colonne « ${COMMENT_HEADER} » et suivre « ${LOTS_HEADER} ».`]];
+    [ADDRESS_HEADER, `La colonne « ${ADDRESS_HEADER} » doit précéder la colonne « ${COMMENT_HEADER} » et suivre « ${LOTS_HEADER} ».`],
+    [EMAIL_HEADER, `La colonne « ${EMAIL_HEADER} » doit suivre « ${ADDRESS_HEADER} » et précéder « ${CHANNEL_HEADER} ».`],
+    [CHANNEL_HEADER, `La colonne « ${CHANNEL_HEADER} » doit suivre « ${EMAIL_HEADER} » et précéder « ${CHOICE_DATE_HEADER} ».`],
+    [CHOICE_DATE_HEADER, `La colonne « ${CHOICE_DATE_HEADER} » doit suivre « ${CHANNEL_HEADER} » et précéder « ${COMMENT_HEADER} ».`]];
   let misplacedFound = false;
   for (const [title, message] of misplaced) {
     const i = header.indexOf(title);
@@ -158,6 +183,19 @@ export function parseRegisterCsv(text) {
     const mailName = col.mailName !== undefined ? cells[col.mailName].trim() : '';
     const address = col.address !== undefined
       ? cells[col.address].split('$').map((l) => l.trim()).filter((l) => l !== '').join('\n') : '';
+    const email = col.email !== undefined ? cells[col.email].trim() : '';
+    let notificationChannel = DEFAULT_CHANNEL;
+    if (col.channel !== undefined) {
+      const c = channelFromCsv(cells[col.channel]);
+      if (c === null) err(row, CHANNEL_HEADER, 'invalid-channel', `Valeur invalide pour « ${CHANNEL_HEADER} » : « ${cells[col.channel].trim()} » (LRE, LRAR ou vide attendu).`);
+      else notificationChannel = c;
+    }
+    let choiceDate = '';
+    if (col.choiceDate !== undefined) {
+      const d = parseFrDate(cells[col.choiceDate]);
+      if (!d.ok) err(row, CHOICE_DATE_HEADER, 'invalid-choice-date', `Date invalide pour « ${CHOICE_DATE_HEADER} » : « ${cells[col.choiceDate].trim()} » (JJ/MM/AAAA ou vide attendu).`);
+      else choiceDate = d.iso;
+    }
     const comment = col.comment !== undefined ? cells[col.comment].trim() : '';
     const weights = {};
     keys.forEach((k, i) => {
@@ -192,7 +230,7 @@ export function parseRegisterCsv(text) {
     if (errors.length > before) continue;
 
     rowSignatures.set(signature, row);
-    holders.push({ id: `h${holders.length + 1}`, name, grammaticalForm, lots, mailName, address, comment, weights });
+    holders.push({ id: `h${holders.length + 1}`, name, grammaticalForm, lots, mailName, address, email, notificationChannel, choiceDate, comment, weights });
     if (weights[GENERAL_KEY] === 0) {
       warnings.push({ row, column: GENERAL_KEY, code: 'general-zero', message: `${name} : tantièmes généraux à 0, à vérifier avant tout scrutin.` });
     }
@@ -208,8 +246,9 @@ export function parseRegisterCsv(text) {
 export function exportRegisterCsv(register) {
   // An empty register exports the header row only (a template); Tantièmes Généraux is always present.
   const keys = register.keys.length ? register.keys : [GENERAL_KEY];
-  const rows = [[NAME_HEADER, PLURAL_HEADER, LOTS_HEADER, MAIL_NAME_HEADER, ADDRESS_HEADER, COMMENT_HEADER, ...keys]];
-  for (const h of register.holders) rows.push([h.name, formToCsv(h.grammaticalForm), h.lots.join(','), h.mailName ?? '', (h.address ?? '').split('\n').join('$'), h.comment ?? '', ...keys.map((k) => String(h.weights[k]))]);
+  const rows = [[NAME_HEADER, PLURAL_HEADER, LOTS_HEADER, MAIL_NAME_HEADER, ADDRESS_HEADER, EMAIL_HEADER, CHANNEL_HEADER, CHOICE_DATE_HEADER, COMMENT_HEADER, ...keys]];
+  for (const h of register.holders) rows.push([h.name, formToCsv(h.grammaticalForm), h.lots.join(','), h.mailName ?? '', (h.address ?? '').split('\n').join('$'),
+    h.email ?? '', channelLabel(h.notificationChannel), formatFrDate(h.choiceDate), h.comment ?? '', ...keys.map((k) => String(h.weights[k]))]);
   return formatCsv(rows);
 }
 

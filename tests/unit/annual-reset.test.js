@@ -136,3 +136,12 @@ test('annual reset keeps register holder comments', () => {
   d.register = { keys: ['Tantièmes Généraux'], holders: [{ id: 'h1', name: 'A', lots: ['1'], comment: 'à relire', weights: { 'Tantièmes Généraux': 1 } }] };
   assert.equal(applyAnnualReset(d).register.holders[0].comment, 'à relire');
 });
+
+test('113: annual reset keeps holders\' notification fields and the preview says so', () => {
+  const d = busyDossier();
+  Object.assign(d.register.holders[0], { email: 'a@example.org', notificationChannel: 'lrar', choiceDate: '2026-03-05' });
+  const next = applyAnnualReset(d);
+  const h = next.register.holders[0];
+  assert.deepEqual([h.email, h.notificationChannel, h.choiceDate], ['a@example.org', 'lrar', '2026-03-05']);
+  assert.match(previewAnnualReset(d).retained.join('\n'), /courriel.*mode de notification.*date du choix/i);
+});
