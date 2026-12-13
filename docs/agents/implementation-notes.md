@@ -100,7 +100,28 @@ meeting place and host, also after the annual reset.
 (preview, then confirm). Columns: « Nom du copropriétaire », « Numéro des
 lots », optional « Adresse » (`$` separates address lines; stored as
 `holder.address` with newlines, exported back with `$`), optional
-« Commentaire » (in that order), then the tantièmes keys; `src/csv.js` and
+« Commentaire » (in that order), then the tantièmes keys. Ticket 99 adds two
+optional columns: « Pluriel » right after the name and « Nom pour courrier »
+right after the lots, so the full order is name, [Pluriel], lots, [Nom pour
+courrier], [Adresse], [Commentaire], keys (header errors name the column letter
+of the actual position; a misplaced new column is reported). « Pluriel » is `t`,
+`f` or blank (case-insensitive; anything else is an error naming row and
+column); `formFromCsv` / `formToCsv` in `src/register.js` are the only place that
+maps it to the holder field `grammaticalForm` (`'singular'` default or
+`'plural'`, listed in `GRAMMATICAL_FORMS`; JSON stores the string so a third
+form needs no migration; `validateRegister` rejects other values, defaults to
+singular when absent). `holder.mailName` (string, blank = use the short name) is
+the formal name for the liasse. Export always writes both columns (`t` or blank;
+the text). Neither field affects votes, attendance, ballots, PV or on-screen
+names, and the annual reset keeps them. Both are editable in the free edit
+(checkbox « Pluriel » after the name, « Nom pour courrier » after the lots) and
+in the restricted edit after notification (the split form offers them too; a new
+holder defaults to singular / blank). Legal entities are out of scope (their name
+prints as written). Tests: `tests/unit/register.test.js`,
+`register-edit.test.js`, `register-restricted.test.js`,
+`tests/e2e/register-mailname.test.js`. (Ticket 99.)
+
+Modules: `src/csv.js` and
 `src/register.js` hold the pure logic, `src/register-ui.js` the UI.
 
 **CSV import after notification.** When `meetingPhase` (`src/phase.js`) is
@@ -427,6 +448,18 @@ is replaced by « [...] »). The intentions de vote list exactly the non-struck
 then the closing sentence. Print CSS is the last block of `src/print.css`.
 Tests: `tests/unit/liasse-proxy.test.js`, `tests/e2e/liasse-pouvoir.test.js`
 (PDF page count with extreme data, 60-row agenda). (Ticket 82, epic #76.)
+
+**Formal name and holder wording (ticket 99).** `holderDocuments()` gives
+`holder.formalName` (`mailName || name`) and `holder.grammaticalForm`; the
+convocation recipient uses the formal name; `holder.name` stays the short name
+(selector, warnings, PV). Every holder-specific sentence of the pouvoir,
+intentions de vote and mail-in form comes from the lookup table `HOLDER_WORDING`
+in `src/liasse-proxy-text.js`, read through `holderWording(form)` (unknown form
+reads as singular; `identity(docs)` exposes `name` = formal name and `wording`).
+Adding a form (legal entity) means one more entry there and in
+`GRAMMATICAL_FORMS`, no change in the layouts. Generic and legal text is not in
+the table. Tests: `tests/unit/liasse-proxy.test.js`,
+`tests/e2e/register-mailname.test.js`.
 
 **Liasse mail-in form.** `src/liasse-mailin-ui.js` renders the « Formulaire de
 vote par correspondance » from `holderDocuments` (which gains `building: { name,

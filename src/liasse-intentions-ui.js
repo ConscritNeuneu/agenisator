@@ -25,7 +25,7 @@ export function renderIntentions(target, docs) {
   root.append(head);
 
   const who = el('div', 'liasse-intentions-who');
-  who.append(el('p', 'liasse-intentions-name', id.name), el('p', '', `Copropriétaire des lots : ${id.lots}`));
+  who.append(el('p', 'liasse-intentions-name', id.name), el('p', '', `${id.wording.lotsLabel} : ${id.lots}`));
   who.append(el('p', '', 'Représentant :'));
   for (const s of id.shares) who.append(el('p', 'liasse-intentions-share', s));
   who.append(el('p', '', `dans l’immeuble sis : ${id.building}`));

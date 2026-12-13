@@ -177,7 +177,7 @@ test('validateDossier accepts old JSON without comment and keeps comments in a r
 
 test('empty register exports a header-only template; importing it is refused as no-holders', () => {
   const out = exportRegisterCsv(createEmptyRegister()).replace(/^﻿/, '');
-  assert.equal(out.trim().replaceAll('"', ''), 'Nom du copropriétaire;Numéro des lots;Adresse;Commentaire;Tantièmes Généraux');
+  assert.equal(out.trim().replaceAll('"', ''), 'Nom du copropriétaire;Pluriel;Numéro des lots;Nom pour courrier;Adresse;Commentaire;Tantièmes Généraux');
   const r = parseRegisterCsv(out);
   assert.equal(r.ok, false);
   assert.equal(r.errors[0].code, 'no-holders');
@@ -281,4 +281,62 @@ test('replacementEffects mentions the notified agenda reset only after notificat
   assert.equal(replacementEffects(notifiedDossier()).includes(msg), true);
   assert.equal(replacementEffects(notifiedDossier({ started: true })).includes(msg), true);
   assert.equal(replacementEffects(createEmptyDossier()).includes(msg), false);
+});
+
+// Ticket 99: « Pluriel » and « Nom pour courrier » columns.
+const G99 = 'Tantièmes Généraux';
+test('99: CSV without, with one of, or with both new columns imports', () => {
+  const none = parseRegisterCsv(`Nom du copropriétaire;Numéro des lots;${G99}\nA;1;10\n`);
+  assert.equal(none.ok, true);
+  assert.equal(none.register.holders[0].grammaticalForm, 'singular');
+  assert.equal(none.register.holders[0].mailName, '');
+  const plural = parseRegisterCsv(`Nom du copropriétaire;Pluriel;Numéro des lots;${G99}\nA;T;1;10\nB;f;2;10\nC;;3;10\n`);
+  assert.equal(plural.ok, true, JSON.stringify(plural.errors));
+  assert.deepEqual(plural.register.holders.map((h) => h.grammaticalForm), ['plural', 'singular', 'singular']);
+  const mail = parseRegisterCsv(`Nom du copropriétaire;Numéro des lots;Nom pour courrier;Adresse;${G99}\nA;1;M. et Mme A;1 rue X$75000 Ville;10\n`);
+  assert.equal(mail.ok, true, JSON.stringify(mail.errors));
+  assert.equal(mail.register.holders[0].mailName, 'M. et Mme A');
+  assert.equal(mail.register.holders[0].address, '1 rue X\n75000 Ville');
+  const both = parseRegisterCsv(`Nom du copropriétaire;Pluriel;Numéro des lots;Nom pour courrier;Adresse;Commentaire;${G99}\nA;t;1;SCI A;;note;10\n`);
+  assert.equal(both.ok, true, JSON.stringify(both.errors));
+  assert.deepEqual(both.register.holders[0], { id: 'h1', name: 'A', grammaticalForm: 'plural', lots: ['1'], mailName: 'SCI A', address: '', comment: 'note', weights: { [G99]: 10 } });
+});
+
+test('99: bad Pluriel value names row and column; misplaced columns name the column letter', () => {
+  const bad = parseRegisterCsv(`Nom du copropriétaire;Pluriel;Numéro des lots;${G99}\nA;t;1;10\nB;oui;2;10\n`);
+  assert.equal(bad.ok, false);
+  assert.equal(bad.errors[0].row, 3);
+  assert.equal(bad.errors[0].column, 'Pluriel');
+  assert.match(bad.errors[0].message, /« oui »/);
+  const wrong = parseRegisterCsv(`Nom du copropriétaire;Numéro des lots;Pluriel;${G99}\nA;1;t;10\n`);
+  assert.equal(wrong.ok, false);
+  assert.equal(wrong.errors[0].column, 'C');
+  const wrong2 = parseRegisterCsv(`Nom du copropriétaire;Numéro des lots;Adresse;Nom pour courrier;${G99}\nA;1;;;10\n`);
+  assert.equal(wrong2.ok, false);
+  assert.equal(wrong2.errors[0].column, 'D');
+  // Lots missing at column C when Pluriel is present.
+  const noLots = parseRegisterCsv(`Nom du copropriétaire;Pluriel;${G99}\nA;t;10\n`);
+  assert.equal(noLots.errors[0].column, 'C');
+});
+
+test('99: export writes both columns and round-trips; old data gets defaults; unknown form rejected', () => {
+  const csv = `Nom du copropriétaire;Pluriel;Numéro des lots;Nom pour courrier;${G99}\nA;t;1;M. et Mme A;10\nB;;2;;5\n`;
+  const first = parseRegisterCsv(csv);
+  const out = exportRegisterCsv(first.register);
+  const plain = out.replaceAll('"', '');
+  assert.match(plain, /Nom du copropriétaire;Pluriel;Numéro des lots;Nom pour courrier;Adresse;Commentaire/);
+  assert.match(plain, /\r?\nA;t;1;M\. et Mme A;/);
+  const again = parseRegisterCsv(out);
+  assert.equal(again.ok, true, JSON.stringify(again.errors));
+  assert.deepEqual(again.register, first.register);
+  const old = validateRegister({ keys: [G99], holders: [{ id: 'h1', name: 'A', lots: ['1'], weights: { [G99]: 1 } }] });
+  assert.equal(old.register.holders[0].grammaticalForm, 'singular');
+  assert.equal(old.register.holders[0].mailName, '');
+  const base = { id: 'h1', name: 'A', lots: ['1'], weights: { [G99]: 1 } };
+  assert.equal(validateRegister({ keys: [G99], holders: [{ ...base, grammaticalForm: 'legal' }] }).ok, false);
+  assert.equal(validateRegister({ keys: [G99], holders: [{ ...base, grammaticalForm: true }] }).ok, false);
+  assert.equal(validateRegister({ keys: [G99], holders: [{ ...base, mailName: 3 }] }).ok, false);
+  // JSON round trip keeps both fields.
+  const j = validateRegister(JSON.parse(JSON.stringify(first.register)));
+  assert.deepEqual(j.register, first.register);
 });

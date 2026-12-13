@@ -19,7 +19,9 @@ const split = (over = {}) => ({ holderId: 'h1', lots: ['2'], name: 'Acheteur', a
 test('draft holds names and addresses only', () => {
   const d = dossierWith();
   assert.deepEqual(restrictedDraft(d.register), [
-    { id: 'h1', name: 'Dupont', address: '' }, { id: 'h2', name: 'Martin', address: '' }, { id: 'h3', name: 'Durand', address: '' },
+    { id: 'h1', name: 'Dupont', grammaticalForm: 'singular', mailName: '', address: '' },
+    { id: 'h2', name: 'Martin', grammaticalForm: 'singular', mailName: '', address: '' },
+    { id: 'h3', name: 'Durand', grammaticalForm: 'singular', mailName: '', address: '' },
   ]);
 });
 
@@ -115,4 +117,23 @@ test('input dossier is not mutated', () => {
   const copy = JSON.stringify(d);
   applyRestrictedEdit(d, restrictedDraft(d.register), split());
   assert.equal(JSON.stringify(d), copy);
+});
+
+test('99: restricted edit keeps and edits grammaticalForm and mailName; a split holder takes its own values', () => {
+  const d = dossierWith();
+  const rows = restrictedDraft(d.register);
+  rows[0].grammaticalForm = 'plural';
+  rows[0].mailName = ' M. et Mme Dupont ';
+  const r = applyRestrictedEdit(d, rows, { holderId: 'h1', lots: ['3'], name: 'Nouveau', grammaticalForm: 'plural', mailName: 'Les Nouveau', address: '', weights: { [G]: '10', [A]: '0', 'Tantièmes Eau': '0' } });
+  assert.equal(r.ok, true, JSON.stringify(r.errors));
+  const [h1, added] = r.dossier.register.holders;
+  assert.equal(h1.grammaticalForm, 'plural');
+  assert.equal(h1.mailName, 'M. et Mme Dupont');
+  assert.equal(added.grammaticalForm, 'plural');
+  assert.equal(added.mailName, 'Les Nouveau');
+  const plain = applyRestrictedEdit(d, restrictedDraft(d.register), { holderId: 'h1', lots: ['3'], name: 'N', address: '', weights: { [G]: '1', [A]: '0', 'Tantièmes Eau': '0' } });
+  assert.equal(plain.dossier.register.holders[1].grammaticalForm, 'singular');
+  assert.equal(plain.dossier.register.holders[1].mailName, '');
+  rows[1].grammaticalForm = 'legal';
+  assert.equal(applyRestrictedEdit(d, rows, null).ok, false);
 });

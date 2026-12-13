@@ -92,8 +92,8 @@ export function holderDocuments(dossier, holderId, source = liasseSource(dossier
   const suffix = s.volunteer ? 'syndic bénévole' : 'syndic';
   return {
     draft: source.draft,
-    holder: { id: holder.id, name: holder.name },
-    recipient: [holder.name, ...(own.length ? own : defaultLines)],
+    holder: { id: holder.id, name: holder.name, formalName: holder.mailName || holder.name, grammaticalForm: holder.grammaticalForm ?? 'singular' },
+    recipient: [holder.mailName || holder.name, ...(own.length ? own : defaultLines)],
     lots: [...holder.lots],
     shares,
     // Building as notified (address falls back to the default postal address); one entry per line.

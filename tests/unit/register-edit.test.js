@@ -15,7 +15,7 @@ function dossierWith(csv = `${HEAD}\nDupont;1,2;100;10\nMartin;3;200;0\nDurand;4
 test('draftRows gives editable text rows keeping ids; emptyRow has zero weights', () => {
   const d = dossierWith();
   const rows = draftRows(d.register);
-  assert.deepEqual(rows[0], { id: 'h1', name: 'Dupont', lots: '1,2', address: '', comment: '', weights: { 'Tantièmes Généraux': '100', 'Tantièmes Ascenseur': '10' } });
+  assert.deepEqual(rows[0], { id: 'h1', name: 'Dupont', grammaticalForm: 'singular', lots: '1,2', mailName: '', address: '', comment: '', weights: { 'Tantièmes Généraux': '100', 'Tantièmes Ascenseur': '10' } });
   assert.deepEqual(emptyRow(d.register.keys).weights, { 'Tantièmes Généraux': '0', 'Tantièmes Ascenseur': '0' });
   assert.equal(emptyRow(d.register.keys).id, null);
 });
@@ -169,4 +169,18 @@ test('applyRegisterEdit without removals keeps linked data and drops a stale bal
   const added = [...draftRows(d.register), { ...emptyRow(d.register.keys), name: 'Z', lots: '9' }];
   const r2 = validateRegisterEdit(d, added);
   assert.equal(applyRegisterEdit(d, r2.register, r2.removedIds).ballotDraft, null);
+});
+
+test('99: free edit carries grammaticalForm and mailName, rejects unknown forms', () => {
+  const d = dossierWith();
+  const rows = draftRows(d.register);
+  rows[0].grammaticalForm = 'plural';
+  rows[0].mailName = '  M. et Mme Dupont ';
+  const r = validateRegisterEdit(d, rows);
+  assert.equal(r.ok, true, JSON.stringify(r.errors));
+  assert.equal(r.register.holders[0].grammaticalForm, 'plural');
+  assert.equal(r.register.holders[0].mailName, 'M. et Mme Dupont');
+  assert.equal(emptyRow(d.register.keys).grammaticalForm, 'singular');
+  rows[0].grammaticalForm = 'other';
+  assert.equal(validateRegisterEdit(d, rows).ok, false);
 });
