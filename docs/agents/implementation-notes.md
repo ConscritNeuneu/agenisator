@@ -577,6 +577,15 @@ import that resets the preparation clear `notifications` (both previews list it)
 entry (listed in `deletionEffects`); a split keeps the original's entry and gives the new holder none.
 Tests: `tests/unit/notification-record.test.js`, `tests/e2e/notification.test.js`.
 
+**Long letters (ticket 117).** `tests/e2e/printouts-pagination-notification.test.js` prints all 12 letters of
+the printouts fixture plus 45 extra information points (agenda republished so they are in the notified
+agenda) and checks with `pdftotext` / `pdfinfo`: each letter starts on a new page with no blank page, the
+formal block's heading is never the last line of a page apart from its content, and the closing and the
+signature share the last page. Print CSS (scoped to `body[data-print-preview="notification"]`): the heading,
+lead-in and list of concerned points sit in `.notification-formal-lead` (`break-inside: avoid`); the
+art. 42 quotation and the other formal paragraphs do not split. Firefox ignores `break-after: avoid`
+between that block and the next paragraph, so the list can end a page with the art. 42 text on the next.
+
 ## Screen styling
 
 **Visual foundation (ticket 93, epic #89).** `src/style.css` starts with a

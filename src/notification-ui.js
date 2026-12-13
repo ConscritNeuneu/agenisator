@@ -45,9 +45,10 @@ export function renderNotification(target, docs) {
     const list = el('ul', 'notification-concerned');
     for (const t of c.formal.concerned) list.append(el('li', '', t));
     const box = el('div', 'notification-formal');
+    const lead = el('div', 'notification-formal-lead');
+    lead.append(el('h2', 'liasse-convocation-heading', c.formal.heading), el('p', 'liasse-convocation-para', c.formal.intro), list);
     box.append(
-      el('h2', 'liasse-convocation-heading', c.formal.heading),
-      el('p', 'liasse-convocation-para', c.formal.intro), list,
+      lead,
       el('p', 'liasse-convocation-para', c.formal.reproduction),
       ...c.formal.paragraphs.map((t) => el('blockquote', 'notification-art42', t)),
       el('p', 'liasse-convocation-para', c.formal.enclosure),
