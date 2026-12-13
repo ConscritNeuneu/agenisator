@@ -177,7 +177,7 @@ test('validateDossier accepts old JSON without comment and keeps comments in a r
 
 test('empty register exports a header-only template; importing it is refused as no-holders', () => {
   const out = exportRegisterCsv(createEmptyRegister()).replace(/^﻿/, '');
-  assert.equal(out.trim().replaceAll('"', ''), 'Nom du copropriétaire;Pluriel;Numéro des lots;Nom pour courrier;Adresse;Commentaire;Tantièmes Généraux');
+  assert.equal(out.trim().replaceAll('"', ''), 'Nom du copropriétaire;Pluriel;Numéro des lots;Nom pour courrier;Adresse;Courriel;Mode de notification;Date du choix;Commentaire;Tantièmes Généraux');
   const r = parseRegisterCsv(out);
   assert.equal(r.ok, false);
   assert.equal(r.errors[0].code, 'no-holders');
@@ -299,7 +299,7 @@ test('99: CSV without, with one of, or with both new columns imports', () => {
   assert.equal(mail.register.holders[0].address, '1 rue X\n75000 Ville');
   const both = parseRegisterCsv(`Nom du copropriétaire;Pluriel;Numéro des lots;Nom pour courrier;Adresse;Commentaire;${G99}\nA;t;1;SCI A;;note;10\n`);
   assert.equal(both.ok, true, JSON.stringify(both.errors));
-  assert.deepEqual(both.register.holders[0], { id: 'h1', name: 'A', grammaticalForm: 'plural', lots: ['1'], mailName: 'SCI A', address: '', comment: 'note', weights: { [G99]: 10 } });
+  assert.deepEqual(both.register.holders[0], { id: 'h1', name: 'A', grammaticalForm: 'plural', lots: ['1'], mailName: 'SCI A', address: '', email: '', notificationChannel: 'lre', choiceDate: '', comment: 'note', weights: { [G99]: 10 } });
 });
 
 test('99: bad Pluriel value names row and column; misplaced columns name the column letter', () => {
@@ -324,7 +324,7 @@ test('99: export writes both columns and round-trips; old data gets defaults; un
   const first = parseRegisterCsv(csv);
   const out = exportRegisterCsv(first.register);
   const plain = out.replaceAll('"', '');
-  assert.match(plain, /Nom du copropriétaire;Pluriel;Numéro des lots;Nom pour courrier;Adresse;Commentaire/);
+  assert.match(plain, /Nom du copropriétaire;Pluriel;Numéro des lots;Nom pour courrier;Adresse;Courriel;Mode de notification;Date du choix;Commentaire/);
   assert.match(plain, /\r?\nA;t;1;M\. et Mme A;/);
   const again = parseRegisterCsv(out);
   assert.equal(again.ok, true, JSON.stringify(again.errors));
@@ -339,4 +339,54 @@ test('99: export writes both columns and round-trips; old data gets defaults; un
   // JSON round trip keeps both fields.
   const j = validateRegister(JSON.parse(JSON.stringify(first.register)));
   assert.deepEqual(j.register, first.register);
+});
+
+// Ticket 113: « Courriel », « Mode de notification », « Date du choix ».
+test('113: CSV notification columns are optional, parsed and exported', () => {
+  const plain = parseRegisterCsv(`Nom du copropriétaire;Numéro des lots;${G99}\nA;1;10\n`);
+  assert.deepEqual([plain.register.holders[0].email, plain.register.holders[0].notificationChannel, plain.register.holders[0].choiceDate], ['', 'lre', '']);
+  const head = `Nom du copropriétaire;Numéro des lots;Adresse;Courriel;Mode de notification;Date du choix;Commentaire;${G99}`;
+  const r = parseRegisterCsv(`${head}\nA;1;;a@example.org;lrar;05/03/2026;n;10\nB;2;;;LRE;;;5\nC;3;;;;;;5\n`);
+  assert.equal(r.ok, true, JSON.stringify(r.errors));
+  const [a, b, c] = r.register.holders;
+  assert.deepEqual([a.email, a.notificationChannel, a.choiceDate], ['a@example.org', 'lrar', '2026-03-05']);
+  assert.deepEqual([b.notificationChannel, b.choiceDate], ['lre', '']);
+  assert.equal(c.notificationChannel, 'lre');
+  const out = exportRegisterCsv(r.register);
+  assert.match(out, /Adresse";?"?Courriel";?"?Mode de notification";?"?Date du choix";?"?Commentaire|Adresse;Courriel;Mode de notification;Date du choix;Commentaire/);
+  const again = parseRegisterCsv(out);
+  assert.equal(again.ok, true, JSON.stringify(again.errors));
+  assert.deepEqual(again.register.holders, r.register.holders.map((h, i) => ({ ...h, id: again.register.holders[i].id })));
+  assert.match(out, /05\/03\/2026/);
+  assert.match(out, /LRAR/);
+});
+
+test('113: CSV notification columns report bad values and misplaced headers', () => {
+  const head = `Nom du copropriétaire;Numéro des lots;Mode de notification;Date du choix;${G99}`;
+  const bad = parseRegisterCsv(`${head}\nA;1;fax;;10\nB;2;;31/02/2026;5\n`);
+  assert.equal(bad.ok, false);
+  assert.ok(bad.errors.some((e) => e.row === 2 && e.column === 'Mode de notification'));
+  assert.ok(bad.errors.some((e) => e.row === 3 && e.column === 'Date du choix'));
+  const mis = parseRegisterCsv(`Nom du copropriétaire;Numéro des lots;Commentaire;Courriel;${G99}\nA;1;;;10\n`);
+  assert.equal(mis.ok, false);
+  assert.ok(mis.errors.some((e) => e.code === 'bad-header'));
+});
+
+test('113: validateRegister defaults old data and rejects wrong types', () => {
+  const base = { id: 'h1', name: 'A', lots: ['1'], weights: { [G99]: 1 } };
+  const ok = validateRegister({ keys: [G99], holders: [base] });
+  assert.deepEqual([ok.register.holders[0].email, ok.register.holders[0].notificationChannel, ok.register.holders[0].choiceDate], ['', 'lre', '']);
+  for (const bad of [{ email: 3 }, { notificationChannel: 'fax' }, { choiceDate: '05/03/2026' }, { choiceDate: 5 }]) {
+    const r = validateRegister({ keys: [G99], holders: [{ ...base, ...bad }] });
+    assert.equal(r.ok, false);
+    assert.match(r.errors[0], /Copropriétaire h1/);
+  }
+});
+
+test('113: dossier validation accepts old holders and rejects a bad channel', () => {
+  const d = createEmptyDossier();
+  d.register = { keys: [G99], holders: [{ id: 'h1', name: 'A', lots: ['1'], weights: { [G99]: 1 } }] };
+  assert.equal(validateDossier(d).ok, true);
+  d.register.holders[0].notificationChannel = 'fax';
+  assert.equal(validateDossier(d).ok, false);
 });

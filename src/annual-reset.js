@@ -72,6 +72,7 @@ export function previewAnnualReset(dossier) {
     'Syndic : nom, courriel, adresse, mention « bénévole », ville d\'envoi.',
     'Mentions légales et texte de clôture du procès-verbal, propres à l\'immeuble.',
     `Registre de vote : ${plural(holders.length, 'copropriétaire', 'copropriétaires')} (à relire avant usage).`,
+    'Registre : courriel, mode de notification et date du choix de chaque copropriétaire.',
     `${plural(next.resolutions.items.length, 'résolution récurrente conservée', 'résolutions récurrentes conservées')}, avec leur ordre, leurs groupes, leur règle et leur clé ; toutes repassent en brouillon.`,
     ...(sectionsOf(next.resolutions).length ? [`${plural(sectionsOf(next.resolutions).length, 'intertitre conservé', 'intertitres conservés')} de l'ordre du jour.`] : []),
   ];

@@ -1,16 +1,17 @@
 // Editing the voting register by hand before notification. Pure, no DOM, no storage.
 // Rows are plain strings as typed in the modal; tantièmes keys (columns) are never changed here.
-import { DEFAULT_GRAMMATICAL_FORM, GENERAL_KEY, GRAMMATICAL_FORMS, MAX_WEIGHT, validateRegister } from './register.js';
+import { DEFAULT_CHANNEL, DEFAULT_GRAMMATICAL_FORM, GENERAL_KEY, GRAMMATICAL_FORMS, MAX_WEIGHT, validateRegister } from './register.js';
 
 export function draftRows(register) {
   return register.holders.map((h) => ({
-    id: h.id, name: h.name, grammaticalForm: h.grammaticalForm ?? DEFAULT_GRAMMATICAL_FORM, lots: h.lots.join(','), mailName: h.mailName ?? '', address: h.address ?? '', comment: h.comment ?? '',
+    id: h.id, name: h.name, grammaticalForm: h.grammaticalForm ?? DEFAULT_GRAMMATICAL_FORM, lots: h.lots.join(','), mailName: h.mailName ?? '', address: h.address ?? '',
+    email: h.email ?? '', notificationChannel: h.notificationChannel ?? DEFAULT_CHANNEL, choiceDate: h.choiceDate ?? '', comment: h.comment ?? '',
     weights: Object.fromEntries(register.keys.map((k) => [k, String(h.weights[k])])),
   }));
 }
 
 export function emptyRow(keys) {
-  return { id: null, name: '', grammaticalForm: DEFAULT_GRAMMATICAL_FORM, lots: '', mailName: '', address: '', comment: '', weights: Object.fromEntries(keys.map((k) => [k, '0'])) };
+  return { id: null, name: '', grammaticalForm: DEFAULT_GRAMMATICAL_FORM, lots: '', mailName: '', address: '', email: '', notificationChannel: DEFAULT_CHANNEL, choiceDate: '', comment: '', weights: Object.fromEntries(keys.map((k) => [k, '0'])) };
 }
 
 // Total per key of the typed rows; weights that are not valid integers count as 0.
@@ -78,7 +79,8 @@ export function validateRegisterEdit(dossier, rows) {
     const grammaticalForm = row.grammaticalForm ?? DEFAULT_GRAMMATICAL_FORM;
     if (!GRAMMATICAL_FORMS.includes(grammaticalForm)) err(`forme grammaticale invalide (valeurs permises : ${GRAMMATICAL_FORMS.join(', ')}).`);
     const mailName = String(row.mailName ?? '').trim();
-    holders.push({ id, name, grammaticalForm, lots: lots.slice(), mailName, address, comment: String(row.comment ?? '').trim(), weights });
+    holders.push({ id, name, grammaticalForm, lots: lots.slice(), mailName, address, email: String(row.email ?? '').trim(),
+      notificationChannel: row.notificationChannel ?? DEFAULT_CHANNEL, choiceDate: row.choiceDate ?? '', comment: String(row.comment ?? '').trim(), weights });
   });
   const removedIds = current.holders.filter((h) => !kept.includes(h.id)).map((h) => h.id);
   for (const id of removedIds) {

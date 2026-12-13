@@ -1,5 +1,7 @@
 // Register import preview, view and CSV export. Logic lives in register.js.
-import { parseRegisterCsv, exportRegisterCsv, applyRegister, replacementEffects } from './register.js';
+import { parseRegisterCsv, exportRegisterCsv, applyRegister, replacementEffects, channelDisplay } from './register.js';
+import { bindFrDateTime } from './datetime-input.js';
+import { formatFrDate } from './util.js';
 import { draftRows, emptyRow, editTotals, validateRegisterEdit, deletionEffects, applyRegisterEdit } from './register-edit.js';
 import { restrictedDraft, applyRestrictedEdit, splitPreview } from './register-restricted.js';
 import { createDialog } from './dialog.js';
@@ -25,14 +27,14 @@ export function initRegisterUi(ctx) {
     table.hidden = reg.holders.length === 0;
     if (!reg.holders.length) return;
     const head = table.createTHead().insertRow();
-    for (const h of ['Nom du copropriétaire', 'Pluriel', 'Numéro des lots', 'Nom pour courrier', 'Adresse', 'Commentaire', ...reg.keys]) {
+    for (const h of ['Nom du copropriétaire', 'Pluriel', 'Numéro des lots', 'Nom pour courrier', 'Adresse', 'Courriel', 'Mode de notification', 'Date du choix', 'Commentaire', ...reg.keys]) {
       const th = document.createElement('th'); th.textContent = h; if (reg.keys.includes(h)) th.className = 'num'; head.appendChild(th);
     }
     const body = table.createTBody();
     for (const h of reg.holders) {
       const tr = body.insertRow();
       tr.dataset.holderId = h.id;
-      for (const v of [h.name, h.grammaticalForm === 'plural' ? 'oui' : '', h.lots.join(','), h.mailName ?? '', h.address ?? '', h.comment ?? '']) {
+      for (const v of [h.name, h.grammaticalForm === 'plural' ? 'oui' : '', h.lots.join(','), h.mailName ?? '', h.address ?? '', h.email ?? '', channelDisplay(h), formatFrDate(h.choiceDate), h.comment ?? '']) {
         tr.insertCell().textContent = v; // textContent: formula-like text stays literal
       }
       for (const k of reg.keys) {
@@ -46,6 +48,23 @@ export function initRegisterUi(ctx) {
   // Hand editing of the register, before notification only (tantièmes keys stay CSV-only).
   const dialog = createDialog({ id: 'register-edit-dialog', className: 'register-edit-dialog' });
   const make = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+
+  // Notification controls shared by the three editors (ticket 113).
+  const channelSelect = (value, onChange) => {
+    const sel = make('select', { className: 're-channel' }, make('option', { value: 'lre', textContent: 'LRE' }), make('option', { value: 'lrar', textContent: 'LRAR' }));
+    sel.value = value;
+    sel.addEventListener('change', () => onChange(sel.value));
+    return sel;
+  };
+  const dateInput = (value, onChange) => {
+    const inp = make('input', { type: 'text', className: 're-choicedate' });
+    bindFrDateTime(inp, 'date');
+    inp.value = value;
+    inp.addEventListener('input', () => onChange(inp.value));
+    inp.addEventListener('blur', () => onChange(inp.value));
+    return inp;
+  };
+  const NOTIF_HEADS = ['Courriel', 'Mode de notification', 'Date du choix'];
 
   const EDIT_NOTES = {
     notified: 'L\'ordre du jour est notifié : seuls le nom, l\'adresse et la scission d\'un copropriétaire (vente de lots) sont possibles ici ; pour le reste, importez un CSV (la préparation sera réinitialisée).',
@@ -104,6 +123,12 @@ export function initRegisterUi(ctx) {
       plural.addEventListener('change', () => { split.grammaticalForm = plural.checked ? 'plural' : 'singular'; });
       const mailName = make('input', { type: 'text', className: 're-split-mailname', value: split.mailName });
       mailName.addEventListener('input', () => { split.mailName = mailName.value; });
+      const email = make('input', { type: 'text', className: 're-split-email', value: split.email });
+      email.addEventListener('input', () => { split.email = email.value; });
+      const channel = channelSelect(split.notificationChannel, (v) => { split.notificationChannel = v; });
+      channel.classList.add('re-split-channel');
+      const choice = dateInput(split.choiceDate, (v) => { split.choiceDate = v; });
+      choice.classList.add('re-split-choicedate');
       const address = make('textarea', { className: 're-split-address', rows: 2, value: split.address });
       address.addEventListener('input', () => { split.address = address.value; });
       const weightFields = keys.map((k) => {
@@ -117,7 +142,7 @@ export function initRegisterUi(ctx) {
         make('h3', { textContent: `Scinder ${holder.name} (vente de lots)` }),
         make('p', { textContent: 'Lots cédés au nouveau copropriétaire (pas tous) :' }),
         make('div', {}, ...lotBoxes),
-        field('Nom du nouveau copropriétaire', name), field('Pluriel', plural), field('Nom pour courrier', mailName), field('Adresse', address),
+        field('Nom du nouveau copropriétaire', name), field('Pluriel', plural), field('Nom pour courrier', mailName), field('Adresse', address), field('Courriel', email), field('Mode de notification', channel), field('Date du choix', choice),
         make('p', { textContent: 'Tantièmes cédés par clé : le copropriétaire d\'origine garde le reste. Les formulaires, présences, mandats et le lien conseil syndical restent au copropriétaire d\'origine.' }),
         ...weightFields, preview, drop,
       );
@@ -141,9 +166,16 @@ export function initRegisterUi(ctx) {
         const mail = make('input', { type: 'text', className: 're-mailname', value: rows[i].mailName });
         mail.setAttribute('aria-label', `Nom pour courrier (ligne ${i + 1})`);
         mail.addEventListener('input', () => { rows[i].mailName = mail.value; });
-        tr.append(make('td', {}, name), make('td', {}, plural), text(h.lots.join(',')), make('td', {}, mail), make('td', {}, addr));
+        const em = make('input', { type: 'text', className: 're-email', value: rows[i].email });
+        em.setAttribute('aria-label', `Courriel (ligne ${i + 1})`);
+        em.addEventListener('input', () => { rows[i].email = em.value; });
+        const ch = channelSelect(rows[i].notificationChannel, (v) => { rows[i].notificationChannel = v; });
+        ch.setAttribute('aria-label', `Mode de notification (ligne ${i + 1})`);
+        const cd = dateInput(rows[i].choiceDate, (v) => { rows[i].choiceDate = v; });
+        cd.setAttribute('aria-label', `Date du choix (ligne ${i + 1})`);
+        tr.append(make('td', {}, name), make('td', {}, plural), text(h.lots.join(',')), make('td', {}, mail), make('td', {}, addr), make('td', {}, em), make('td', {}, ch), make('td', {}, cd));
       } else {
-        tr.append(text(h.name), text(h.grammaticalForm === 'plural' ? 'oui' : ''), text(h.lots.join(',')), text(h.mailName ?? ''), text(h.address ?? ''));
+        tr.append(text(h.name), text(h.grammaticalForm === 'plural' ? 'oui' : ''), text(h.lots.join(',')), text(h.mailName ?? ''), text(h.address ?? ''), text(h.email ?? ''), text(channelDisplay(h)), text(formatFrDate(h.choiceDate)));
       }
       tr.append(text(h.comment ?? ''), ...keys.map((k) => { const td = text(nf(h.weights[k])); td.className = 'num'; return td; }));
       if (editable) {
@@ -152,7 +184,7 @@ export function initRegisterUi(ctx) {
         b.disabled = h.lots.length < 2;
         b.title = b.disabled ? 'Un seul lot : rien à scinder.' : '';
         b.addEventListener('click', () => {
-          split = { holderId: h.id, lots: new Set(), name: '', grammaticalForm: 'singular', mailName: '', address: '', weights: Object.fromEntries(keys.map((k) => [k, '0'])) };
+          split = { holderId: h.id, lots: new Set(), name: '', grammaticalForm: 'singular', mailName: '', address: '', email: '', notificationChannel: 'lre', choiceDate: '', weights: Object.fromEntries(keys.map((k) => [k, '0'])) };
           renderSplit();
           splitBox.querySelector('.re-split-name')?.focus();
         });
@@ -163,7 +195,7 @@ export function initRegisterUi(ctx) {
 
     save.addEventListener('click', () => {
       errors.replaceChildren();
-      const payload = split ? { holderId: split.holderId, lots: [...split.lots], name: split.name, grammaticalForm: split.grammaticalForm, mailName: split.mailName, address: split.address, weights: split.weights } : null;
+      const payload = split ? { holderId: split.holderId, lots: [...split.lots], name: split.name, grammaticalForm: split.grammaticalForm, mailName: split.mailName, address: split.address, email: split.email, notificationChannel: split.notificationChannel, choiceDate: split.choiceDate, weights: split.weights } : null;
       const result = applyRestrictedEdit(ctx.getDossier(), rows, payload);
       if (!result.ok) { errors.replaceChildren(...result.errors.map((m) => make('p', { textContent: m }))); return; }
       if (!ctx.commit(result.dossier)) { errors.textContent = 'L\'enregistrement a échoué : le registre n\'a pas été modifié.'; return; }
@@ -174,7 +206,7 @@ export function initRegisterUi(ctx) {
     cancel.addEventListener('click', () => dialog.close());
 
     const head = make('thead');
-    head.append(make('tr', {}, ...['Nom du copropriétaire', 'Pluriel', 'Numéro des lots', 'Nom pour courrier', 'Adresse', 'Commentaire', ...keys, ...(editable ? [''] : [])].map((t) => make('th', { textContent: t, className: keys.includes(t) ? 'num' : '' }))));
+    head.append(make('tr', {}, ...['Nom du copropriétaire', 'Pluriel', 'Numéro des lots', 'Nom pour courrier', 'Adresse', ...NOTIF_HEADS, 'Commentaire', ...keys, ...(editable ? [''] : [])].map((t) => make('th', { textContent: t, className: keys.includes(t) ? 'num' : '' }))));
     dialog.body.replaceChildren(
       make('p', { className: 're-restricted-note', textContent: EDIT_NOTES[phase] }),
       make('div', { className: 're-scroll' }, make('table', { className: 're-table' }, head, tbody)),
@@ -224,6 +256,17 @@ export function initRegisterUi(ctx) {
           cell(bind(make('input', { type: 'text', className: 're-lots', value: row.lots }), (v) => { row.lots = v; }, 'Numéro des lots')),
           cell(bind(make('input', { type: 'text', className: 're-mailname', value: row.mailName }), (v) => { row.mailName = v; }, 'Nom pour courrier')),
           cell(bind(make('textarea', { className: 're-address', rows: 2, value: row.address }), (v) => { row.address = v; }, 'Adresse')),
+          cell(bind(make('input', { type: 'text', className: 're-email', value: row.email }), (v) => { row.email = v; }, 'Courriel')),
+          cell((() => {
+            const sel = channelSelect(row.notificationChannel, (v) => { row.notificationChannel = v; confirmBox.hidden = true; });
+            sel.setAttribute('aria-label', `Mode de notification (ligne ${i + 1})`);
+            return sel;
+          })()),
+          cell((() => {
+            const inp = dateInput(row.choiceDate, (v) => { row.choiceDate = v; confirmBox.hidden = true; });
+            inp.setAttribute('aria-label', `Date du choix (ligne ${i + 1})`);
+            return inp;
+          })()),
           cell(bind(make('input', { type: 'text', className: 're-comment', value: row.comment }), (v) => { row.comment = v; }, 'Commentaire')),
           ...keys.map((k, j) => cell(bind(make('input', { type: 'text', inputMode: 'numeric', className: 're-weight', value: row.weights[k] }), (v) => { row.weights[k] = v; }, k))),
         );
@@ -272,7 +315,7 @@ export function initRegisterUi(ctx) {
     add.addEventListener('click', () => { rows.push(emptyRow(keys)); confirmBox.hidden = true; renderRows(true); });
 
     const head = make('thead');
-    head.append(make('tr', {}, ...['Nom du copropriétaire', 'Pluriel', 'Numéro des lots', 'Nom pour courrier', 'Adresse', 'Commentaire', ...keys, ''].map((t) => make('th', { textContent: t }))));
+    head.append(make('tr', {}, ...['Nom du copropriétaire', 'Pluriel', 'Numéro des lots', 'Nom pour courrier', 'Adresse', ...NOTIF_HEADS, 'Commentaire', ...keys, ''].map((t) => make('th', { textContent: t }))));
     dialog.body.replaceChildren(
       make('p', { textContent: 'Lots séparés par des virgules. Les clés de tantièmes ne se modifient que par l\'import CSV.' }),
       make('div', { className: 're-scroll' }, make('table', { className: 're-table' }, head, tbody)),
