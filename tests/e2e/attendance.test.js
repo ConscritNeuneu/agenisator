@@ -152,3 +152,22 @@ test('mandate flags have accessible help and a legend stating they change no cou
   // the note is outside the collapsed details, so always visible
   assert.equal(await ff.run('return !!document.querySelector("#attendance-flags-note").closest("details")'), false);
 });
+
+test('attendance summary and weights are grouped by thousands and right-aligned with tabular figures', async () => {
+  const csv = 'Nom du copropriétaire;Numéro des lots;Tantièmes Généraux\nAlpha;1;1500\nBeta;2;4200\nGamma;3;300\n';
+  const p = path.join(tmp, 'big.csv'); fs.writeFileSync(p, csv);
+  await ff.sendKeys('#register-file', p);
+  await wait();
+  await ff.click('#register-confirm');
+  await choose('tr[data-holder="h1"] .att-status', 'present');
+  await choose('tr[data-holder="h2"] .att-status', 'present');
+  const totals = await ff.text('#attendance-totals');
+  assert.match(totals, /Participants à l'ouverture : 2 copropriétaire\(s\) ; Tantièmes Généraux 5 700/);
+  assert.match(totals, /Total : 3 copropriétaire\(s\) ; Tantièmes Généraux 6 000/);
+  assert.doesNotMatch(totals, /\d{4}/);
+  assert.match(await ff.text('tr[data-holder="h2"] td.num'), /^4 200$/);
+  const style = await ff.run('const s = getComputedStyle(document.querySelector("#attendance-table td.num")); return [s.textAlign, s.fontVariantNumeric];');
+  assert.equal(style[0], 'right');
+  assert.match(style[1], /tabular-nums/);
+  assert.match(await ff.text('#register-table'), /4 200/);
+});

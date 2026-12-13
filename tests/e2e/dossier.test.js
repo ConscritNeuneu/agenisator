@@ -135,7 +135,7 @@ test('dossier workflow: register, resolutions, publication, correspondence, atte
   await choose('tr[data-holder="h10"] .att-status', 'represented');
   await choose('tr[data-holder="h10"] .att-proxy', 'h2');
   await setInput('#attendance-allocator', 'Mme Hôte');
-  assert.match(await ff.text('#attendance-totals'), /Participants à l'ouverture : 8 copropriétaire\(s\) ; Tantièmes Généraux 1900/);
+  assert.match(await ff.text('#attendance-totals'), /Participants à l'ouverture : 8 copropriétaire\(s\) ; Tantièmes Généraux 1\u202f900/);
 
   // Ballots before the arrival
   await vote('r1');

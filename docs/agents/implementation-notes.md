@@ -150,6 +150,12 @@ preparation) can change the register. Pure logic in `src/register-restricted.js`
 `src/register-ui.js`. Tests: `tests/unit/register-restricted.test.js`,
 `tests/e2e/register-edit.test.js`. (Ticket 70, epic #65.)
 
+### Number formatting on screen (ticket 94)
+
+- `nf()` in `src/vote-wording.js` is the only helper: `Intl` fr-FR grouping with a narrow no-break space (U+202F), « 5 336 ». Use it for every tantième or owner count rendered on screen: attendance table and summary, register preview/table/edit dialogs (totals, split preview), ballot dialog (weights column, calculation lines, history, recorded-ballot text), register replacement effects and annual-reset preview counts.
+- Numeric table cells and headers carry the class `num` (right-aligned, `tabular-nums`, one commented block at the end of `style.css`). Editable inputs (`.re-weight`, split weights) keep raw digits so typing and parsing are unaffected.
+- Unchanged on purpose: CSV export, JSON backup, `describeEvent` (feeds the PV, so a printout), printouts and error messages that echo raw user input. Tests: `tests/unit/number-format.test.js`, and the attendance summary check in `tests/e2e/attendance.test.js`.
+
 ## Preparation and publication
 
 **Standard resolution models.** The "Générer les résolutions types manquantes"
