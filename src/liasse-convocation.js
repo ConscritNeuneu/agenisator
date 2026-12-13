@@ -72,6 +72,9 @@ export function majorityRecap() {
   });
 }
 
+// Closing formula, shared with the post-AG letters (src/notification-wording.js).
+export const CLOSING = 'Nous vous prions de croire, Mesdames, Messieurs, en l\'assurance de nos sentiments dévoués.';
+
 // Plain content of the whole letter. `null` fields are omitted by the renderer.
 export function convocationContent(docs) {
   const m = docs.meeting;
@@ -110,7 +113,7 @@ export function convocationContent(docs) {
       rows: majorityRecap(),
     },
     art10: { heading: 'Rappel de l\'article 10 du décret du 17 mars 1967', paragraphs: ART10_TEXT },
-    closing: 'Nous vous prions de croire, Mesdames, Messieurs, en l\'assurance de nos sentiments dévoués.',
+    closing: CLOSING,
     signature: docs.signature,
   };
 }

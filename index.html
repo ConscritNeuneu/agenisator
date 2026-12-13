@@ -237,6 +237,23 @@
     <div class="pv-page"></div>
   </section>
 
+  <section id="notification-section" data-views="apres-ag">
+    <h2>Liasse de notification</h2>
+    <p class="notification-note">Une lettre par copropriétaire, établie à partir des votes enregistrés. Le procès-verbal signé est joint à la main aux lettres de notification formelle ; l'application n'envoie rien.</p>
+    <label>Copropriétaire <select class="notification-holder-select"></select></label>
+    <button class="notification-print-one" type="button">Imprimer la lettre de ce copropriétaire</button>
+    <button class="notification-print-all" type="button">Imprimer toutes les lettres</button>
+  </section>
+
+  <section id="notification-preview" data-views="apres-ag" hidden>
+    <div class="agenda-actions">
+      <button class="notification-print" type="button">Imprimer</button>
+      <button class="notification-close" type="button">Fermer l'aperçu</button>
+    </div>
+    <p class="notification-help"></p>
+    <div class="notification-page liasse-fonts"></div>
+  </section>
+
   <section id="backup-section" data-views="sauvegarde">
     <h2>Sauvegarde</h2>
     <button id="export-button" class="btn-primary" type="button">Exporter le dossier (JSON)</button>

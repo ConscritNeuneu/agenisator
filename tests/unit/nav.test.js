@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { VIEWS, DEFAULT_VIEW, viewFromHash, isShownIn, viewLabel } from '../../src/nav.js';
 
 test('menu entries in the agreed order with French labels', () => {
-  assert.deepEqual(VIEWS.map((v) => v.label), ['Immeuble', 'Préparation', "Avant l'AG", 'Assemblée générale', 'Sauvegarde']);
-  assert.deepEqual(VIEWS.map((v) => v.id), ['immeuble', 'preparation', 'avant-ag', 'assemblee', 'sauvegarde']);
+  assert.deepEqual(VIEWS.map((v) => v.label), ['Immeuble', 'Préparation', "Avant l'AG", 'Assemblée générale', "Après l'AG", 'Sauvegarde']);
+  assert.deepEqual(VIEWS.map((v) => v.id), ['immeuble', 'preparation', 'avant-ag', 'assemblee', 'apres-ag', 'sauvegarde']);
 });
 
 test('default view is preparation, for an empty or unknown hash', () => {
