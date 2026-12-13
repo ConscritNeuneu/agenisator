@@ -197,5 +197,7 @@ test('attendance table stays inside its card with 4 tantième keys and a represe
     }
     return { out, tableRight: document.querySelector('#attendance-table').getBoundingClientRect().right, right, scrolls };`);
   assert.deepEqual(overflow.out, [], JSON.stringify(overflow));
+  // At 4 keys the table should fit without relying on the scroll safety net, so Mandataire stays on screen.
+  assert.ok(overflow.tableRight <= overflow.right + 0.5, JSON.stringify(overflow));
   assert.ok(await ff.isVisible('tr[data-holder="h2"] .att-flag-unusual'));
 });
