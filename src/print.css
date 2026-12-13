@@ -229,4 +229,8 @@
   body[data-print-preview="notification"] .agenda-actions, body[data-print-preview="notification"] .notification-help { display: none; }
   body[data-print-preview="notification"] .notification-letter { break-before: page; font-size: 10.5pt; line-height: 1.3; }
   body[data-print-preview="notification"] .notification-letter:first-child { break-before: auto; }
+  /* Long letters: the formal heading, its lead-in and the list of points stay on one page. */
+  body[data-print-preview="notification"] .notification-formal-lead { break-inside: avoid; }
+  body[data-print-preview="notification"] .notification-formal > p { break-inside: avoid; orphans: 3; widows: 3; }
+  body[data-print-preview="notification"] .notification-art42 { break-inside: avoid; }
 }
