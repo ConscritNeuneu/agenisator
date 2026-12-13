@@ -375,7 +375,7 @@ function init() {
     printButton: $('agenda-print'), getDossier: () => dossier,
   });
   liasseView = mountLiasse({ section: $('liasse-section'), container: $('liasse-preview'), getDossier: () => dossier });
-  notificationView = mountNotifications({ section: $('notification-section'), container: $('notification-preview'), getDossier: () => dossier });
+  notificationView = mountNotifications({ section: $('notification-section'), container: $('notification-preview'), getDossier: () => dossier, commit: (next) => persist(next) });
   publicationUi = initPublicationUi({
     container: $('publication-section'), getDossier: () => dossier,
     commit: (next) => { const ok = persist(next); registerUi.refresh(); return ok; }, showAgenda: (agenda) => agendaView.show(agenda, 'notified'),

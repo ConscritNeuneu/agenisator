@@ -7,6 +7,7 @@ import { createEmptyCorrespondence } from './correspondence.js';
 import { createEmptyPublications } from './publications.js';
 import { createEmptyMinutes } from './minutes.js';
 import { createEmptyCouncil } from './council.js';
+import { createEmptyNotifications } from './notification-record.js';
 import { nf } from './vote-wording.js';
 
 export function applyAnnualReset(dossier) {
@@ -24,6 +25,7 @@ export function applyAnnualReset(dossier) {
     ballotDraft: null,
     correspondence: createEmptyCorrespondence(),
     council: createEmptyCouncil(),
+    notifications: createEmptyNotifications(),
     // Meeting-specific minutes fields are cleared; the legal remarks and closing wording are building-specific.
     minutes: { ...createEmptyMinutes(), legalRemarks: d.minutes.legalRemarks, openingText: d.minutes.openingText, closingText: d.minutes.closingText },
     registerReviewPending: true,
@@ -62,6 +64,7 @@ export function previewAnnualReset(dossier) {
     dossier.publications.notified ? "L'ordre du jour notifié." : "Aucun ordre du jour notifié.",
     `${plural(ballots, 'scrutin ou enregistrement de vote', 'scrutins ou enregistrements de vote')} (résultats, corrections, ajustements manuels, décisions sans vote).`,
     `${plural(count(dossier.correspondence.forms), 'formulaire de correspondance', 'formulaires de correspondance')} et leurs traitements.`,
+    `${plural(Object.keys(dossier.notifications ?? {}).length, 'date de notification ou notification formelle forcée', 'dates de notification ou notifications formelles forcées')} (tableau « Après l\'AG »).`,
     `Présences, mandats et ${plural(count(dossier.attendance.events), 'événement de présence', 'événements de présence')}.`,
     `${plural(count(dossier.council.candidates), 'candidat au conseil syndical', 'candidats au conseil syndical')}.`,
     'Rôles du bureau, réserves, incidents et notes du procès-verbal (à l\'exception des mentions légales et du texte de clôture).',

@@ -115,3 +115,91 @@ test('the notification preview is the only open preview', async () => {
   assert.equal(await ff.run('return document.body.dataset.printPreview'), 'liasse');
   assert.equal(await ff.run('return document.getElementById("notification-preview").hidden'), true);
 });
+
+// Notification table (ticket 116).
+const stored = async () => JSON.parse(await ff.run('return localStorage.getItem("agenisator.dossier")'));
+const row = (id) => `tr[data-holder="${id}"]`;
+const today = () => ff.run(`const n = new Date(); const p = (x) => String(x).padStart(2, '0'); return n.getFullYear() + '-' + p(n.getMonth() + 1) + '-' + p(n.getDate())`);
+const frToday = async () => { const [y, m, d] = (await today()).split('-'); return `${d}/${m}/${y}`; };
+
+test('the table lists every holder with e-mail, channel and letter type; opening a preview records nothing', async () => {
+  const d = seed();
+  d.register.holders[3].email = 'copro4@example.org';
+  d.register.holders[3].notificationChannel = 'lrar';
+  d.register.holders[3].choiceDate = '2026-01-05';
+  await load(d);
+  assert.equal(await ff.run('return document.querySelectorAll(".notification-rows tr").length'), 5);
+  assert.match(await ff.text(`${row('h4')} .notification-cell-email`), /copro4@example.org/);
+  assert.equal(await ff.text(`${row('h4')} .notification-cell-channel`), 'LRAR');
+  assert.equal(await ff.text(`${row('h1')} .notification-cell-channel`), 'LRE (par défaut)');
+  assert.equal(await ff.text(`${row('h4')} .notification-cell-kind`), 'Notification formelle');
+  assert.equal(await ff.text(`${row('h1')} .notification-cell-kind`), "Lettre d'information");
+  await ff.click(`${row('h4')} .notification-row-print`);
+  assert.equal(await ff.isVisible('#notification-preview'), true);
+  assert.deepEqual((await stored()).notifications ?? {}, {});
+});
+
+test('first print fills empty dates only for the previewed holders; a reprint keeps them', async () => {
+  await load(seed());
+  await ff.run('document.querySelector(".notification-holder-select").value = "h4"');
+  await ff.click('.notification-print-one');
+  await ff.run('window.dispatchEvent(new Event("beforeprint"))');
+  const t = await today();
+  let n = (await stored()).notifications;
+  assert.equal(n.h4.notifiedOn, t);
+  assert.equal(n.h1, undefined);
+  assert.equal(await ff.value(`${row('h4')} .notification-date`), t);
+  await ff.run('const i = document.querySelector("tr[data-holder=h4] .notification-date"); i.value = "2026-03-15"; i.dispatchEvent(new Event("change", { bubbles: true }))');
+  await ff.run('window.dispatchEvent(new Event("beforeprint"))');
+  assert.equal((await stored()).notifications.h4.notifiedOn, '2026-03-15');
+  await ff.click('.notification-close');
+  await ff.run('window.dispatchEvent(new Event("beforeprint"))');
+  await ff.click('.notification-print-all');
+  await ff.run('window.dispatchEvent(new Event("beforeprint"))');
+  n = (await stored()).notifications;
+  assert.equal(n.h4.notifiedOn, '2026-03-15');
+  assert.equal(n.h1.notifiedOn, t);
+});
+
+test('« Aujourd\'hui », manual French date and clearing', async () => {
+  await load(seed());
+  await ff.click(`${row('h2')} .notification-today`);
+  assert.equal((await stored()).notifications.h2.notifiedOn, await today());
+  assert.equal(await ff.run('return document.querySelector("tr[data-holder=h2] .notification-date").value'), await today());
+  await ff.type(`${row('h2')} .notification-date`, '05/04/2026');
+  await ff.click(`${row('h1')} .notification-cell-name`);
+  assert.equal((await stored()).notifications.h2.notifiedOn, '2026-04-05');
+  await ff.sendKeys(`${row('h2')} .notification-date`, '\uE003'.repeat(10));
+  await ff.sendKeys(`${row('h1')} .notification-date`, '');
+  await ff.click(`${row('h1')} .notification-cell-name`);
+  assert.equal((await stored()).notifications?.h2, undefined);
+});
+
+test('the override adds the formal block to a satisfied holder and is kept', async () => {
+  await load(seed());
+  await ff.click(`${row('h1')} .notification-force`);
+  assert.equal((await stored()).notifications.h1.forceFormal, true);
+  assert.equal(await ff.text(`${row('h1')} .notification-cell-kind`), 'Notification formelle');
+  await ff.click(`${row('h1')} .notification-row-print`);
+  assert.match(flat((await pdfPages())[0]), /à peine de déchéance/);
+  await ff.reload();
+  assert.equal(await ff.run('return document.querySelector("tr[data-holder=h1] .notification-force").checked'), true);
+  // Unticking never removes a block the law requires.
+  await ff.click(`${row('h4')} .notification-force`);
+  await ff.click(`${row('h4')} .notification-force`);
+  assert.equal(await ff.text(`${row('h4')} .notification-cell-kind`), 'Notification formelle');
+});
+
+test('the annual reset lists the notification data; cancel keeps it, confirm clears it', async () => {
+  const d = seed();
+  d.notifications = { h1: { notifiedOn: '2026-03-12', forceFormal: true } };
+  await load(d);
+  await ff.view('sauvegarde');
+  await ff.click('#reset-open');
+  assert.match(await ff.text('#reset-cleared'), /date de notification/);
+  await ff.click('#reset-cancel');
+  assert.deepEqual((await stored()).notifications, d.notifications);
+  await ff.click('#reset-open');
+  await ff.click('#reset-confirm');
+  assert.deepEqual((await stored()).notifications, {});
+});

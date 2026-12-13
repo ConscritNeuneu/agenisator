@@ -1,3 +1,4 @@
+import { createEmptyNotifications } from './notification-record.js';
 import { createEmptyAttendance } from './attendance.js';
 import { createEmptyBallots } from './ballots.js';
 import { createEmptyCorrespondence } from './correspondence.js';
@@ -275,6 +276,7 @@ export function applyRegister(dossier, register) {
     registerReviewPending: false,
     attendance: createEmptyAttendance(), ballots: createEmptyBallots(), ballotDraft: null,
     correspondence: createEmptyCorrespondence(),
+    notifications: createEmptyNotifications(),
     // Candidate names are kept (templates); links to holders are cleared (ticket 18).
     council: clearHolderLinks(dossier.council ?? createEmptyCouncil()),
   };
@@ -293,6 +295,8 @@ export function replacementEffects(dossier) {
   if (links > 0) lines.push(`${nf(links)} lien(s) entre candidats au conseil syndical et copropriétaires seront effacés (les noms des candidats sont conservés).`);
   const events = dossier.attendance ? dossier.attendance.events.length : 0;
   if (events > 0) lines.push(`${nf(events)} événement(s) de présence (arrivées, départs, changements de mandataire) seront effacés.`);
+  const notified = Object.keys(dossier.notifications ?? {}).length;
+  if (notified > 0) lines.push(`${nf(notified)} date(s) de notification ou notification(s) formelle(s) forcée(s) seront effacées.`);
   if (meetingPhase(dossier) !== 'preparation') lines.push("L'ordre du jour notifié sera effacé et toutes les résolutions repassent en projet.");
   lines.push('Seront effacés : scrutins et résultats, présences, mandats, correspondance, rôles attribués à des copropriétaires et événements associés.');
   lines.push('Seront conservés : textes et ordre des résolutions, immeuble, détails de la réunion, notes et modèles de candidats.');
