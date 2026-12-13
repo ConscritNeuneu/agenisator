@@ -15,6 +15,7 @@ Ticket and epic numbers refer to GitHub issues.
 - [Ballots and rules](#ballots-and-rules)
 - [Minutes (PV) and printing](#minutes-pv-and-printing)
 - [Liasse de convocation](#liasse-de-convocation)
+- [Screen styling](#screen-styling)
 - [Backup, saving and annual reset](#backup-saving-and-annual-reset)
 - [Testing](#testing)
 - [Direct file opening (`file://`)](#direct-file-opening-file)
@@ -441,6 +442,27 @@ liasse preview. Tests: `tests/unit/liasse.test.js` (building),
 `tests/e2e/liasse-mailin.test.js` (content, struck rows, 30-row print with
 repeated header and unsplit rows); `tests/e2e/liasse.test.js` now expects three
 printed pages for the mail-in form. (Ticket 81, epic #76.)
+
+## Screen styling
+
+**Visual foundation (ticket 93, epic #89).** `src/style.css` starts with a
+`:root` block of tokens (accent blue `#3a63a8`, success, danger, warning,
+greys, radius, spacing); no literal colour may appear outside those
+declarations (`tests/unit/style-tokens.test.js` enforces it). The old rules keep
+their place, now using tokens. Everything new sits in one `@media screen`
+block at the end of the file, because the agenda, minutes and liasse previews
+are printed from the same page: never add an unscoped generic rule (`button`,
+`h2`, `table`, `body > section`...) to `style.css`; add it to that block.
+Printouts are therefore unchanged.
+
+- **Buttons.** Secondary is the default `button`. Add `btn-primary` (one per area: publish, record a vote, « Saisir le formulaire de vote... », export, saves in dialogs) or `btn-danger` (delete, dismiss, annual reset, register replacement) next to the existing class, never instead of it. `btn-arrow` marks the compact up/down buttons: text `↑`/`↓`, with `aria-label` and `title` « Monter »/« Descendre » (tests find them by class). The note after a disabled « Supprimer » is a `p.res-delete-locked.res-hint` on its own line.
+- **Forms.** Inputs, selects and textareas share padding and a 2.25 rem minimum height. Textareas are `display: block`, so they sit below their label. Fieldset legends are floated full width to look like `h2`. Short fields go in a `div.field-grid` (two columns); `field-wide` spans both columns, `field-action` is a full-row button, `field-check` aligns a checkbox with its neighbour. The « Assemblée générale » fieldset (including the consultation text moved there by #91) is one grid shared by the Préparation and AG views; the session-only fields are hidden by the existing `.meeting-session-only` rule, which leaves the remaining pairs aligned.
+- **CSV format hint.** `#register-format-hint` is inside `<details id="register-format">`, closed by default; `register.test.js` opens it before checking visibility.
+- **Insert rows.** `.res-insert-row` buttons are borderless and transparent but keep AA text colour; they gain a border and accent on hover and keyboard focus.
+- **Sticky menu.** `#main-nav` is `position: sticky; top: 0` over the page colour. `html { scroll-padding-top }` keeps hash links and `scrollIntoView` targets below it (test: `tests/e2e/visual-foundation.test.js`).
+- **Layout.** Body is 64 rem wide on a light grey page; top-level sections, form fieldsets and `.resolution` cards are white cards. Dialogs reuse the same button and form rules. Focus: `:focus-visible` outline of 3 px accent on every control. Phase badge: white on `--warning-badge` (7:1), inverted on the active tab.
+- **Tests.** `Firefox.click` (tests/e2e/firefox.js) centres the element before clicking: Marionette treats an element under the sticky menu as in view and the click would be intercepted.
+- Number formatting and numeric column alignment belong to ticket #94, resolution card headers and status badges to #95.
 
 ## Backup, saving and annual reset
 

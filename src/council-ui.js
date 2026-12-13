@@ -47,7 +47,7 @@ export function initCouncilUi(ctx) {
       });
       const vote = el('button', { type: 'button', className: 'council-vote', textContent: 'Voter', disabled: c.status !== 'pending' });
       vote.addEventListener('click', () => error(ctx.openBallot(rid, c.id)));
-      const del = el('button', { type: 'button', className: 'council-delete', textContent: 'Supprimer' });
+      const del = el('button', { type: 'button', className: 'council-delete btn-danger', textContent: 'Supprimer' });
       del.addEventListener('click', () => {
         const dd = ctx.getDossier();
         const res = deleteCandidate(dd.council, dd.ballots, c.id);

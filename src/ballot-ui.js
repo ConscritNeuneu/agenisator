@@ -439,7 +439,7 @@ export function initBallotUi(ctx) {
     if (entry.state === 'needs-selection') {
       box.append(act('passerelle-select', 'Sélectionner ce candidat', () => selectForPasserelle(ctx.getDossier(), r.id, reason.value)));
     }
-    box.append(reason, act('passerelle-skip', 'Écarter le second vote', () => skipPasserelle(ctx.getDossier(), r.id, reason.value, { candidateId })));
+    box.append(reason, act('passerelle-skip btn-danger', 'Écarter le second vote', () => skipPasserelle(ctx.getDossier(), r.id, reason.value, { candidateId })));
     return box;
   }
 

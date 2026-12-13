@@ -143,7 +143,7 @@ file or in print code.
 - `src/print-preview.js`: only one preview (agenda or PV) is open at a time.
 - `src/print-url.js`: shortens the address Firefox prints in the page header.
 - `src/print.css`: print styles.
-- `src/style.css`: screen styles.
+- `src/style.css`: screen styles (colour tokens, then an `@media screen` block; see "Screen styling" in the implementation notes).
 - `src/fonts/`: EB Garamond woff2 files and their licence (`OFL.txt`), used by the printouts.
 
 ### PV (minutes)
