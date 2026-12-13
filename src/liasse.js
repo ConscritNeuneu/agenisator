@@ -100,11 +100,12 @@ export function holderDocuments(dossier, holderId, source = liasseSource(dossier
     building: { name: h.buildingName ?? '', address: lines(h.buildingAddress).length ? lines(h.buildingAddress) : defaultLines },
     meeting: { date: h.date, openingTime: h.openingTime, place: h.place, host: h.host, type: h.meetingType ?? 'ordinaire', accountingYear: h.accountingYear },
     letterDate: source.agenda.notified?.notifiedAt ?? null,
-    syndic: { name: s.name, email: s.email, address: syndicAddress.length ? syndicAddress : defaultLines, sentFrom: s.sentFrom, consultationText: s.consultationText, volunteer: s.volunteer },
+    syndic: { name: s.name, email: s.email, address: syndicAddress.length ? syndicAddress : defaultLines, sentFrom: s.sentFrom, volunteer: s.volunteer },
     signature: s.name ? `${s.name}, ${suffix}` : suffix,
     sender: ['Syndicat des copropriétaires', dossier.building.name, ...defaultLines].filter((l) => l !== ''),
     mailInDeadline: mailInDeadline(h.date),
     annexes: annexTree(dossier.meeting.annexes),
+    consultationText: dossier.meeting.consultationText ?? '',
     voteRows: voteRows(source, dossier.council, kindById(dossier)),
   };
 }
