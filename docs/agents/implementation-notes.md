@@ -121,6 +121,25 @@ prints as written). Tests: `tests/unit/register.test.js`,
 `register-edit.test.js`, `register-restricted.test.js`,
 `tests/e2e/register-mailname.test.js`. (Ticket 99.)
 
+**Notification fields (ticket 113, spec #111).** Holders carry three
+informational fields, driving no behaviour (votes, attendance, ballots, PV
+unaffected): `email` (string), `notificationChannel` (`'lre'` default or
+`'lrar'`, `NOTIFICATION_CHANNELS`) and `choiceDate` (ISO or `''`; empty means the
+regulatory default, LRE). Absent in older data/backups: `validateRegister`
+defaults them (no schema bump) and rejects wrong types in French. Optional CSV
+columns « Courriel », « Mode de notification » (LRE/LRAR/blank, any case) and
+« Date du choix » (JJ/MM/AAAA or blank), in that order after « Adresse » and
+before « Commentaire »; export always writes them (`channelLabel`, `formatFrDate`).
+`channelDisplay(holder)` gives the table text, « LRE (par défaut) » while there
+is no choice date. Carried by `validateRegister`, `draftRows`/`emptyRow`/
+`validateRegisterEdit`, `restrictedDraft`/`applyRestrictedEdit` (including the
+split form for the new co-owner; the original keeps its own values). UI: register
+table, free edit, restricted edit, split form and read-only view; the date uses
+`bindFrDateTime`. The annual reset keeps them (preview line says so). Tests: the
+`113:` cases in `tests/unit/register.test.js`, `register-edit.test.js`,
+`register-restricted.test.js`, `annual-reset.test.js` and
+`tests/e2e/register-edit.test.js`.
+
 Modules: `src/csv.js` and
 `src/register.js` hold the pure logic, `src/register-ui.js` the UI.
 
