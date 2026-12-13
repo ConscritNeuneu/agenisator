@@ -103,7 +103,7 @@ export function convocationContent(docs) {
       'Le syndic précise que toutes les résolutions soumises à la majorité de l\'article 24 seront valablement adoptées quel que soit le taux de participation à l\'assemblée générale.',
     ],
     annexes: docs.annexes.length ? { heading: 'Documents annexés à la présente convocation', items: docs.annexes } : null,
-    consultation: docs.syndic.consultationText ? { heading: 'Vérification des documents auprès du syndic', text: docs.syndic.consultationText } : null,
+    consultation: docs.consultationText ? { heading: 'Vérification des documents auprès du syndic', text: docs.consultationText } : null,
     recap: {
       heading: 'Voix et majorités requises',
       intro: 'Les précisions rappelées ci-dessous sont issues de la loi du 10 juillet 1965 fixant le statut de la copropriété des immeubles bâtis et de son décret d\'application du 17 mars 1967.',

@@ -48,6 +48,7 @@ test('preview lists categories; cancel changes nothing', async () => {
   assert.equal(await ff.isVisible('#reset-preview'), true);
   assert.match(await ff.text('#reset-retained'), /1 copropriétaire/);
   assert.match(await ff.text('#reset-cleared'), /candidat/);
+  assert.match(await ff.text('#reset-cleared'), /texte de consultation des pièces/);
   assert.match(await ff.text('#reset-removed'), /Ponctuelle/);
   assert.match(await ff.text('#reset-preview-flags'), /2027/);
   await ff.click('#reset-cancel');

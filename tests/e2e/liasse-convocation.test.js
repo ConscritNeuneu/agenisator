@@ -26,8 +26,8 @@ const res = (id, title) => ({ id, title, text: 'Texte', rule: 'art24', keyId: nu
 function seed({ annexes = 'Comptes de l\'exercice\n- Bilan\n- Annexes 1 à 3\nContrat de syndic' } = {}) {
   const d = createEmptyDossier();
   d.building = { ...d.building, name: 'Résidence Test', defaultAddress: '1 rue Test\n75000 Ville' };
-  d.syndic = { ...d.syndic, name: 'Syndic Exemple', volunteer: true, sentFrom: 'Ville', consultationText: 'Consultation sur rendez-vous.' };
-  d.meeting = { ...d.meeting, date: '2026-04-13', openingTime: '18:45', place: 'Salle des fêtes', host: 'Hôte', type: 'ordinaire', annexes, accountingYear: 2025 };
+  d.syndic = { ...d.syndic, name: 'Syndic Exemple', volunteer: true, sentFrom: 'Ville' };
+  d.meeting = { ...d.meeting, date: '2026-04-13', openingTime: '18:45', place: 'Salle des fêtes', host: 'Hôte', type: 'ordinaire', annexes, accountingYear: 2025, consultationText: 'Consultation sur rendez-vous.' };
   d.register = { keys: ['Tantièmes Généraux'], holders: [{ id: 'h1', name: 'Alpha', lots: ['1'], address: '5 rue A', comment: '', weights: { 'Tantièmes Généraux': 100 } }] };
   d.resolutions = { nextId: 2, items: [res('r1', 'Budget')] };
   return d;
@@ -68,7 +68,7 @@ test('letter date is blank before notification and the notification date after; 
 
 test('empty annexes and consultation text leave no heading', async () => {
   const d = seed({ annexes: '' });
-  d.syndic.consultationText = '';
+  d.meeting.consultationText = '';
   await load(d);
   await ff.click('.liasse-print-one');
   const t = await text('#liasse-preview .liasse-doc-convocation');

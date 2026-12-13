@@ -15,7 +15,7 @@ export const DEFAULT_CONSULTATION_TEXT = "Nous vous rappelons que les pièces ju
 
 // Syndic data (liasse, ticket 77): kept by the annual reset. Empty address means the building's default address.
 export function createEmptySyndic() {
-  return { name: '', email: '', address: '', volunteer: false, sentFrom: '', consultationText: DEFAULT_CONSULTATION_TEXT };
+  return { name: '', email: '', address: '', volunteer: false, sentFrom: '' };
 }
 
 export function createEmptyDossier() {
@@ -47,6 +47,8 @@ export function createEmptyDossier() {
       // 'ordinaire' | 'extraordinaire'; annexes: one line per document annexed to the convocation ('-' starts a sub-item).
       type: 'ordinaire',
       annexes: '',
+      // Text of the convocation about checking the supporting documents (ticket 91); empty omits the section.
+      consultationText: DEFAULT_CONSULTATION_TEXT,
     },
     // Working list of resolutions (ticket 6).
     resolutions: emptyResolutionList(),
@@ -182,7 +184,7 @@ export function validateDossier(input) {
   if (input.syndic !== undefined) {
     if (!isPlainObject(input.syndic)) errors.push('Syndic : la section est invalide.');
     else {
-      for (const f of ['name', 'email', 'address', 'sentFrom', 'consultationText']) {
+      for (const f of ['name', 'email', 'address', 'sentFrom']) {
         if (input.syndic[f] === undefined) continue;
         if (typeof input.syndic[f] !== 'string') errors.push(`Syndic : le champ « ${f} » doit être du texte.`);
         else syndic[f] = input.syndic[f];
@@ -192,6 +194,16 @@ export function validateDossier(input) {
         else syndic.volunteer = input.syndic.volunteer;
       }
     }
+  }
+  // Ticket 91: the consultation text moved from the syndic to the meeting; older data carries it in the syndic.
+  let consultationText = DEFAULT_CONSULTATION_TEXT;
+  if (meeting.consultationText !== undefined) {
+    if (typeof meeting.consultationText !== 'string') errors.push('Réunion : le texte de consultation des pièces doit être du texte.');
+    else consultationText = meeting.consultationText;
+  }
+  if (isPlainObject(input.syndic) && input.syndic.consultationText !== undefined) {
+    if (typeof input.syndic.consultationText !== 'string') errors.push('Syndic : le champ « consultationText » doit être du texte.');
+    else if (meeting.consultationText === undefined) consultationText = input.syndic.consultationText;
   }
   if (meeting.type !== undefined && !MEETING_TYPES.includes(meeting.type)) errors.push('Réunion : le type d\'assemblée doit être « ordinaire » ou « extraordinaire ».');
   if (meeting.annexes !== undefined && typeof meeting.annexes !== 'string') errors.push('Réunion : les documents annexés doivent être du texte.');
@@ -286,6 +298,7 @@ export function validateDossier(input) {
         runningTitle: meeting.runningTitle ?? '',
         type: meeting.type ?? 'ordinaire',
         annexes: meeting.annexes ?? '',
+        consultationText,
       },
       resolutions,
       attendance,

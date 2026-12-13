@@ -22,17 +22,16 @@ const setCheck = (sel, v) => ff.run(`const e = document.querySelector(${JSON.str
 
 test('syndic fieldset and default address are saved and survive a reload', async () => {
   await ff.view('immeuble');
-  assert.equal(await ff.value('#syndic-consultation').then((v) => /6e jour ouvré/.test(v)), true);
+  assert.equal(await ff.run('return document.getElementById("syndic-consultation") === null'), true);
   await setField('#building-default-address', '1 rue Test\n75000 Ville');
   await setField('#syndic-name', 'Syndic Exemple');
   await setField('#syndic-email', 'syndic@example.org');
   await setField('#syndic-address', '2 rue Autre');
   await setCheck('#syndic-volunteer', true);
   await setField('#syndic-sent-from', 'Paris');
-  await setField('#syndic-consultation', 'Sur rendez-vous.');
   const d = await stored();
   assert.equal(d.building.defaultAddress, '1 rue Test\n75000 Ville');
-  assert.deepEqual(d.syndic, { name: 'Syndic Exemple', email: 'syndic@example.org', address: '2 rue Autre', volunteer: true, sentFrom: 'Paris', consultationText: 'Sur rendez-vous.' });
+  assert.deepEqual(d.syndic, { name: 'Syndic Exemple', email: 'syndic@example.org', address: '2 rue Autre', volunteer: true, sentFrom: 'Paris' });
   await ff.reload();
   await ff.view('immeuble');
   assert.equal(await ff.value('#building-default-address'), '1 rue Test\n75000 Ville');
@@ -49,16 +48,21 @@ test('meeting type and annexes are saved, survive a reload and are read-only in 
   assert.equal(await ff.value('#meeting-type'), 'ordinaire');
   await setField('#meeting-type', 'extraordinaire');
   await setField('#meeting-annexes', 'Comptes\n- Bilan');
+  assert.equal(await ff.value('#meeting-consultation').then((v) => /6e jour ouvré/.test(v)), true);
+  await setField('#meeting-consultation', 'Sur rendez-vous.');
   const d = await stored();
   assert.equal(d.meeting.type, 'extraordinaire');
   assert.equal(d.meeting.annexes, 'Comptes\n- Bilan');
+  assert.equal(d.meeting.consultationText, 'Sur rendez-vous.');
   await ff.reload();
   await ff.view('preparation');
   assert.equal(await ff.value('#meeting-type'), 'extraordinaire');
   assert.equal(await ff.value('#meeting-annexes'), 'Comptes\n- Bilan');
+  assert.equal(await ff.value('#meeting-consultation'), 'Sur rendez-vous.');
   await ff.view('assemblee');
   assert.equal(await ff.run('return document.getElementById("meeting-type").disabled'), true);
   assert.equal(await ff.run('return document.getElementById("meeting-annexes").readOnly'), true);
+  assert.equal(await ff.run('return document.getElementById("meeting-consultation").readOnly'), true);
   await ff.view('preparation');
   assert.equal(await ff.run('return document.getElementById("meeting-type").disabled'), false);
 });

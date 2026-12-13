@@ -9,8 +9,8 @@ import { convocationContent, majorityRecap, weekdayLongDate, ART10_TEXT } from '
 function dossier() {
   const d = createEmptyDossier();
   d.building = { ...d.building, name: 'Résidence Test', defaultAddress: '1 rue Test\n75000 Ville' };
-  d.syndic = { ...d.syndic, name: 'Syndic Exemple', volunteer: true, sentFrom: 'Ville', consultationText: 'Consultation possible.' };
-  d.meeting = { ...d.meeting, date: '2026-04-13', openingTime: '18:45', place: 'Salle des fêtes', host: 'Hôte', type: 'ordinaire', annexes: 'Comptes\n- Bilan' };
+  d.syndic = { ...d.syndic, name: 'Syndic Exemple', volunteer: true, sentFrom: 'Ville' };
+  d.meeting = { ...d.meeting, date: '2026-04-13', openingTime: '18:45', place: 'Salle des fêtes', host: 'Hôte', type: 'ordinaire', annexes: 'Comptes\n- Bilan', consultationText: 'Consultation possible.' };
   d.register = { keys: ['G'], holders: [{ id: 'h1', name: 'Alpha', lots: ['1'], address: '5 rue A', comment: '', weights: { G: 10 } }] };
   return d;
 }
@@ -76,7 +76,7 @@ test('letter date: placeholder before notification, long date after; city omitte
 
 test('empty annexes, consultation text, host and place are omitted cleanly', () => {
   const d = dossier();
-  d.meeting.annexes = ''; d.syndic.consultationText = ''; d.meeting.host = ''; d.meeting.place = ''; d.meeting.date = '';
+  d.meeting.annexes = ''; d.meeting.consultationText = ''; d.meeting.host = ''; d.meeting.place = ''; d.meeting.date = '';
   const c = content(d);
   assert.equal(c.annexes, null);
   assert.equal(c.consultation, null);
