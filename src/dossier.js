@@ -8,6 +8,7 @@ import { createEmptyRegister, validateRegister } from './register.js';
 import { createEmptyCouncil, validateCouncil } from './council.js';
 import { createEmptyNotifications, validateNotifications } from './notification-record.js';
 import { createEmptyCorrespondence, validateCorrespondence } from './correspondence.js';
+import { isRealDate } from './util.js';
 
 export const SCHEMA_VERSION = 1;
 
@@ -83,14 +84,6 @@ export function prefillVenue(dossier) {
 
 const MIN_YEAR = 1900;
 const MAX_YEAR = 2200;
-
-function isRealDate(s) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
-  if (!m) return false;
-  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  const dt = new Date(Date.UTC(y, mo - 1, d));
-  return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d;
-}
 
 function isTime(s) {
   return /^([01]\d|2[0-3]):[0-5]\d$/.test(s);

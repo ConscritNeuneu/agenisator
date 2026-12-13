@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ART42_AL2, notificationTitle, voteLabel, statusLabel, introParagraph, formalBlock, CLOSING,
+  ART42_AL2, notificationTitle, voteLabel, statusLabel, introParagraph, formalBlock,
 } from '../../src/notification-wording.js';
+import { CLOSING } from '../../src/liasse-convocation.js';
 
 test('art. 42 al. 2 is pinned verbatim (loi 65-557, in force since 1 June 2020)', () => {
   assert.equal(ART42_AL2,
@@ -44,4 +45,15 @@ test('formal block: states art. 42, the enclosed PV, and adapts to the holder fo
 test('intro and closing are fixed', () => {
   assert.match(introParagraph({ kind: 'ordinaire', buildingName: 'Résidence Test', address: '1 rue A', date: '13 avril 2026' }), /assemblée générale ordinaire.*Résidence Test.*1 rue A.*13 avril 2026/);
   assert.equal(CLOSING, 'Nous vous prions de croire, Mesdames, Messieurs, en l\'assurance de nos sentiments dévoués.');
+});
+
+test('intro paragraph uses the holder grammatical form', () => {
+  const args = { kind: 'ordinaire', buildingName: 'Les Tilleuls', address: '1 rue X', date: '5 décembre 2026' };
+  assert.match(introParagraph(args), /qualité d'opposant\(e\) ou de défaillant\(e\)/);
+  assert.match(introParagraph({ ...args, form: 'plural' }), /qualité d'opposants ou de défaillants\./);
+});
+
+test('neutral label for a correspondence vote assimilated to défaillant', () => {
+  assert.equal(voteLabel('correspondence-assimilated'), 'Vote par correspondance assimilé à défaillant');
+  assert.equal(voteLabel('correspondence-assimilated', 'plural'), 'Votes par correspondance assimilés à défaillants');
 });

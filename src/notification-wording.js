@@ -10,12 +10,10 @@
 //     art. 37). Copied word for word; the typographic apostrophe of the export is written as « ' ».
 //   - Reproducing the text, and not only citing the article number, is required by décret n° 67-223 art. 18
 //     (see docs/research/notification-pv-opposants-defaillants.md, section 3).
-import { CLOSING as CONVOCATION_CLOSING } from './liasse-convocation.js';
+import { CLOSING } from './liasse-convocation.js';
 import { longDate } from './running-title.js';
 
 export const ART42_AL2 = 'Les actions en contestation des décisions des assemblées générales doivent, à peine de déchéance, être introduites par les copropriétaires opposants ou défaillants dans un délai de deux mois à compter de la notification du procès-verbal d\'assemblée, sans ses annexes. Cette notification est réalisée par le syndic dans le délai d\'un mois à compter de la tenue de l\'assemblée générale.';
-
-export const CLOSING = CONVOCATION_CLOSING;
 
 export const NOT_RECORDED = 'Aucun vote enregistré';
 export const INFORMATION_ONLY = 'Point d\'information, sans vote';
@@ -32,6 +30,7 @@ const FORMS = {
       absent: 'Absent(e), non représenté(e)',
       'not-participating': 'N\'a pas pris part au vote',
       'correspondence-defaillant': 'Vote par correspondance non pris en compte (résolution amendée)',
+      'correspondence-assimilated': 'Vote par correspondance assimilé à défaillant',
       'not-concerned': 'Non concerné(e)',
       'not-registered': 'Pas encore copropriétaire lors de ce vote',
     },
@@ -44,6 +43,7 @@ const FORMS = {
       absent: 'Absents, non représentés',
       'not-participating': 'N\'ont pas pris part au vote',
       'correspondence-defaillant': 'Vote par correspondance non pris en compte (résolution amendée)',
+      'correspondence-assimilated': 'Votes par correspondance assimilés à défaillants',
       'not-concerned': 'Non concernés',
       'not-registered': 'Pas encore copropriétaires lors de ce vote',
     },
@@ -62,9 +62,9 @@ export function notificationTitle(formal, dateText) {
     : `Résultat des votes de l'assemblée générale du ${dateText}`;
 }
 
-export function introParagraph({ kind, buildingName, address, date }) {
+export function introParagraph({ kind, buildingName, address, date, form }) {
   const where = [buildingName ? `de l'immeuble ${buildingName}` : '', address ? `sis ${address}` : ''].filter(Boolean).join(', ');
-  return `Le syndic vous informe des résultats des votes de l'assemblée générale ${kind}${where ? ` ${where}` : ''}, qui s'est tenue le ${date}. Pour chaque point de l'ordre du jour, le tableau ci-dessous indique la décision, votre vote et, le cas échéant, votre qualité d'opposant ou de défaillant.`;
+  return `Le syndic vous informe des résultats des votes de l'assemblée générale ${kind}${where ? ` ${where}` : ''}, qui s'est tenue le ${date}. Pour chaque point de l'ordre du jour, le tableau ci-dessous indique la décision, votre vote et, le cas échéant, votre qualité ${wording(form).quality}.`;
 }
 
 // The formal notification block (décret 67-223 art. 18, loi art. 42 al. 2).
@@ -97,7 +97,6 @@ export function notificationContent(docs) {
     else if (p.kind === 'dismissed') result = p.withdrawal;
     else if (p.kind === 'no-decision') result = noDecisionLine(p.reason);
     else if (p.kind === 'none' || p.kind === 'council') result = NOT_RECORDED;
-    else result = '';
     return [{ label: p.printLabel, title: p.title, result, vote: p.vote ? voteLabel(p.vote, form) : '', status: statusLabel(p.status, form), concerned: p.status !== null }];
   });
   const block = docs.formal ? formalBlock(form) : null;
@@ -106,7 +105,7 @@ export function notificationContent(docs) {
     recipient: docs.recipient,
     dateLine: `${docs.syndic.sentFrom ? `${docs.syndic.sentFrom}, le` : 'Le'} ${letter || '………'}`,
     title: notificationTitle(docs.formal, date),
-    intro: introParagraph({ kind, buildingName: docs.building.name, address: docs.building.address.join(' - '), date }),
+    intro: introParagraph({ kind, buildingName: docs.building.name, address: docs.building.address.join(' - '), date, form }),
     columns: ['Point', 'Décision', 'Votre vote', 'Qualité'],
     rows,
     formal: block ? { ...block, concerned: rows.filter((r) => r.concerned).map((r) => `${r.label} – ${r.title} (${r.status})`) } : null,

@@ -6,6 +6,18 @@ export const pad = (n) => String(n).padStart(2, '0');
 // "HH:MM" clock time of a Date, as shown on ballots and events.
 export const clock = (now) => `${pad(now.getHours())}:${pad(now.getMinutes())}`;
 
+// True for a real calendar date written "YYYY-MM-DD" (rejects 2026-02-31 and other shapes).
+export function isRealDate(s) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if (!m) return false;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d;
+}
+
+// Today as "YYYY-MM-DD" in local time.
+export const todayIso = (now = new Date()) => `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+
 // The three choices a participant can cast on a ballot.
 export const CHOICES = Object.freeze(['pour', 'contre', 'abstention']);
 

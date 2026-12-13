@@ -42,3 +42,12 @@ test('times: format keeps 24 h HH:MM', () => {
   assert.equal(formatFrTime('25:00'), '');
   assert.equal(formatFrTime('9:05'), '');
 });
+
+test('isRealDate accepts only real ISO calendar dates', async () => {
+  const { isRealDate } = await import('../../src/util.js');
+  assert.equal(isRealDate('2026-02-28'), true);
+  assert.equal(isRealDate('2028-02-29'), true);
+  assert.equal(isRealDate('2026-02-31'), false);
+  assert.equal(isRealDate('26-02-01'), false);
+  assert.equal(isRealDate(''), false);
+});

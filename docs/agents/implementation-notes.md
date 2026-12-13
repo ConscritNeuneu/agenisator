@@ -128,7 +128,7 @@ informational fields, driving no behaviour (votes, attendance, ballots, PV
 unaffected): `email` (string), `notificationChannel` (`'lre'` default or
 `'lrar'`, `NOTIFICATION_CHANNELS`) and `choiceDate` (ISO or `''`; empty means the
 regulatory default, LRE). Absent in older data/backups: `validateRegister`
-defaults them (no schema bump) and rejects wrong types in French. Optional CSV
+defaults them (no schema bump) and rejects wrong types in French. `notificationFields(src)` in `src/register.js` is the single place applying these defaults (used by register, register-edit, register-restricted, register-ui). Optional CSV
 columns « Courriel », « Mode de notification » (LRE/LRAR/blank, any case) and
 « Date du choix » (JJ/MM/AAAA or blank), in that order after « Adresse » and
 before « Commentaire »; export always writes them (`channelLabel`, `formatFrDate`).
@@ -279,7 +279,7 @@ Escape and deletion-confirmation paths, in `tests/e2e/correspondence.test.js`.
 
 **Rules and shared helpers.** `src/rules.js` is the single table of majority
 rules (resolution rule ids, voting rule ids, article numbers, passerelle
-articles, labels); `src/util.js` holds `isObj`, `clock` and `CHOICES`. Tests:
+articles, labels); `src/util.js` holds `isObj`, `clock`, `CHOICES`, `isRealDate` (shared ISO-date check) and `todayIso`. Tests:
 `tests/unit/rules.test.js`.
 
 **Ballot recording.** `src/ballots.js` (logic, participation provider seam) and
@@ -545,13 +545,14 @@ review, else `adopted` / `rejected` from the ballot; each holder position follow
 not the review; the point `status` is `opposant` if any candidate has it, else `defaillant`, else null).
 The letter prints one row per candidate (title « Point – Nom ») and the formal list names only the
 candidates concerned. `vote`: `pour`, `contre`, `abstention`, `absent`,
-`not-participating` (participating, no choice), `correspondence-defaillant`, `not-concerned`
+`not-participating` (participating, no choice), `correspondence-defaillant` (the amendment case: frozen treatment `defaillant`, not `overridden`, no `candidateConfirmation`), `correspondence-assimilated` (other `defaillant` treatments: secretary's manual assimilation, candidate ballot the form does not name; neutral label « assimilé à défaillant »), `not-concerned`
 (outside the college) or `not-registered` (holder absent from the frozen entries). `status`:
 `opposant` (contre on adopted, pour on rejected), `defaillant` (absent and not represented, or the
 art. 17-1 A correspondence case) or `null`. Letter-level: `formalRequired` (any status),
 `formalForced` (`dossier.notifications[id].forceFormal`, data added by ticket 116), `formal` (either),
 `concerned` (points with a status). `today` is the letter date; the panel passes the local printing day.
 The register fields `email` / `notificationChannel` are read when present (ticket 113).
+`introParagraph` and `formalBlock` both follow the holder's grammatical form. The closing line is `CLOSING` of `src/liasse-convocation.js`.
 
 **Wording.** Titles « Notification du procès-verbal de l'assemblée générale du … » (formal) and
 « Résultat des votes de l'assemblée générale du … ». Labels follow the holder's grammatical form

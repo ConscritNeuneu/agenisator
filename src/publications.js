@@ -4,7 +4,7 @@
 // The snapshot holds copies only: later working edits or deletions never touch it.
 // Publishing again replaces it (the UI asks for confirmation first).
 import { buildAgenda, isOnAgenda, draftsOmitted, printedHeadings } from './agenda.js';
-import { isObj } from './util.js';
+import { isObj, isRealDate } from './util.js';
 import { groupTitleOf } from './resolutions.js';
 import { MEETING_TYPES } from './dossier.js';
 
@@ -13,14 +13,6 @@ export function createEmptyPublications() {
 }
 
 const HEADER_FIELDS = ['buildingName', 'buildingAddress', 'date', 'place', 'host', 'openingTime', 'accountingYear', 'budgetYear', 'meetingType'];
-
-function isRealDate(s) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
-  if (!m) return false;
-  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  const dt = new Date(Date.UTC(y, mo - 1, d));
-  return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d;
-}
 
 // What a publication captures from the working dossier.
 function snapshotContent(dossier) {

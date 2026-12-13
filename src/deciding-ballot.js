@@ -1,5 +1,5 @@
 // Pure choice of the deciding ballot of each agenda point, from recorded snapshots only.
-// Shared by the PV builder and (later) the notification letters, so both always agree.
+// Shared by the PV builder and the notification letters, so both always agree.
 // Not retained: ballots replaced by a linked revote (operative === false) and first rounds that a
 // no-decision entry already shows.
 
