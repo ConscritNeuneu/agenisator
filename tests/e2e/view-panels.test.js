@@ -71,29 +71,31 @@ test('an event recorded in the AG view is not shown in the preparation view', as
   assert.equal(await count('#resolutions .ev-item'), 0);
 });
 
-test('AG view: date, place and convened time are read-only; session opening and closing are editable', async () => {
+test('AG view: date, place, convened time and host are read-only; session opening and closing are editable', async () => {
   await ff.view('preparation');
   await ff.type('#meeting-date', '12/03/2027');
   await ff.type('#meeting-place', 'Salle');
   await ff.type('#meeting-opening', '19:00');
+  await ff.type('#meeting-host', 'Mme Hôte');
   assert.equal(await visible('#meeting-session-opened'), false);
   assert.equal(await visible('#meeting-closing'), false);
   await ff.view('assemblee');
-  for (const id of ['meeting-date', 'meeting-place', 'meeting-opening']) {
+  for (const id of ['meeting-date', 'meeting-place', 'meeting-opening', 'meeting-host']) {
     assert.equal(await ff.run('return document.getElementById(arguments[0]).readOnly', [id]), true, `${id} read-only`);
   }
+  assert.equal(await ff.run('return document.getElementById("meeting-host").value'), 'Mme Hôte');
   assert.equal(await ff.run('return document.getElementById("meeting-session-opened").readOnly'), false);
   assert.equal(await ff.run('return document.getElementById("meeting-closing").readOnly'), false);
   // Locked fields are grey like the disabled select, with readable text; editable ones stay white (ticket 118).
   const bg = (id) => ff.run('return getComputedStyle(document.getElementById(arguments[0])).backgroundColor', [id]);
   const greyBg = await bg('meeting-type'); // disabled in this view
   assert.equal(await ff.run('return document.getElementById("meeting-type").disabled'), true);
-  const whiteBg = await bg('meeting-host');
+  const whiteBg = await bg('meeting-session-opened');
   assert.notEqual(greyBg, whiteBg);
-  for (const id of ['meeting-date', 'meeting-place', 'meeting-opening']) assert.equal(await bg(id), greyBg, `${id} grey`);
-  for (const id of ['meeting-host', 'meeting-session-opened', 'meeting-closing']) assert.equal(await bg(id), whiteBg, `${id} white`);
+  for (const id of ['meeting-date', 'meeting-place', 'meeting-opening', 'meeting-host']) assert.equal(await bg(id), greyBg, `${id} grey`);
+  for (const id of ['meeting-session-opened', 'meeting-closing']) assert.equal(await bg(id), whiteBg, `${id} white`);
   const ratio = await ff.run(`const lum = (c) => { const v = c.match(/\\d+/g).slice(0, 3).map((x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
-    return ['meeting-date', 'meeting-place', 'meeting-opening'].map((id) => { const s = getComputedStyle(document.getElementById(id)); const a = lum(s.color), b = lum(s.backgroundColor); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); });`);
+    return ['meeting-date', 'meeting-place', 'meeting-opening', 'meeting-host'].map((id) => { const s = getComputedStyle(document.getElementById(id)); const a = lum(s.color), b = lum(s.backgroundColor); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); });`);
   for (const r of ratio) assert.ok(r >= 4.5, `contrast ${r}`);
   // Keyboard focus outline stays visible on a locked field.
   await ff.run('document.getElementById("meeting-place").focus()');
@@ -104,14 +106,22 @@ test('AG view: date, place and convened time are read-only; session opening and 
   assert.match(d.meeting.sessionOpenedAt, /^\d\d:\d\d$/);
   assert.equal(d.meeting.closingTime, '21:30');
   assert.equal(d.meeting.place, 'Salle');
-  // Back in preparation the fields are editable again.
+  // Back in preparation the fields are editable again; a host changed there now reaches the AG view and the stored dossier read by the PV.
   await ff.view('preparation');
-  for (const id of ['meeting-date', 'meeting-place', 'meeting-opening']) {
+  for (const id of ['meeting-date', 'meeting-place', 'meeting-opening', 'meeting-host']) {
     assert.equal(await ff.run('return document.getElementById(arguments[0]).readOnly', [id]), false, `${id} editable`);
   }
   assert.equal(await bg('meeting-place'), whiteBg);
   assert.equal(await bg('meeting-date'), whiteBg);
   assert.equal(await bg('meeting-opening'), whiteBg);
+  assert.equal(await bg('meeting-host'), whiteBg);
+  await ff.type('#meeting-host', 'M. Remplaçant');
+  assert.equal((await stored()).meeting.host, 'M. Remplaçant');
+  await ff.view('assemblee');
+  assert.equal(await ff.run('return document.getElementById("meeting-host").value'), 'M. Remplaçant');
+  await ff.click('#pv-open');
+  assert.match(await ff.run('return document.querySelector("#pv-preview .pv-page").textContent'), /chez M\. Remplaçant/);
+  await ff.click('#pv-close');
 });
 
 test('Avant l\'AG shows no resolution cards', async () => {

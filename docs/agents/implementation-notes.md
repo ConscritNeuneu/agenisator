@@ -57,8 +57,9 @@ shown on draft cards in every view; same update as choosing Prête, no
 confirmation; ticket 84) (a recorded outcome stays shown); the vote summary and
 voting tools, council candidates, session events (rows and « + Événement de
 séance ») and « Écarter… » are not rendered there. Assemblée générale shows the
-full card. In Assemblée générale the meeting date, place and convened time
-(`#meeting-date`, `#meeting-place`, `#meeting-opening`) are read-only; the
+full card. In Assemblée générale the meeting date, place, convened time and host
+(`#meeting-date`, `#meeting-place`, `#meeting-opening`, `#meeting-host`) are read-only
+(the host is corrected in Préparation; the PV reads the same `meeting.host`; ticket 119); the
 session opening time (with « Maintenant ») and the closing time are shown only
 there (CSS class `meeting-session-only`). Avant l'AG has no resolution cards.
 Tests: `tests/e2e/view-panels.test.js`. (Ticket 73, epic #66.)
@@ -601,7 +602,7 @@ Printouts are therefore unchanged.
 
 - **Buttons.** Secondary is the default `button`. Add `btn-primary` (one per area: publish, record a vote, « Saisir le formulaire de vote... », export, saves in dialogs) or `btn-danger` (delete, dismiss, annual reset, register replacement) next to the existing class, never instead of it. `btn-arrow` marks the compact up/down buttons: text `↑`/`↓`, with `aria-label` and `title` « Monter »/« Descendre » (tests find them by class). The note after a disabled « Supprimer » is a `p.res-delete-locked.res-hint` on its own line.
 - **Forms.** Inputs, selects and textareas share padding and a 2.25 rem minimum height. Textareas are `display: block`, so they sit below their label. Fieldset legends are floated full width to look like `h2`. Short fields go in a `div.field-grid` (two columns); `field-wide` spans both columns, `field-action` is a full-row button, `field-check` aligns a checkbox with its neighbour. The « Assemblée générale » fieldset (including the consultation text moved there by #91) is one grid shared by the Préparation and AG views; the session-only fields are hidden by the existing `.meeting-session-only` rule, which leaves the remaining pairs aligned.
-- **Read-only fields (ticket 118).** `input[readonly], textarea[readonly]` get `--disabled-bg` with the muted text colour (readable, unlike the paler disabled colour); the AG view's date, place and convened time use it. Match the attribute, not `:read-only` (which also hits checkboxes, selects, buttons). The keyboard focus outline is the generic `:focus-visible` rule. Covered by `view-panels.test.js` (computed background, contrast, focus outline).
+- **Read-only fields (ticket 118).** `input[readonly], textarea[readonly]` get `--disabled-bg` with the muted text colour (readable, unlike the paler disabled colour); the AG view's date, place, convened time and host use it (host: ticket 119). Match the attribute, not `:read-only` (which also hits checkboxes, selects, buttons). The keyboard focus outline is the generic `:focus-visible` rule. Covered by `view-panels.test.js` (computed background, contrast, focus outline).
 - **CSV format hint.** `#register-format-hint` is inside `<details id="register-format">`, closed by default; `register.test.js` opens it before checking visibility.
 - **Insert rows.** `.res-insert-row` buttons are borderless and transparent but keep AA text colour; they gain a border and accent on hover and keyboard focus.
 - **Sticky menu.** `#main-nav` is `position: sticky; top: 0` over the page colour. `html { scroll-padding-top }` keeps hash links and `scrollIntoView` targets below it (test: `tests/e2e/visual-foundation.test.js`).
