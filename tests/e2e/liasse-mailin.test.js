@@ -2,11 +2,11 @@
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Firefox } from './firefox.js';
+import { tempFile } from './tmp.js';
 import { createEmptyDossier } from '../../src/dossier.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -45,7 +45,7 @@ async function load(d) {
 }
 
 async function mailinPages() {
-  const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'mailin-')), 'p.pdf');
+  const out = tempFile('p.pdf');
   fs.writeFileSync(out, await ff.printPdf());
   const pages = execFileSync('pdftotext', ['-layout', out, '-'], { encoding: 'utf8' }).split('\f').slice(0, -1);
   if (process.env.DUMP) fs.writeFileSync(process.env.DUMP, pages.join('\n=====PAGE=====\n'));

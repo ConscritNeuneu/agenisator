@@ -3,11 +3,11 @@
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Firefox } from './firefox.js';
+import { tempFile } from './tmp.js';
 import { createEmptyDossier, validateDossier } from '../../src/dossier.js';
 import { setEntry, createEmptyAttendance } from '../../src/attendance.js';
 import { startDraft, startSecondRound, setChoice, confirmCollege, recordBallot, markDiscussed } from '../../src/ballots.js';
@@ -85,7 +85,7 @@ async function printed() {
   await ff.run('localStorage.setItem("agenisator.dossier", arguments[0])', [JSON.stringify({ ...dossier(), revision: 1 })]);
   await ff.reload();
   await ff.click('#pv-open');
-  const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'pvb-')), 'pv.pdf');
+  const out = tempFile('pv.pdf');
   fs.writeFileSync(out, await ff.printPdf());
   const raw = execFileSync('pdftotext', ['-layout', out, '-'], { encoding: 'utf8' });
   if (process.env.PV_BLOCKS_DUMP) fs.writeFileSync(process.env.PV_BLOCKS_DUMP, raw);

@@ -2,8 +2,10 @@
 import { spawn } from 'node:child_process';
 import net from 'node:net';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
+import { onCleanup, tempDir } from './tmp.js';
+
+const keepFiles = Boolean(process.env.KEEP_TEST_FILES) && process.env.KEEP_TEST_FILES !== '0';
 
 const ELEMENT_KEY = 'element-6066-11e4-a52e-4f735466cecf';
 
@@ -12,24 +14,31 @@ const ELEMENT_KEY = 'element-6066-11e4-a52e-4f735466cecf';
 const PORT_FILE = 'MarionetteActivePort';
 
 // Firefox processes still running. If the test process ends without quit() (crash, timeout,
-// Ctrl-C, killed run), kill them so no headless Firefox is left behind. SIGKILL cannot be caught.
+// Ctrl-C, killed run), kill them, and wait for them to be gone, so no headless Firefox is left
+// behind and none writes into a profile being removed (tmp.js removes the root afterwards).
+// SIGKILL cannot be caught.
 const live = new Set();
 let cleanupInstalled = false;
 
+function isAlive(pid) {
+  try { process.kill(pid, 0); return true; } catch (e) { return false; }
+}
+
 function killAll() {
+  const pids = [];
   for (const proc of live) {
-    try { proc.kill('SIGKILL'); } catch (e) { /* already gone */ }
+    try { proc.kill('SIGKILL'); pids.push(proc.pid); } catch (e) { /* already gone */ }
   }
   live.clear();
+  for (let i = 0; i < 50 && pids.some(isAlive); i++) {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+  }
 }
 
 function installCleanup() {
   if (cleanupInstalled) return;
   cleanupInstalled = true;
-  process.on('exit', killAll);
-  for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129]]) {
-    process.once(signal, () => { killAll(); process.exit(code); });
-  }
+  onCleanup(killAll);
 }
 
 async function connect(profile, proc) {
@@ -51,10 +60,10 @@ async function connect(profile, proc) {
 }
 
 export class Firefox {
-  // Options: { profile } reuses a profile directory (kept after quit) to test a full restart;
+  // Options: { profile } reuses a profile directory (kept after quit, owned by the caller) to test a full restart;
   // { locale: 'en-US' } sets the browser and regional locale (date/time widgets follow it).
   static async launch({ profile: given, locale } = {}) {
-    const profile = given ?? fs.mkdtempSync(path.join(os.tmpdir(), 'agenisator-ff-'));
+    const profile = given ?? tempDir('ff');
     fs.rmSync(path.join(profile, PORT_FILE), { force: true }); // stale after a restart with the same profile
     const localePrefs = locale
       ? `user_pref("intl.locale.requested", "${locale}");\nuser_pref("intl.regional_prefs.use_os_locales", false);\nuser_pref("intl.accept_languages", "${locale}");\n`
@@ -66,7 +75,9 @@ export class Firefox {
     const proc = spawn(
       process.env.FIREFOX_BIN || 'firefox',
       ['--headless', '--marionette', '--no-remote', '--profile', profile, 'about:blank'],
-      { stdio: 'ignore' },
+      // Firefox keeps a lock directory in TMPDIR; it goes under the test root too, so a killed Firefox
+      // does not leave it in the shared temporary directory.
+      { stdio: 'ignore', env: { ...process.env, TMPDIR: tempDir('ff-tmp') } },
     );
     installCleanup();
     live.add(proc);
@@ -220,6 +231,8 @@ export class Firefox {
       const t = setTimeout(() => { this.proc.kill('SIGKILL'); }, 5000);
       this.proc.once('exit', () => { clearTimeout(t); resolve(); });
     });
-    if (!this.keepProfile) fs.rmSync(this.profile, { recursive: true, force: true });
+    if (!this.keepProfile && !keepFiles) {
+      fs.rmSync(this.profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    }
   }
 }

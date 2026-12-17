@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Firefox } from './firefox.js';
+import { tempFile } from './tmp.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const URL_APP = pathToFileURL(path.join(root, 'index.html')).href;
@@ -104,7 +105,7 @@ test('printed agenda layout: title, 01 – numbering, procedure under the title,
   `);
   await ff.reload();
   const toText = (pdf) => {
-    const f = path.join(os.tmpdir(), `agenda-${process.pid}.pdf`);
+    const f = tempFile('agenda.pdf');
     fs.writeFileSync(f, pdf);
     const t = execFileSync('pdftotext', ['-layout', f, '-'], { encoding: 'utf8' });
     fs.unlinkSync(f);
