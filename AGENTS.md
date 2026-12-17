@@ -72,6 +72,9 @@
 - Run the test suite in the foreground with a long timeout, or wait for a
   background run's completion notification. Never wait with `sleep` loops or
   `pgrep -f` (it matches the waiting shell itself, so the loop never ends).
+- Browser tests delete their temporary files, even after a failure. To examine
+  them (PDFs, CSVs, Firefox profiles), rerun the failing file with
+  `KEEP_TEST_FILES=1`, then delete the printed directories when done.
 
 ## Delegation
 
