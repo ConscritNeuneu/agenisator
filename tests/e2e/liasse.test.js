@@ -2,11 +2,11 @@
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Firefox } from './firefox.js';
+import { tempFile } from './tmp.js';
 import { createEmptyDossier } from '../../src/dossier.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -47,7 +47,7 @@ const shown = (sel) => ff.run('const e = document.querySelector(arguments[0]); r
 const ORDER = ['convocation', 'agenda', 'pouvoir', 'intentions', 'mailin'];
 
 async function pdfPages() {
-  const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'liasse-')), 'p.pdf');
+  const out = tempFile('p.pdf');
   fs.writeFileSync(out, await ff.printPdf());
   return execFileSync('pdftotext', ['-layout', out, '-'], { encoding: 'utf8' }).split('\f').slice(0, -1);
 }

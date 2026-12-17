@@ -4,11 +4,11 @@
 // Set PRINTOUTS_DIR=some/dir to keep the PDFs and their text for visual review.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Firefox } from './firefox.js';
+import { tempDir } from './tmp.js';
 import { createEmptyDossier, validateDossier } from '../../src/dossier.js';
 import { setEntry, createEmptyAttendance, recordAttendanceEvent } from '../../src/attendance.js';
 import { startDraft, startSecondRound, setChoice, confirmCollege, recordBallot, markDiscussed } from '../../src/ballots.js';
@@ -19,7 +19,7 @@ import { addForm } from '../../src/correspondence.js';
 
 export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const URL_APP = pathToFileURL(path.join(root, 'index.html')).href;
-export const tmp = process.env.PRINTOUTS_DIR ?? fs.mkdtempSync(path.join(os.tmpdir(), 'printouts-'));
+export const tmp = process.env.PRINTOUTS_DIR ?? tempDir('printouts-');
 fs.mkdirSync(tmp, { recursive: true });
 
 // Launches Firefox on an empty application.

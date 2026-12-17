@@ -1,11 +1,11 @@
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import os from 'node:os';
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Firefox } from './firefox.js';
+import { tempDir } from './tmp.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const URL_APP = pathToFileURL(path.join(root, 'index.html')).href;
@@ -93,7 +93,7 @@ test('agenda print shows headings with carry-over past a draft; the PV never sho
   const css = await ff.run('const e = document.querySelector(".agenda-section"); const s = getComputedStyle(e); return [s.fontWeight, s.fontVariantCaps, s.textTransform]');
   assert.equal(css[0], '700');
   // PDF text of the agenda.
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sec-'));
+  const dir = tempDir('sec-');
   const pdf = path.join(dir, 'agenda.pdf');
   fs.writeFileSync(pdf, await ff.printPdf());
   const text = execFileSync('pdftotext', ['-layout', pdf, '-'], { encoding: 'utf8' });
@@ -106,7 +106,6 @@ test('agenda print shows headings with carry-over past a draft; the PV never sho
   const pvPdf = path.join(dir, 'pv.pdf');
   fs.writeFileSync(pvPdf, await ff.printPdf());
   assert.doesNotMatch(execFileSync('pdftotext', ['-layout', pvPdf, '-'], { encoding: 'utf8' }), /BUREAU|ORGANISATION DE LA/i);
-  fs.rmSync(dir, { recursive: true, force: true });
 });
 
 test('standard models create the four sections, once', async () => {

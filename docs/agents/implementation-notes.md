@@ -645,6 +645,22 @@ profile. Test files run in parallel, six at a time, each with its own Firefox
 profile). Fewer at once: `node --test --test-concurrency=2 tests/e2e/`. Keep
 long-running checks in separate files so they can run side by side.
 
+**Temporary files of browser tests.** Tests never call `fs.mkdtempSync` or
+`os.tmpdir()`; they use `tempDir(prefix)` and `tempFile(name)` from
+`tests/e2e/tmp.js`. The first call creates one root `agenisator-XXXXXX` under
+`os.tmpdir()` (so `TMPDIR` is respected) for the test process (`node --test`
+runs one process per file, so a file also works alone). The root is removed in
+the `exit` handler and on SIGINT, SIGTERM and SIGHUP. Before removal the
+registered stoppers run: `firefox.js` kills its live Firefox processes and waits
+until they are gone, and the removal retries for up to 5 s in case a profile is
+still being written (ENOTEMPTY). Default Firefox profiles are under the root; a
+profile passed to `Firefox.launch({ profile })` is the caller's and survives
+`quit()`. `KEEP_TEST_FILES=1` keeps everything, profiles included (Firefox is
+still stopped), and prints `KEEP_TEST_FILES: test files kept in <root>` per
+process. Output chosen by the user (`PRINTOUTS_DIR`, `PV_SAMPLE_PDF`,
+`FINAL_PDF_DIR`) is outside the root and never deleted. SIGKILL or a crash can
+still leave the root. Nothing sweeps old directories.
+
 **E2E helpers and views.** In e2e tests, `ff.view('assemblee')` switches view,
 and `ff.find` (hence `click`, `type`) opens a view where the element is actually
 displayed when the current one does not show it: it tries the views listed for

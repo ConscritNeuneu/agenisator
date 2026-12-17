@@ -1,11 +1,11 @@
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Firefox } from './firefox.js';
+import { tempFile } from './tmp.js';
 import { createEmptyDossier, validateDossier } from '../../src/dossier.js';
 import { setEntry, createEmptyAttendance } from '../../src/attendance.js';
 import { startDraft, setChoice, toutPour, recordBallot, markDiscussed } from '../../src/ballots.js';
@@ -84,7 +84,7 @@ const TITLE = 'Assemblée générale ordinaire 2025 (10 mars 2026)';
 
 // Prints the open preview and returns per-page words (pdftotext -bbox).
 async function printedPages() {
-  const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'pf-')), 'p.pdf');
+  const out = tempFile('p.pdf');
   fs.writeFileSync(out, await ff.printPdf());
   const html = execFileSync('pdftotext', ['-bbox', out, '-'], { encoding: 'utf8' });
   return html.split('<page ').slice(1).map((chunk) => [...chunk.matchAll(/<word xMin="[\d.]+" yMin="([\d.]+)" xMax="[\d.]+" yMax="([\d.]+)">([^<]*)<\/word>/g)]

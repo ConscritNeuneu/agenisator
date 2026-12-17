@@ -2,9 +2,9 @@ import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import fs from 'node:fs';
-import os from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Firefox } from './firefox.js';
+import { tempFile } from './tmp.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const URL_APP = pathToFileURL(path.join(root, 'index.html')).href;
@@ -27,7 +27,7 @@ const waitFor = async (fn, what) => {
 const text = (sel) => ff.run(`return document.querySelector(${JSON.stringify(sel)}).textContent`);
 
 async function seed() {
-  const csv = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'agn-')), 'registre.csv');
+  const csv = tempFile('registre.csv');
   fs.writeFileSync(csv, 'Nom du copropriétaire;Numéro des lots;Tantièmes Généraux\nDupont;1;100\nMartin;2;200\n');
   await ff.sendKeys('#register-file', csv);
   await waitFor(() => ff.isVisible('#register-preview'), 'register preview');
@@ -71,7 +71,7 @@ test('records forms, flags a late one, keeps them after reload and clears them o
   await ff.click('#corr-delete-dialog .corr-delete-ok');
   assert.equal((await stored()).correspondence.forms.length, 1);
   // register replacement preview mentions them, cancel keeps them, confirm clears them
-  const csv2 = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'agn-')), 'registre.csv');
+  const csv2 = tempFile('registre.csv');
   fs.writeFileSync(csv2, 'Nom du copropriétaire;Numéro des lots;Tantièmes Généraux\nDurand;1;50\n');
   await ff.sendKeys('#register-file', csv2);
   await waitFor(async () => /1 formulaire\(s\) de correspondance/.test(await text('#register-preview')), 'replacement preview');
@@ -92,7 +92,7 @@ const row = (id) => dlg(`[data-resolution="${id}"] .cm-choice`);
 
 async function seedTwo() {
   // Two answerable items, one information point.
-  const csv = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'agn-')), 'registre.csv');
+  const csv = tempFile('registre.csv');
   fs.writeFileSync(csv, 'Nom du copropriétaire;Numéro des lots;Tantièmes Généraux\nDupont;1;100\nMartin;2;200\n');
   await ff.sendKeys('#register-file', csv);
   await waitFor(() => ff.isVisible('#register-preview'), 'register preview');

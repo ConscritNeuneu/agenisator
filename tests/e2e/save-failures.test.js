@@ -1,10 +1,10 @@
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Firefox } from './firefox.js';
+import { tempFile } from './tmp.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const URL_APP = pathToFileURL(path.join(root, 'index.html')).href;
@@ -79,7 +79,7 @@ const seedUnusable = async () => {
 };
 const pause = () => ff.run('return new Promise(r => setTimeout(r, 300))');
 const tmpFile = (name, content) => {
-  const p = path.join(os.tmpdir(), `agenisator-unusable-${process.pid}-${name}`);
+  const p = tempFile(`unusable-${name}`);
   fs.writeFileSync(p, content);
   return p;
 };
@@ -95,7 +95,6 @@ test('unusable stored dossier: register import replaces it and survives a reload
   await ff.goto(URL_APP);
   assert.equal(await ff.isVisible('#notice'), false);
   assert.match(await ff.text('#register-table'), /Copropriétaire A/);
-  fs.rmSync(csv, { force: true });
 });
 
 test('unusable stored dossier: restoring a JSON backup works', async () => {
@@ -107,7 +106,6 @@ test('unusable stored dossier: restoring a JSON backup works', async () => {
   await ff.click('#import-confirm');
   await ff.goto(URL_APP);
   assert.equal(await ff.value('#building-name'), 'Sauvegarde');
-  fs.rmSync(backup, { force: true });
 });
 
 test('unusable stored dossier: download offers the raw string unchanged', async () => {

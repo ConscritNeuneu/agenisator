@@ -1,11 +1,11 @@
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Firefox } from './firefox.js';
+import { tempFile } from './tmp.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const URL_APP = pathToFileURL(path.join(root, 'index.html')).href;
@@ -21,7 +21,7 @@ beforeEach(async () => {
 const stored = async () => JSON.parse(await ff.run('return localStorage.getItem("agenisator.dossier")'));
 const type = (sel, v) => ff.run('const e = document.querySelector(arguments[0]); e.value = arguments[1]; e.dispatchEvent(new Event("input", {bubbles:true}))', [sel, v]);
 const toText = (pdf) => {
-  const f = path.join(os.tmpdir(), `preamble-${process.pid}.pdf`);
+  const f = tempFile('preamble.pdf');
   fs.writeFileSync(f, pdf);
   const t = execFileSync('pdftotext', ['-layout', f, '-'], { encoding: 'utf8' });
   fs.unlinkSync(f);

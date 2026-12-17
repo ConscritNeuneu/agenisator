@@ -1,10 +1,10 @@
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Firefox } from './firefox.js';
+import { tempDir } from './tmp.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const URL_APP = pathToFileURL(path.join(root, 'index.html')).href;
@@ -89,7 +89,7 @@ test('rule, key and recurrent flag are editable and saved; new items are not rec
 test('resolutions survive restore from a JSON file; invalid ones are refused', async () => {
   await addTwo();
   const dossier = await ff.run('return localStorage.getItem("agenisator.dossier")');
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agenisator-res-'));
+  const dir = tempDir('agenisator-res-');
   const good = path.join(dir, 'good.json');
   const bad = path.join(dir, 'bad.json');
   fs.writeFileSync(good, dossier);
@@ -106,7 +106,6 @@ test('resolutions survive restore from a JSON file; invalid ones are refused', a
   await ff.run('return new Promise(r => setTimeout(r, 300))');
   await ff.click('#import-confirm');
   assert.deepEqual(await titles(), ['A', 'B']);
-  fs.rmSync(dir, { recursive: true, force: true });
 });
 
 const numbers = () => ff.run('return [...document.querySelectorAll(".resolution .res-number")].map(e => e.textContent)');

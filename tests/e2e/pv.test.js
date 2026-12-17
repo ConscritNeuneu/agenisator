@@ -1,11 +1,11 @@
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Firefox } from './firefox.js';
+import { tempFile } from './tmp.js';
 import { createEmptyDossier, validateDossier } from '../../src/dossier.js';
 import { setEntry, createEmptyAttendance } from '../../src/attendance.js';
 import { startDraft, setChoice, toutPour, recordBallot, markDiscussed } from '../../src/ballots.js';
@@ -103,7 +103,7 @@ test('long PV prints to a multi-page A4 PDF with every section and signature spa
   await load(longDossier());
   await ff.click('#pv-open');
   const pdf = await ff.printPdf();
-  const out = process.env.PV_SAMPLE_PDF ?? path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'pv-')), 'pv.pdf');
+  const out = process.env.PV_SAMPLE_PDF ?? tempFile('pv.pdf');
   fs.writeFileSync(out, pdf);
   const text = execFileSync('pdftotext', ['-layout', out, '-'], { encoding: 'utf8' });
   const pages = execFileSync('pdfinfo', [out], { encoding: 'utf8' }).match(/Pages:\s+(\d+)/)[1];
@@ -128,7 +128,7 @@ test('long PV prints to a multi-page A4 PDF with every section and signature spa
 
 // Ticket 27: only one print preview at a time, so the PDF is never blank.
 async function printedText() {
-  const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'pp-')), 'p.pdf');
+  const out = tempFile('p.pdf');
   fs.writeFileSync(out, await ff.printPdf());
   return execFileSync('pdftotext', ['-layout', out, '-'], { encoding: 'utf8' });
 }
@@ -170,7 +170,7 @@ test('an open PV preview still prints when another view is shown (top menu)', as
   await load(longDossier());
   await ff.click('#pv-open');
   await ff.view('sauvegarde');
-  const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'pv-nav-')), 'pv.pdf');
+  const out = tempFile('pv.pdf');
   fs.writeFileSync(out, await ff.printPdf());
   const text = execFileSync('pdftotext', ['-layout', out, '-'], { encoding: 'utf8' });
   assert.match(text, /Résolution n°01/i);

@@ -1,18 +1,18 @@
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Firefox } from './firefox.js';
+import { tempDir, tempFile } from './tmp.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const URL_APP = pathToFileURL(path.join(root, 'index.html')).href;
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'agenisator-e2e-ct-'));
+const tmp = tempDir('agenisator-e2e-ct-');
 let ff;
 
 before(async () => { ff = await Firefox.launch(); });
-after(async () => { await ff.quit(); fs.rmSync(tmp, { recursive: true, force: true }); });
+after(async () => { await ff.quit(); });
 beforeEach(async () => {
   await ff.goto(URL_APP);
   await ff.run('localStorage.clear()');
@@ -73,7 +73,7 @@ test('a notified resolution moved back to draft is shown as removed, not unchang
   await ff.goto(URL_APP);
   await ff.run('localStorage.clear()');
   await ff.goto(URL_APP);
-  const csv = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'agn-')), 'registre.csv');
+  const csv = tempFile('registre.csv');
   fs.writeFileSync(csv, 'Nom du copropriétaire;Numéro des lots;Tantièmes Généraux\nDupont;1;100\nMartin;2;200\n');
   await ff.sendKeys('#register-file', csv);
   await wait();

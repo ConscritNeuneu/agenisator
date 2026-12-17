@@ -228,6 +228,10 @@ register -> resolutions -> agenda -> publications (snapshot)
 - `tests/e2e/`: Firefox flow tests (`npm run test:e2e`). They use the small
   Marionette client in `tests/e2e/firefox.js`, which starts headless Firefox
   with a throwaway profile. Files run in parallel.
+- `tests/e2e/tmp.js`: the only place that creates temporary files for browser
+  tests (`tempDir`, `tempFile`). One `agenisator-*` root per test process under
+  `os.tmpdir()`, removed on exit and on SIGINT/SIGTERM/SIGHUP; `KEEP_TEST_FILES=1`
+  keeps it.
 - Long end-to-end checks live in `tests/e2e/dossier.test.js` (full dossier
   round trips) and `tests/e2e/printouts.test.js` (printed reports), with
   `tests/e2e/printouts-fixture.js` and the `printouts-pagination-*.test.js`
