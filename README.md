@@ -53,6 +53,7 @@ headless Firefox through a small Marionette client in `tests/e2e/firefox.js`
   when they end, even after a failure or Ctrl-C. To inspect them, rerun with
   `KEEP_TEST_FILES=1 node --test tests/e2e/ballots.test.js`: nothing is removed
   and each test process prints the path of its `agenisator-*` directory.
+  For the whole suite: `KEEP_TEST_FILES=1 npm run test:all`.
 
 Pass test files, not a folder: since Node 21, `node --test tests/unit/`
 fails with « Cannot find module ». Leave the `*.test.js` pattern unquoted
